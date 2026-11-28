@@ -1,41 +1,68 @@
 import 'package:flutter/material.dart';
-import 'package:daily_motivation_ai/services/grok_service.dart';
+import 'package:daily_motivation_ai/services/coach_service.dart';
 
 class AIChatScreen extends StatefulWidget {
-  const AIChatScreen({super.key});
+  const AIChatScreen({super.key, this.coachService});
+
+  /// Injected in tests; the screen creates its own when null.
+  final CoachService? coachService;
 
   @override
   State<AIChatScreen> createState() => _AIChatScreenState();
 }
 
 class _AIChatScreenState extends State<AIChatScreen> {
-  final GrokService _grokService = GrokService();
+  late final CoachService _coachService;
   final TextEditingController _controller = TextEditingController();
-  final List<Map<String, String>> _messages = [];
+  final ScrollController _scrollController = ScrollController();
+  final List<ChatTurn> _turns = [];
   bool _isLoading = false;
 
+  @override
+  void initState() {
+    super.initState();
+    _coachService = widget.coachService ?? CoachService();
+  }
+
   Future<void> _sendMessage() async {
+    if (_isLoading) return;
     final text = _controller.text.trim();
     if (text.isEmpty) return;
 
     setState(() {
-      _messages.add({'role': 'user', 'text': text});
+      _turns.add(ChatTurn(fromUser: true, text: text));
       _isLoading = true;
     });
     _controller.clear();
+    _scrollToNewest();
 
-    final response = await _grokService.getMotivationResponse(text);
+    final reply = await _coachService.reply(List.unmodifiable(_turns));
 
     if (!mounted) return;
     setState(() {
-      _messages.add({'role': 'assistant', 'text': response});
+      _turns.add(ChatTurn(fromUser: false, text: reply.text, live: reply.isLive));
       _isLoading = false;
+    });
+    _scrollToNewest();
+  }
+
+  /// The list is reversed, so offset 0 is the newest message.
+  void _scrollToNewest() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollController.hasClients) return;
+      _scrollController.animateTo(
+        0,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOut,
+      );
     });
   }
 
   @override
   void dispose() {
     _controller.dispose();
+    _scrollController.dispose();
+    if (widget.coachService == null) _coachService.close();
     super.dispose();
   }
 
@@ -48,7 +75,7 @@ class _AIChatScreenState extends State<AIChatScreen> {
           Padding(
             padding: const EdgeInsets.only(right: 16),
             child: Chip(
-              label: Text(GrokService.isLive ? 'Grok-powered' : 'Offline mode'),
+              label: Text(_coachService.isLive ? 'Live coach' : 'Offline mode'),
             ),
           ),
         ],
@@ -57,23 +84,25 @@ class _AIChatScreenState extends State<AIChatScreen> {
         children: [
           Expanded(
             child: ListView.builder(
+              controller: _scrollController,
+              reverse: true,
               padding: const EdgeInsets.all(12),
-              itemCount: _messages.length,
+              itemCount: _turns.length,
               itemBuilder: (context, index) {
-                final msg = _messages[index];
-                final isUser = msg['role'] == 'user';
+                final msg = _turns[_turns.length - 1 - index];
+                final isUser = msg.fromUser;
                 return Align(
                   alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
                   child: Container(
                     margin: const EdgeInsets.symmetric(vertical: 6),
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: isUser 
-                          ? Theme.of(context).colorScheme.primaryContainer 
+                      color: isUser
+                          ? Theme.of(context).colorScheme.primaryContainer
                           : Theme.of(context).colorScheme.surfaceContainerHighest,
                       borderRadius: BorderRadius.circular(16),
                     ),
-                    child: Text(msg['text'] ?? ''),
+                    child: Text(msg.text),
                   ),
                 );
               },
@@ -91,11 +120,12 @@ class _AIChatScreenState extends State<AIChatScreen> {
                 Expanded(
                   child: TextField(
                     controller: _controller,
+                    textInputAction: TextInputAction.send,
                     decoration: const InputDecoration(
                       hintText: 'Ask for motivation, habit advice, or focus tips...',
                       border: OutlineInputBorder(),
                     ),
-                    onSubmitted: (_) => _sendMessage(),
+                    onSubmitted: _isLoading ? null : (_) => _sendMessage(),
                   ),
                 ),
                 const SizedBox(width: 8),

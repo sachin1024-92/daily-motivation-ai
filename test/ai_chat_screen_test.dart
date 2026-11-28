@@ -1,0 +1,105 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:daily_motivation_ai/screens/ai_chat_screen.dart';
+import 'package:daily_motivation_ai/services/coach_service.dart';
+
+Widget wrap(Widget child) => MaterialApp(home: child);
+
+void main() {
+  testWidgets('offline by default: chip and built-in reply', (tester) async {
+    await tester.pumpWidget(wrap(const AIChatScreen()));
+    expect(find.text('Offline mode'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'help with my habit');
+    await tester.tap(find.byIcon(Icons.send_rounded));
+    await tester.pumpAndSettle();
+
+    expect(find.text('help with my habit'), findsOneWidget);
+    expect(find.textContaining('Amazing work on your habits'), findsOneWidget);
+  });
+
+  testWidgets('live coach: one request per send, even if submitted twice',
+      (tester) async {
+    final requests = <http.Request>[];
+    final pending = Completer<http.Response>();
+    final coach = CoachService(
+      baseUrl: 'https://coach.example.test',
+      client: MockClient((request) {
+        requests.add(request);
+        return pending.future;
+      }),
+    );
+
+    await tester.pumpWidget(wrap(AIChatScreen(coachService: coach)));
+    expect(find.text('Live coach'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'first');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await tester.pump();
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+
+    // While waiting: keyboard submit and the send button do nothing.
+    await tester.enterText(find.byType(TextField), 'second');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await tester.tap(find.byIcon(Icons.send_rounded));
+    await tester.pump();
+    expect(requests, hasLength(1));
+    expect(find.text('second'), findsOneWidget, reason: 'still in the field');
+
+    pending.complete(http.Response(jsonEncode({'reply': 'You can do it.'}), 200,
+        headers: {'content-type': 'application/json'}));
+    await tester.pumpAndSettle();
+
+    expect(find.text('You can do it.'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+  });
+
+  testWidgets('sends the conversation so far as context', (tester) async {
+    final bodies = <Map<String, dynamic>>[];
+    final coach = CoachService(
+      baseUrl: 'https://coach.example.test',
+      client: MockClient((request) async {
+        bodies.add(jsonDecode(request.body) as Map<String, dynamic>);
+        return http.Response(
+            jsonEncode({'reply': 'Reply ${bodies.length}'}), 200,
+            headers: {'content-type': 'application/json'});
+      }),
+    );
+
+    await tester.pumpWidget(wrap(AIChatScreen(coachService: coach)));
+    for (final text in ['one', 'two']) {
+      await tester.enterText(find.byType(TextField), text);
+      await tester.tap(find.byIcon(Icons.send_rounded));
+      await tester.pumpAndSettle();
+    }
+
+    expect(bodies.last['messages'], [
+      {'role': 'user', 'content': 'one'},
+      {'role': 'assistant', 'content': 'Reply 1'},
+      {'role': 'user', 'content': 'two'},
+    ]);
+  });
+
+  testWidgets('scrolls to the newest message', (tester) async {
+    await tester.pumpWidget(wrap(const AIChatScreen()));
+    for (var i = 0; i < 12; i++) {
+      await tester.enterText(find.byType(TextField), 'message number $i');
+      await tester.tap(find.byIcon(Icons.send_rounded));
+      await tester.pumpAndSettle();
+    }
+    // Scroll away from the newest message, then send one more.
+    await tester.drag(find.byType(ListView), const Offset(0, 2000));
+    await tester.pumpAndSettle();
+    expect(find.text('message number 11'), findsNothing);
+
+    await tester.enterText(find.byType(TextField), 'newest message');
+    await tester.tap(find.byIcon(Icons.send_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('newest message'), findsOneWidget);
+  });
+}
