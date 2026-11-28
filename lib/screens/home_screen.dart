@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:daily_motivation_ai/models/quote.dart';
 import 'package:daily_motivation_ai/providers/theme_provider.dart';
-import 'dart:math';
+import 'package:daily_motivation_ai/screens/settings_screen.dart';
+import 'package:daily_motivation_ai/services/reminder_planner.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -17,8 +18,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    final random = Random();
-    _dailyQuote = defaultQuotes[random.nextInt(defaultQuotes.length)];
+    // Same quote as today's reminder notification.
+    _dailyQuote = quoteForDay(defaultQuotes, DateTime.now());
   }
 
   @override
@@ -32,6 +33,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           IconButton(
             icon: const Icon(Icons.dark_mode),
             onPressed: () => themeNotifier.toggleTheme(),
+          ),
+          IconButton(
+            icon: const Icon(Icons.settings),
+            tooltip: 'Settings',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const SettingsScreen()),
+            ),
           ),
         ],
       ),

@@ -1,0 +1,44 @@
+import 'dart:async';
+
+import 'package:daily_motivation_ai/services/reminder_planner.dart';
+import 'package:daily_motivation_ai/services/reminder_scheduler.dart';
+
+/// Records what the app asks of the scheduler instead of calling the plugin.
+class FakeReminderScheduler implements ReminderScheduler {
+  FakeReminderScheduler({this.grantPermission = true, this.isAvailable = true});
+
+  bool grantPermission;
+
+  @override
+  bool isAvailable;
+
+  int permissionRequests = 0;
+
+  /// Every plan handed over, oldest first.
+  final List<List<PlannedReminder>> reschedules = [];
+
+  /// When set, [reschedule] fails with this error.
+  Object? failWith;
+
+  /// When set, [reschedule] waits for it, to hold a pass "in flight".
+  Completer<void>? gate;
+
+  /// What would be scheduled now: the latest plan handed over.
+  List<PlannedReminder> get scheduled =>
+      reschedules.isEmpty ? const [] : reschedules.last;
+
+  @override
+  Future<bool> requestPermission() async {
+    permissionRequests++;
+    return grantPermission;
+  }
+
+  @override
+  Future<void> reschedule(List<PlannedReminder> reminders) async {
+    final pending = gate;
+    if (pending != null) await pending.future;
+    final error = failWith;
+    if (error != null) throw error;
+    reschedules.add(List.unmodifiable(reminders));
+  }
+}
