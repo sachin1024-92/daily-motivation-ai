@@ -1,0 +1,37 @@
+<form id="tool-form" class="tool-grid" novalidate>
+  <div class="tool-inputs">
+    <div class="field">
+      <label for="amount">Monthly investment</label>
+      <div class="input-affix"><span class="prefix">₹</span><input id="amount" name="amount" type="number" inputmode="numeric" min="0" step="500" value="10000" data-echo></div>
+      <span class="echo"></span>
+    </div>
+    <div class="field">
+      <label for="rate">Expected return (% a year)</label>
+      <div class="input-affix"><input id="rate" name="rate" type="number" min="0" max="30" step="0.5" value="12"><span class="suffix">%</span></div>
+    </div>
+    <div class="field">
+      <label for="years">Years: <output id="years-out">15</output></label>
+      <input id="years" name="years" type="range" min="1" max="40" step="1" value="15">
+    </div>
+    <div class="field">
+      <span class="label">Step-up</span>
+      <div class="segmented" role="radiogroup" aria-label="Step-up">
+        <label><input type="radio" name="step" value="0" data-type="number" checked><span>None</span></label>
+        <label><input type="radio" name="step" value="5" data-type="number"><span>5% a year</span></label>
+        <label><input type="radio" name="step" value="10" data-type="number"><span>10% a year</span></label>
+      </div>
+    </div>
+    <label class="check"><input type="checkbox" name="inflation"> Show in today's money (6% inflation)</label>
+    <div class="btn-row"><button type="reset" class="btn btn-ghost btn-sm">Reset</button></div>
+  </div>
+  <div class="tool-results" aria-live="polite">
+    <div class="error-box" id="tool-error" hidden></div>
+    <div id="stats"></div>
+    <div class="chart-card"><div id="chart-growth"></div></div>
+    <div class="chart-grid two">
+      <div class="chart-card"><div id="chart-split"></div></div>
+      <div class="chart-card"><div id="chart-bars"></div></div>
+    </div>
+    <div id="table"></div>
+  </div>
+</form>
