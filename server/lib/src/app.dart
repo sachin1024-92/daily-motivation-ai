@@ -111,7 +111,10 @@ class CoachApp {
     if (!decision.allowed) {
       return Response(
         429,
-        body: jsonEncode({'error': _limitMessage(decision.reason!)}),
+        body: jsonEncode({
+          'error': _limitMessage(decision.reason!),
+          'reason': decision.reason!.code,
+        }),
         headers: {
           ..._jsonHeaders,
           'retry-after': '${decision.retryAfterSeconds}',

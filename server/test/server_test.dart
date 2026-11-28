@@ -295,7 +295,10 @@ void main() {
       final limited = await send(coach);
       expect(limited.statusCode, 429);
       expect(limited.headers['retry-after'], '50');
-      expect((await jsonOf(limited))['error'], contains('too many requests'));
+      expect(await jsonOf(limited), {
+        'error': 'too many requests, please wait a moment and try again',
+        'reason': 'minute',
+      });
       expect(upstream.requests, hasLength(10));
 
       expect((await send(coach, ip: '198.51.100.1')).statusCode, 200,
@@ -314,7 +317,10 @@ void main() {
       final limited = await send(coach);
       expect(limited.statusCode, 429);
       expect(limited.headers['retry-after'], '${2 * 3600}');
-      expect((await jsonOf(limited))['error'], contains('this device'));
+      expect(await jsonOf(limited), {
+        'error': 'daily limit reached for this device, try again tomorrow',
+        'reason': 'client_daily',
+      });
 
       clock.now = DateTime.utc(2026, 11, 29, 0, 0, 1);
       expect((await send(coach)).statusCode, 200);
@@ -326,7 +332,10 @@ void main() {
       expect((await send(coach, ip: '192.0.2.2')).statusCode, 200);
       final limited = await send(coach, ip: '192.0.2.3');
       expect(limited.statusCode, 429);
-      expect((await jsonOf(limited))['error'], contains('daily limit'));
+      expect(await jsonOf(limited), {
+        'error': 'the coach has reached its daily limit, try again tomorrow',
+        'reason': 'global_daily',
+      });
       expect(int.parse(limited.headers['retry-after']!), greaterThan(0));
       expect(upstream.requests, hasLength(2));
 

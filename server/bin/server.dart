@@ -28,14 +28,19 @@ Future<void> main() async {
       '(model ${config.model}, app token ${config.appToken == null ? 'off' : 'on'}, '
       'trusted proxy hops ${config.trustedProxyHops})');
 
-  // Cloud Run and Docker stop containers with SIGTERM.
+  // Cloud Run and Docker stop containers with SIGTERM, then kill them about
+  // 10 s later. Answer the requests already in progress before exiting.
   var stopping = false;
   Future<void> shutdown(ProcessSignal signal) async {
     if (stopping) return;
     stopping = true;
-    stdout.writeln('Received $signal, shutting down');
-    await server.close();
+    stdout.writeln('Received $signal, finishing requests in progress');
+    final cutOff = await closeGracefully(server, onGraceExpired: client.close);
     client.close();
+    stdout.writeln(cutOff == 0
+        ? 'Stopped'
+        : 'Stopped; $cutOff request(s) did not finish in time');
+    await stdout.flush();
     exit(0);
   }
 

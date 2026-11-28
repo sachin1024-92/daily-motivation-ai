@@ -4,7 +4,17 @@ import 'dart:collection';
 typedef Clock = DateTime Function();
 
 /// Why a request was turned away.
-enum LimitReason { perMinute, clientDaily, globalDaily }
+enum LimitReason {
+  perMinute('minute'),
+  clientDaily('client_daily'),
+  globalDaily('global_daily');
+
+  const LimitReason(this.code);
+
+  /// Sent to clients as `reason` in a 429 body, so the app can tell the user
+  /// which limit was hit.
+  final String code;
+}
 
 /// Outcome of [RateLimiter.tryAcquire].
 class RateDecision {

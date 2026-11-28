@@ -12,8 +12,14 @@ The server:
   visible reply tokens, temperature 0.7);
 - limits requests per device per minute, per device per day, and in total per
   day, so a leaked app or a script cannot run up a large bill;
-- logs only method, path, status and latency (plus the upstream status code
-  when xAI fails). Never message contents, client addresses or the key.
+- writes one log line per request with method, path, status and latency
+  (plus the upstream status code when xAI fails). The server's own log lines
+  never contain message contents, client addresses or the key; see
+  [Privacy](#privacy) for what the hosting platform records;
+- on SIGTERM (a redeploy, or Cloud Run scaling down) stops taking new
+  connections and answers the requests already in progress before it exits,
+  waiting at most about 9 s, inside the 10 s that Cloud Run and `docker stop`
+  allow.
 
 ## API
 
@@ -34,7 +40,7 @@ The server:
 | `401 {"error": "..."}` | `APP_TOKEN` is set and `X-App-Token` is missing or wrong |
 | `413 {"error": "..."}` | Body over 16 KB (refused before it is parsed) |
 | `415 {"error": "..."}` | Content type is not `application/json` |
-| `429 {"error": "..."}` + `Retry-After` | A rate limit was hit |
+| `429 {"error": "...", "reason": "..."}` + `Retry-After` | A rate limit was hit. `reason` is `minute` (per-client minute limit), `client_daily` (per-client daily limit) or `global_daily` (`DAILY_LIMIT_TOTAL`), so the app can say which |
 | `502 {"error": "coach unavailable"}` | xAI failed, timed out or answered strangely. Its response is never passed on |
 
 `GET /healthz` answers `200 ok`.
@@ -185,5 +191,33 @@ To rotate the xAI key, add a new secret version
   and scales to zero when idle. Time spent waiting for xAI counts as instance
   time, so on days that reach the default ceiling expect a few US dollars a
   month on top.
-- **Privacy.** Chat messages are sent to xAI to produce replies. The app's
-  privacy policy must say so. The server does not store or log them.
+
+## Privacy
+
+Write the app's privacy policy (and its Google Play Data safety answers) from
+all of the following, not only from what the server logs:
+
+- **Chat messages** are sent to xAI to produce replies. The server does not
+  store them or write them to its logs.
+- **IP addresses are held in memory for rate limiting.** The server keys its
+  limits on each caller's IP address (for IPv6, its /64 network). It keeps
+  the address of every client seen today, with its request count, until the
+  daily counts reset (at the first request after UTC midnight) or the server
+  restarts. Addresses are never written to disk or to the server's logs.
+- **Cloud Run logs every request itself.** Whatever the server prints,
+  Cloud Run automatically writes a request log entry (log
+  `run.googleapis.com/requests`) for each request. It includes the caller's IP
+  address (`httpRequest.remoteIp`), user agent, path, status and latency.
+  Cloud Logging keeps it in the project's `_Default` bucket, 30 days by
+  default. Cloud Run has no setting to turn these logs off. To stop storing
+  them, add an exclusion to the `_Default` sink:
+
+  ```sh
+  gcloud logging sinks update _Default \
+    --add-exclusion='name=coach-request-logs,filter=LOG_ID("run.googleapis.com/requests") AND resource.labels.service_name="daily-motivation-coach"'
+  ```
+
+  The server's own lines (method, path, status, latency, no addresses) are in
+  `run.googleapis.com/stdout` and are kept, so basic monitoring still works.
+  Other hosts (Fly.io, a load balancer in front) may keep similar logs;
+  check theirs too.
