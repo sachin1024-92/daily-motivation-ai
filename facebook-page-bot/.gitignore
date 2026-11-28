@@ -2,3 +2,4 @@ __pycache__/
 .pytest_cache/
 config/pages.secrets.json
 .env
+__pycache__/
