@@ -1,0 +1,144 @@
+import 'dart:math';
+
+import 'package:daily_motivation_ai/models/habit.dart';
+import 'package:daily_motivation_ai/models/quote.dart';
+import 'package:daily_motivation_ai/models/reminder_settings.dart';
+
+enum ReminderKind { quote, habit }
+
+/// Every notification the reminders feature schedules carries a payload with
+/// this prefix, so the scheduler can tell its own pending notifications apart.
+const reminderPayloadPrefix = 'reminder:';
+
+const quoteReminderTitle = "Today's motivation";
+const habitReminderTitle = 'Habit check-in';
+
+bool isReminderPayload(String? payload) =>
+    payload != null && payload.startsWith(reminderPayloadPrefix);
+
+/// One notification to show once, at [when] (local wall-clock time).
+class PlannedReminder {
+  final int id;
+  final ReminderKind kind;
+  final DateTime when;
+  final String title;
+  final String body;
+
+  const PlannedReminder({
+    required this.id,
+    required this.kind,
+    required this.when,
+    required this.title,
+    required this.body,
+  });
+
+  String get payload => '$reminderPayloadPrefix${kind.name}';
+
+  @override
+  bool operator ==(Object other) =>
+      other is PlannedReminder &&
+      other.id == id &&
+      other.kind == kind &&
+      other.when == when &&
+      other.title == title &&
+      other.body == body;
+
+  @override
+  int get hashCode => Object.hash(id, kind, when, title, body);
+
+  @override
+  String toString() => 'PlannedReminder($id, ${kind.name}, $when, "$body")';
+}
+
+/// Days since 1970-01-01 for the calendar day of [day], ignoring time zones.
+int epochDay(DateTime day) =>
+    DateTime.utc(day.year, day.month, day.day).millisecondsSinceEpoch ~/
+    Duration.millisecondsPerDay;
+
+/// Notification id for [kind] on the calendar day of [day]. The same day and
+/// kind always get the same id, so re-planning replaces instead of duplicating.
+int reminderId(ReminderKind kind, DateTime day) =>
+    epochDay(day) * 10 + kind.index + 1;
+
+/// The quote for the calendar day of [day]: the same all day, different from
+/// the day before and after (when there is more than one quote).
+Quote quoteForDay(List<Quote> quotes, DateTime day) =>
+    quotes[epochDay(day) % quotes.length];
+
+/// Body of the evening check-in when [open] habits are still unticked and the
+/// longest streak that breaks tonight is [streakAtRisk] days.
+String habitReminderBody(int open, int streakAtRisk) {
+  final left = open == 1 ? '1 habit left today' : '$open habits left today';
+  if (streakAtRisk > 0) {
+    return '$left — keep your $streakAtRisk-day streak going';
+  }
+  return '$left — tonight is a good night to start a streak';
+}
+
+/// Plans one-off notifications for today and the next [days] - 1 days.
+///
+/// A slot is only planned while its time is still after [now]. The app
+/// re-plans every time it opens and whenever habits change, so a notification
+/// from this plan only fires if nothing was ticked after [now]. That is what
+/// the habit text for later days assumes:
+/// - today: the unticked habits, and the longest streak among them;
+/// - tomorrow: every habit, and only streaks kept alive by ticking today;
+/// - after that: every habit, with every streak already broken.
+List<PlannedReminder> planReminders({
+  required ReminderSettings settings,
+  required DateTime now,
+  required List<Habit> habits,
+  required List<Quote> quotes,
+  int days = 14,
+}) {
+  // Stored habits may still carry yesterday's ticks.
+  final current = [for (final habit in habits) rolloverHabit(habit, now)];
+  final plan = <PlannedReminder>[];
+
+  for (var offset = 0; offset < days; offset++) {
+    final day = DateTime(now.year, now.month, now.day + offset);
+
+    if (settings.quoteEnabled && quotes.isNotEmpty) {
+      final when = DateTime(day.year, day.month, day.day, settings.quoteHour,
+          settings.quoteMinute);
+      if (when.isAfter(now)) {
+        final quote = quoteForDay(quotes, day);
+        plan.add(PlannedReminder(
+          id: reminderId(ReminderKind.quote, day),
+          kind: ReminderKind.quote,
+          when: when,
+          title: quoteReminderTitle,
+          body: '“${quote.text}” — ${quote.author}',
+        ));
+      }
+    }
+
+    if (settings.habitEnabled && current.isNotEmpty) {
+      final when = DateTime(day.year, day.month, day.day, settings.habitHour,
+          settings.habitMinute);
+      final open = offset == 0
+          ? current.where((h) => !h.completedToday).toList()
+          : current;
+      final streaks = switch (offset) {
+        0 => open.map((h) => h.streak),
+        1 => current.where((h) => h.completedToday).map((h) => h.streak),
+        _ => const <int>[],
+      };
+      if (when.isAfter(now) && open.isNotEmpty) {
+        plan.add(PlannedReminder(
+          id: reminderId(ReminderKind.habit, day),
+          kind: ReminderKind.habit,
+          when: when,
+          title: habitReminderTitle,
+          body: habitReminderBody(open.length, streaks.fold(0, max)),
+        ));
+      }
+    }
+  }
+
+  plan.sort((a, b) {
+    final byTime = a.when.compareTo(b.when);
+    return byTime != 0 ? byTime : a.id.compareTo(b.id);
+  });
+  return plan;
+}

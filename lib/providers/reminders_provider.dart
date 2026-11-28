@@ -1,0 +1,116 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:daily_motivation_ai/models/habit.dart';
+import 'package:daily_motivation_ai/models/quote.dart';
+import 'package:daily_motivation_ai/models/reminder_settings.dart';
+import 'package:daily_motivation_ai/providers/habits_provider.dart';
+import 'package:daily_motivation_ai/providers/reminder_settings_provider.dart';
+import 'package:daily_motivation_ai/services/reminder_planner.dart';
+import 'package:daily_motivation_ai/services/reminder_scheduler.dart';
+
+/// Where reminders go. main() overrides this with the notifications plugin
+/// once it has started; everywhere else (tests, unsupported platforms) it
+/// does nothing, so the plugin is never touched.
+final reminderSchedulerProvider = Provider<ReminderScheduler>((ref) {
+  return const NoopReminderScheduler();
+});
+
+/// The clock reminders are planned against; overridable in tests.
+final reminderClockProvider = Provider<DateTime Function()>((ref) {
+  return DateTime.now;
+});
+
+/// Keeps scheduled reminders in step with the settings and habits: re-plans
+/// once settings have loaded, whenever settings or habits change, and when
+/// the app comes back to the foreground (so the rolling window moves on).
+final reminderSyncProvider = Provider<ReminderSync>((ref) {
+  final sync = ReminderSync(
+    scheduler: ref.watch(reminderSchedulerProvider),
+    clock: ref.watch(reminderClockProvider),
+    readSettings: () => ref.read(reminderSettingsProvider),
+    readHabits: () => ref.read(habitsProvider),
+  );
+  ref.listen(reminderSettingsProvider, (_, __) => sync.resync());
+  ref.listen(habitsProvider, (_, __) => sync.resync());
+  final lifecycle = AppLifecycleListener(onResume: sync.resync);
+  ref.onDispose(() {
+    lifecycle.dispose();
+    sync.dispose();
+  });
+  ref.read(reminderSettingsProvider.notifier).ready.then((_) => sync.start());
+  return sync;
+});
+
+/// Turns the current settings and habits into a plan and hands it to the
+/// scheduler, one plan at a time. Requests that arrive while a plan is being
+/// scheduled are folded into a single follow-up pass using the latest state.
+class ReminderSync {
+  ReminderSync({
+    required this.scheduler,
+    required this.readSettings,
+    required this.readHabits,
+    DateTime Function()? clock,
+    List<Quote>? quotes,
+  })  : clock = clock ?? DateTime.now,
+        // The same quotes the Home screen shows.
+        quotes = quotes ?? defaultQuotes;
+
+  final ReminderScheduler scheduler;
+  final ReminderSettings Function() readSettings;
+  final List<Habit> Function() readHabits;
+  final DateTime Function() clock;
+  final List<Quote> quotes;
+
+  bool _started = false;
+  bool _disposed = false;
+  bool _dirty = false;
+  bool _running = false;
+  Future<void> _pass = Future.value();
+  List<PlannedReminder>? _applied;
+
+  /// Begins scheduling. Requests made before this are remembered, not lost.
+  Future<void> start() {
+    _started = true;
+    return resync();
+  }
+
+  void dispose() => _disposed = true;
+
+  /// Re-plans with the latest state. The future completes once the
+  /// scheduler is up to date; errors are logged, never thrown.
+  Future<void> resync() {
+    _dirty = true;
+    if (!_started || _disposed) return Future.value();
+    if (!_running) {
+      _running = true;
+      _pass = _drain();
+    }
+    return _pass;
+  }
+
+  Future<void> _drain() async {
+    try {
+      while (_dirty && !_disposed) {
+        _dirty = false;
+        try {
+          final plan = planReminders(
+            settings: readSettings(),
+            now: clock(),
+            habits: readHabits(),
+            quotes: quotes,
+          );
+          if (_applied != null && listEquals(plan, _applied)) continue;
+          await scheduler.reschedule(plan);
+          _applied = plan;
+        } catch (e) {
+          // Try again from scratch on the next change or app resume.
+          _applied = null;
+          debugPrint('Could not schedule reminders: $e');
+        }
+      }
+    } finally {
+      _running = false;
+    }
+  }
+}
