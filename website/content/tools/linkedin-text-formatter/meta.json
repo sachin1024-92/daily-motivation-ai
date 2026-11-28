@@ -1,0 +1,77 @@
+{
+  "slug": "linkedin-text-formatter",
+  "priority": 8,
+  "kind": "formatter",
+  "category": "linkedin",
+  "title": "LinkedIn Text Formatter: Bold, Italic & Post Preview",
+  "short": "LinkedIn text formatter",
+  "h1": "LinkedIn text formatter: bold, italic and \"see more\" preview",
+  "subtitle": "Make words bold or italic for LinkedIn, see exactly where the feed cuts your post, and check length, hook and hashtags before you publish.",
+  "description": "Free LinkedIn bold and italic text generator with a live feed preview that shows where \"see more\" cuts your post, plus character, hook and hashtag checks.",
+  "cardText": "Bold and italic text for LinkedIn posts, with a preview of where \"see more\" cuts in.",
+  "primary_keyword": "linkedin text formatter",
+  "keywords": [
+    "linkedin bold text generator",
+    "bold text for linkedin",
+    "linkedin italic text",
+    "linkedin post preview",
+    "linkedin character counter",
+    "see more cut off"
+  ],
+  "badge": "Works on phone and desktop",
+  "updated": "2026-11-28",
+  "featured": true,
+  "faqs": [
+    {
+      "q": "How do I make text bold on LinkedIn?",
+      "a": "LinkedIn posts have no bold button, so people use Unicode letters that look bold. Type your post here, select the words, press <strong>Bold</strong>, then copy and paste the whole post into LinkedIn."
+    },
+    {
+      "q": "Will the bold text show up for everyone?",
+      "a": "Almost always. The styled letters are standard Unicode, supported on current Android, iPhone, Windows and Mac. Very old devices may show empty boxes."
+    },
+    {
+      "q": "Does bold text hurt reach or search?",
+      "a": "LinkedIn search and some screen readers treat styled letters as different symbols, so a bolded keyword may not be found by search. Keep keywords and hashtags in plain text and bold only a few words for emphasis."
+    },
+    {
+      "q": "Where does LinkedIn cut a post with \"see more\"?",
+      "a": "Roughly after the first 140 characters on a phone and 210 on desktop, or after about three lines, whichever comes first. The exact point varies with screen width, so the preview here is a close guide."
+    },
+    {
+      "q": "What is the character limit for a LinkedIn post?",
+      "a": "3,000 characters for a regular post. The counter above counts emojis and styled letters the way a reader sees them."
+    },
+    {
+      "q": "Can I undo the formatting?",
+      "a": "Yes. Select the text and press <strong>Clear</strong>, or press <strong>Remove all formatting</strong> to turn the whole post back into plain letters."
+    }
+  ],
+  "sources": [
+    {
+      "title": "Unicode chart: Mathematical Alphanumeric Symbols (U+1D400–U+1D7FF)",
+      "url": "https://www.unicode.org/charts/PDF/U1D400.pdf",
+      "note": "the characters used for bold, italic and monospace"
+    },
+    {
+      "title": "AuthoredUp: LinkedIn character limits",
+      "url": "https://authoredup.com/blog/linkedin-character-limit",
+      "note": "post, comment, headline and About limits"
+    },
+    {
+      "title": "The LinkedIn \"see more\" cutoff and the 210-character fold",
+      "url": "https://medium.com/@artyom.shimanski/the-linkedin-see-more-cutoff-why-210-characters-decide-your-posts-fate-bc05bf211e0f",
+      "note": "desktop fold length"
+    }
+  ],
+  "related": [],
+  "prefill_example": "device=desktop",
+  "share": {
+    "code": "bold",
+    "linkedin_post": "Most LinkedIn posts lose readers before the \"see more\".\n\nOn a phone the feed shows roughly the first 140 characters, or three lines. Everything after that is invisible until someone decides to click.\n\nSo the first line is the whole game:\n• Say the result or the surprise, not the background\n• Keep it under 70 characters\n• Leave a line break after it\n\nI made a free formatter that shows exactly where your post gets cut, adds bold/italic text that pastes into LinkedIn, and flags too many hashtags:\n{{LINK}}\n\nNo sign-up, nothing leaves your browser.",
+    "comment_reply": "LinkedIn has no bold button. The bold text you see is Unicode letters that look bold, so you format it outside and paste it in. Use it for 2-3 key words only: search and screen readers don't read those letters as normal text. This free formatter does it and also shows where \"see more\" will cut your post: {{LINK}}",
+    "where_to_share": "Search LinkedIn for posts and comments asking \"how to bold text on LinkedIn\", \"how do you write in bold here\", \"how to format LinkedIn post\", and creator-tips posts about hooks and the see-more fold. Reply only where someone asked; do not drop the link under unrelated viral posts."
+  },
+  "evidence": [],
+  "reviewNote": "LinkedIn does not publish the fold length; the 140/210-character figures are measured approximations."
+}

@@ -1,0 +1,51 @@
+<form id="tool-form" class="tool-grid wide-inputs" novalidate>
+  <div class="tool-inputs">
+    <div class="field">
+      <label for="text">Write or paste your post</label>
+      <div class="btn-row" role="toolbar" aria-label="Formatting" id="fmt-bar">
+        <button type="button" class="btn btn-ghost btn-sm" data-fmt="bold" title="Bold (select text first)"><b>B</b>&nbsp;Bold</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-fmt="italic" title="Italic"><i>I</i>&nbsp;Italic</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-fmt="bolditalic" title="Bold italic"><b><i>BI</i></b></button>
+        <button type="button" class="btn btn-ghost btn-sm" data-fmt="serif" title="Serif bold">𝐒𝐞𝐫𝐢𝐟</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-fmt="mono" title="Monospace">𝙼𝚘𝚗𝚘</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-fmt="underline" title="Underline">U̲n̲d̲e̲r̲</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-fmt="strike" title="Strikethrough">S̶t̶r̶i̶k̶e̶</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-fmt="bullets" title="Turn selected lines into bullets">• List</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-fmt="plain" title="Remove formatting from selection">Clear</button>
+      </div>
+      <textarea id="text" name="text" class="code-editor" rows="12" spellcheck="true" style="font-family:var(--font);font-size:1rem;min-height:260px">I got rejected from 37 jobs before my first offer.
+
+Here is what changed in the last 3 weeks:
+
+Select any words, then press Bold or Italic above to format them. The preview on the right shows where LinkedIn cuts your post with "see more".
+
+#careers #jobsearch #learning</textarea>
+      <span class="help">Select words, then press a style. Formatting uses Unicode characters, so it survives copy-paste into LinkedIn.</span>
+    </div>
+    <div class="btn-row">
+      <button type="button" class="btn btn-primary" id="copy-btn">Copy formatted post</button>
+      <button type="button" class="btn btn-ghost" id="clear-all">Remove all formatting</button>
+      <span class="copied small" id="copy-ok" hidden role="status">Copied. Paste it into LinkedIn.</span>
+    </div>
+  </div>
+  <div class="tool-results" aria-live="polite">
+    <div class="error-box" id="tool-error" hidden></div>
+    <div class="field">
+      <span class="label">Preview</span>
+      <div class="segmented" role="radiogroup" aria-label="Preview device">
+        <label><input type="radio" name="device" value="mobile" checked><span>Phone</span></label>
+        <label><input type="radio" name="device" value="desktop"><span>Desktop</span></label>
+      </div>
+    </div>
+    <div class="chart-card" id="preview-card" style="padding:16px 18px">
+      <div style="display:flex;gap:10px;align-items:center;margin-bottom:10px">
+        <span aria-hidden="true" style="width:44px;height:44px;border-radius:50%;background:var(--accent-soft);display:grid;place-items:center;color:var(--accent);font-weight:700">You</span>
+        <span><strong style="display:block;line-height:1.2">Your name</strong><span class="small muted">Your headline · now</span></span>
+      </div>
+      <div id="preview" style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:.95rem;line-height:1.45"></div>
+    </div>
+    <div id="stats"></div>
+    <div class="chart-card"><div id="chart-fold"></div></div>
+    <div id="checks"></div>
+  </div>
+</form>

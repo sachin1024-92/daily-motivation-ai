@@ -278,8 +278,8 @@ ${sources.length ? `<section class="sources"><h2 id="sources">Sources and rules 
 <p class="disclaimer">${esc(t.disclaimer || 'This tool gives an estimate from the inputs you enter and the rules listed above. It is not financial, tax or legal advice. Rules and rates change, so check important decisions with your employer, the official source or a qualified professional.')}</p>
 </article>
 <aside class="sidebar" aria-label="Related tools">
-<div class="side-box"><h3>Related tools</h3><ul>${relatedAll.map((r) => `<li><a href="/tools/${r.slug}/">${esc(r.short || r.h1)}</a></li>`).join('')}</ul></div>
-${adSlot('sidebar').replace('class="ad-slot ad-sidebar', 'class="ad-slot ad-sidebar')}
+${relatedAll.length ? `<div class="side-box"><h3>Related tools</h3><ul>${relatedAll.map((r) => `<li><a href="/tools/${r.slug}/">${esc(r.short || r.h1)}</a></li>`).join('')}</ul></div>` : ''}
+${adSlot('sidebar')}
 </aside>
 </div>
 ${relatedAll.length ? `<section class="home-section"><div class="home-section-head"><h2>Try next</h2></div><div class="cards">${relatedAll.slice(0, 3).map(card).join('')}</div></section>` : ''}
