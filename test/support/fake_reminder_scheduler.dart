@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:daily_motivation_ai/services/reminder_planner.dart';
-import 'package:daily_motivation_ai/services/reminder_scheduler.dart';
+import 'package:momentum/services/reminder_planner.dart';
+import 'package:momentum/services/reminder_scheduler.dart';
 
 /// Records what the app asks of the scheduler instead of calling the plugin.
 class FakeReminderScheduler implements ReminderScheduler {

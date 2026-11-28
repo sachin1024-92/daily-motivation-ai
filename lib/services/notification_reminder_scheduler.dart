@@ -3,8 +3,8 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
-import 'package:daily_motivation_ai/services/reminder_planner.dart';
-import 'package:daily_motivation_ai/services/reminder_scheduler.dart';
+import 'package:momentum/services/reminder_planner.dart';
+import 'package:momentum/services/reminder_scheduler.dart';
 
 /// Monochrome status-bar icon in android/app/src/main/res/drawable. It is
 /// only referenced from Dart, so res/raw/keep.xml stops release builds from

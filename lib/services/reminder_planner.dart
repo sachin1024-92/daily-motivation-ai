@@ -1,8 +1,8 @@
 import 'dart:math';
 
-import 'package:daily_motivation_ai/models/habit.dart';
-import 'package:daily_motivation_ai/models/quote.dart';
-import 'package:daily_motivation_ai/models/reminder_settings.dart';
+import 'package:momentum/models/habit.dart';
+import 'package:momentum/models/quote.dart';
+import 'package:momentum/models/reminder_settings.dart';
 
 enum ReminderKind { quote, habit }
 

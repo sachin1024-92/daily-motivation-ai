@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:daily_motivation_ai/models/quote.dart';
-import 'package:daily_motivation_ai/providers/theme_provider.dart';
-import 'package:daily_motivation_ai/screens/settings_screen.dart';
-import 'package:daily_motivation_ai/services/reminder_planner.dart';
+import 'package:momentum/models/quote.dart';
+import 'package:momentum/providers/theme_provider.dart';
+import 'package:momentum/screens/settings_screen.dart';
+import 'package:momentum/services/reminder_planner.dart';
+import 'package:momentum/utils/greeting.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -28,7 +29,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Good morning, Sachin!'),
+        title: Text(greetingFor(DateTime.now())),
         actions: [
           IconButton(
             icon: const Icon(Icons.dark_mode),

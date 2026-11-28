@@ -1,6 +1,6 @@
-name: daily_motivation_coach_server
+name: momentum_coach_server
 description: >-
-  Small HTTP proxy for the Daily Motivation AI coach. It holds the xAI API key
+  Small HTTP proxy for the Momentum coach. It holds the xAI API key
   so the app never has to, validates requests and enforces rate limits.
 publish_to: 'none'
 version: 1.0.0

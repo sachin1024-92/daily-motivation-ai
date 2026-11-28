@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:daily_motivation_ai/services/coach_service.dart';
+import 'package:momentum/services/coach_service.dart';
 
 class AIChatScreen extends StatefulWidget {
   const AIChatScreen({super.key, this.coachService});

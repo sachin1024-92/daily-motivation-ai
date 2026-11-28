@@ -1,4 +1,4 @@
-import 'package:daily_motivation_coach_server/coach_server.dart';
+import 'package:momentum_coach_server/coach_server.dart';
 import 'package:test/test.dart';
 
 import 'helpers.dart';

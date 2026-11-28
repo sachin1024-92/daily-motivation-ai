@@ -42,4 +42,4 @@ jobs:
 
       # Checks the Dockerfile still builds; the image is not pushed anywhere.
       - name: Build Docker image
-        run: docker build -t daily-motivation-coach-server:ci .
+        run: docker build -t momentum-coach-server:ci .

@@ -21,7 +21,7 @@ if (keystorePropertiesFile.exists()) {
 }
 
 android {
-    namespace = "com.sachinmajhee.daily_motivation_ai"
+    namespace = "app.momentumcoach"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -39,7 +39,7 @@ android {
 
     defaultConfig {
         // Permanent once the first build is uploaded to Google Play.
-        applicationId = "com.sachinmajhee.daily_motivation_ai"
+        applicationId = "app.momentumcoach"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode

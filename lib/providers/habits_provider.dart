@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
-import 'package:daily_motivation_ai/models/habit.dart';
+import 'package:momentum/models/habit.dart';
 
 final habitsProvider = StateNotifierProvider<HabitsNotifier, List<Habit>>((ref) {
   return HabitsNotifier();

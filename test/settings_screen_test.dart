@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:daily_motivation_ai/main.dart';
-import 'package:daily_motivation_ai/providers/reminders_provider.dart';
-import 'package:daily_motivation_ai/screens/settings_screen.dart';
-import 'package:daily_motivation_ai/services/reminder_planner.dart';
+import 'package:momentum/main.dart';
+import 'package:momentum/providers/reminders_provider.dart';
+import 'package:momentum/screens/settings_screen.dart';
+import 'package:momentum/services/reminder_planner.dart';
 
 import 'support/fake_reminder_scheduler.dart';
 
@@ -27,7 +27,7 @@ void main() {
         reminderSchedulerProvider.overrideWithValue(scheduler),
         reminderClockProvider.overrideWithValue(() => now),
       ],
-      child: const DailyMotivationApp(),
+      child: const MomentumApp(),
     ));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Settings'));

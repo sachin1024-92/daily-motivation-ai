@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:daily_motivation_ai/models/habit.dart';
-import 'package:daily_motivation_ai/models/quote.dart';
-import 'package:daily_motivation_ai/models/reminder_settings.dart';
-import 'package:daily_motivation_ai/services/reminder_planner.dart';
+import 'package:momentum/models/habit.dart';
+import 'package:momentum/models/quote.dart';
+import 'package:momentum/models/reminder_settings.dart';
+import 'package:momentum/services/reminder_planner.dart';
 
 void main() {
   // Saturday 28 Nov 2026.

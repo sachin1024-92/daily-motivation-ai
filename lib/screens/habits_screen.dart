@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:daily_motivation_ai/providers/habits_provider.dart';
+import 'package:momentum/providers/habits_provider.dart';
 
 class HabitsScreen extends ConsumerWidget {
   const HabitsScreen({super.key});

@@ -1,6 +1,6 @@
 # Coach server
 
-A small Dart server between the Daily Motivation AI app and xAI's chat API.
+A small Dart server between the Momentum app and xAI's chat API.
 The xAI API key lives only here, never in the APK, where anyone could extract
 it and spend your credit.
 
@@ -141,7 +141,7 @@ gcloud secrets add-iam-policy-binding xai-api-key \
   --role=roles/secretmanager.secretAccessor
 
 # Build server/Dockerfile with Cloud Build and deploy it.
-gcloud run deploy daily-motivation-coach \
+gcloud run deploy momentum-coach \
   --source server \
   --region "$REGION" \
   --allow-unauthenticated \
@@ -159,9 +159,9 @@ limits meaningful (see below).
 Get the URL and build the app against it:
 
 ```sh
-gcloud run services describe daily-motivation-coach --region "$REGION" \
+gcloud run services describe momentum-coach --region "$REGION" \
   --format='value(status.url)'
-flutter build appbundle --release --dart-define=COACH_API_URL=https://daily-motivation-coach-xxxxx.a.run.app
+flutter build appbundle --release --dart-define=COACH_API_URL=https://momentum-coach-xxxxx.a.run.app
 ```
 
 To use an app token too, store it as a second secret and add it to the
@@ -214,7 +214,7 @@ all of the following, not only from what the server logs:
 
   ```sh
   gcloud logging sinks update _Default \
-    --add-exclusion='name=coach-request-logs,filter=LOG_ID("run.googleapis.com/requests") AND resource.labels.service_name="daily-motivation-coach"'
+    --add-exclusion='name=coach-request-logs,filter=LOG_ID("run.googleapis.com/requests") AND resource.labels.service_name="momentum-coach"'
   ```
 
   The server's own lines (method, path, status, latency, no addresses) are in

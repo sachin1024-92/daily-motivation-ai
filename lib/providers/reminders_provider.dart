@@ -1,13 +1,13 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:daily_motivation_ai/models/habit.dart';
-import 'package:daily_motivation_ai/models/quote.dart';
-import 'package:daily_motivation_ai/models/reminder_settings.dart';
-import 'package:daily_motivation_ai/providers/habits_provider.dart';
-import 'package:daily_motivation_ai/providers/reminder_settings_provider.dart';
-import 'package:daily_motivation_ai/services/reminder_planner.dart';
-import 'package:daily_motivation_ai/services/reminder_scheduler.dart';
+import 'package:momentum/models/habit.dart';
+import 'package:momentum/models/quote.dart';
+import 'package:momentum/models/reminder_settings.dart';
+import 'package:momentum/providers/habits_provider.dart';
+import 'package:momentum/providers/reminder_settings_provider.dart';
+import 'package:momentum/services/reminder_planner.dart';
+import 'package:momentum/services/reminder_scheduler.dart';
 
 /// Where reminders go. main() overrides this with the notifications plugin
 /// once it has started; everywhere else (tests, unsupported platforms) it

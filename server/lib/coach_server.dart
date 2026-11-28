@@ -1,4 +1,4 @@
-/// Proxy between the Daily Motivation AI app and xAI's chat API.
+/// Proxy between the Momentum app and xAI's chat API.
 library;
 
 export 'src/app.dart';

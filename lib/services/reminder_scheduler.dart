@@ -1,4 +1,4 @@
-import 'package:daily_motivation_ai/services/reminder_planner.dart';
+import 'package:momentum/services/reminder_planner.dart';
 
 /// Hands planned reminders to the operating system.
 abstract class ReminderScheduler {

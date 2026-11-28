@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:daily_motivation_ai/models/habit.dart';
+import 'package:momentum/models/habit.dart';
 
 void main() {
   final monday = DateTime(2026, 11, 9);

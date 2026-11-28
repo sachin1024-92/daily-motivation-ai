@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:daily_motivation_ai/models/reminder_settings.dart';
-import 'package:daily_motivation_ai/providers/reminder_settings_provider.dart';
+import 'package:momentum/models/reminder_settings.dart';
+import 'package:momentum/providers/reminder_settings_provider.dart';
 
 void main() {
   test('defaults: both reminders off, quote at 08:00, check-in at 20:00', () {

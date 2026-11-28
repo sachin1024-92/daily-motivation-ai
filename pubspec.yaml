@@ -1,5 +1,5 @@
-name: daily_motivation_ai
-description: Grok-powered daily motivation app with quotes, habits, focus timers and AI encouragement. Built in Flutter.
+name: momentum
+description: "Momentum: daily quotes, habit streaks, a focus timer and an AI coach."
 
 publish_to: 'none'
 

@@ -4,12 +4,12 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:daily_motivation_ai/models/habit.dart';
-import 'package:daily_motivation_ai/models/reminder_settings.dart';
-import 'package:daily_motivation_ai/providers/habits_provider.dart';
-import 'package:daily_motivation_ai/providers/reminder_settings_provider.dart';
-import 'package:daily_motivation_ai/providers/reminders_provider.dart';
-import 'package:daily_motivation_ai/services/reminder_planner.dart';
+import 'package:momentum/models/habit.dart';
+import 'package:momentum/models/reminder_settings.dart';
+import 'package:momentum/providers/habits_provider.dart';
+import 'package:momentum/providers/reminder_settings_provider.dart';
+import 'package:momentum/providers/reminders_provider.dart';
+import 'package:momentum/services/reminder_planner.dart';
 
 import 'support/fake_reminder_scheduler.dart';
 

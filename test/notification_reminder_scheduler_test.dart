@@ -3,8 +3,8 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
-import 'package:daily_motivation_ai/services/notification_reminder_scheduler.dart';
-import 'package:daily_motivation_ai/services/reminder_planner.dart';
+import 'package:momentum/services/notification_reminder_scheduler.dart';
+import 'package:momentum/services/reminder_planner.dart';
 
 /// Drives the real plugin code (Android side, as flutter test reports
 /// Android) against fake platform channels.

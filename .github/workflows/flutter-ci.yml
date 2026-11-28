@@ -76,7 +76,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: daily-motivation-ai-apk-${{ github.run_number }}
+          name: momentum-apk-${{ github.run_number }}
           path: build/app/outputs/flutter-apk/app-release.apk
           retention-days: 30
 
@@ -87,7 +87,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: env.ANDROID_KEYSTORE_BASE64 != ''
         with:
-          name: daily-motivation-ai-aab-${{ github.run_number }}
+          name: momentum-aab-${{ github.run_number }}
           path: build/app/outputs/bundle/release/app-release.aab
           retention-days: 30
 

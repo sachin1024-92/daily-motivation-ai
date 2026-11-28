@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:daily_motivation_ai/models/reminder_settings.dart';
-import 'package:daily_motivation_ai/providers/reminder_settings_provider.dart';
-import 'package:daily_motivation_ai/providers/reminders_provider.dart';
-import 'package:daily_motivation_ai/providers/theme_provider.dart';
-import 'package:daily_motivation_ai/services/reminder_planner.dart';
+import 'package:momentum/models/reminder_settings.dart';
+import 'package:momentum/providers/reminder_settings_provider.dart';
+import 'package:momentum/providers/reminders_provider.dart';
+import 'package:momentum/providers/theme_provider.dart';
+import 'package:momentum/services/reminder_planner.dart';
 
 const permissionDeniedMessage =
-    'Notifications are blocked for Daily Motivation. To get reminders, allow '
-    "them in your phone's Settings > Apps > Daily Motivation > Notifications.";
+    'Notifications are blocked for Momentum. To get reminders, allow '
+    "them in your phone's Settings > Apps > Momentum > Notifications.";
 const remindersUnavailableMessage =
     "Reminders aren't available on this device.";
 

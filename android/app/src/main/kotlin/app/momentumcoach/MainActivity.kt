@@ -1,4 +1,4 @@
-package com.sachinmajhee.daily_motivation_ai
+package app.momentumcoach
 
 import io.flutter.embedding.android.FlutterActivity
 

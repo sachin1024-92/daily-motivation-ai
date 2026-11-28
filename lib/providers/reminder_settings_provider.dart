@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:daily_motivation_ai/models/reminder_settings.dart';
+import 'package:momentum/models/reminder_settings.dart';
 
 const _quoteEnabledKey = 'reminderQuoteEnabled';
 const _quoteHourKey = 'reminderQuoteHour';

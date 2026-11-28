@@ -5,8 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:daily_motivation_ai/screens/ai_chat_screen.dart';
-import 'package:daily_motivation_ai/services/coach_service.dart';
+import 'package:momentum/screens/ai_chat_screen.dart';
+import 'package:momentum/services/coach_service.dart';
 
 Widget wrap(Widget child) => MaterialApp(home: child);
 

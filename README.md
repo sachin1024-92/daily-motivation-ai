@@ -1,4 +1,4 @@
-# Daily Motivation AI
+# Momentum
 
 Flutter app for daily quotes, habit streaks, a focus timer, and offline AI encouragement (Grok-ready).
 

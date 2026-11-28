@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:daily_motivation_ai/main.dart';
+import 'package:momentum/main.dart';
 
 void main() {
   testWidgets('App starts and shows navigation', (WidgetTester tester) async {
     // Build our app and trigger a frame.
     await tester.pumpWidget(
       const ProviderScope(
-        child: DailyMotivationApp(),
+        child: MomentumApp(),
       ),
     );
 
