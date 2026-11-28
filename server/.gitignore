@@ -1,0 +1,6 @@
+.dart_tool/
+build/
+# Output of `dart compile exe` if run locally
+/coach_server
+/bin/server.exe
+.env

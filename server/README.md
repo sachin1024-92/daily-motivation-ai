@@ -1,0 +1,189 @@
+# Coach server
+
+A small Dart server between the Daily Motivation AI app and xAI's chat API.
+The xAI API key lives only here, never in the APK, where anyone could extract
+it and spend your credit.
+
+The server:
+
+- accepts a short chat from the app, checks it strictly, and adds its own
+  system prompt (clients cannot send one);
+- calls `https://api.x.ai/v1/chat/completions` (20 s timeout, at most 250
+  visible reply tokens, temperature 0.7);
+- limits requests per device per minute, per device per day, and in total per
+  day, so a leaked app or a script cannot run up a large bill;
+- logs only method, path, status and latency (plus the upstream status code
+  when xAI fails). Never message contents, client addresses or the key.
+
+## API
+
+`POST /v1/coach` with `Content-Type: application/json`:
+
+```json
+{"messages": [
+  {"role": "user", "content": "I keep skipping my morning run"},
+  {"role": "assistant", "content": "What usually gets in the way?"},
+  {"role": "user", "content": "I'm too tired"}
+]}
+```
+
+| Answer | When |
+| --- | --- |
+| `200 {"reply": "..."}` | Success |
+| `400 {"error": "..."}` | Not a JSON object; not 1 to 12 messages; a role other than `user` / `assistant`; last message not from the user; empty content; a message over 1000 characters or over 6000 in total; unknown fields |
+| `401 {"error": "..."}` | `APP_TOKEN` is set and `X-App-Token` is missing or wrong |
+| `413 {"error": "..."}` | Body over 16 KB (refused before it is parsed) |
+| `415 {"error": "..."}` | Content type is not `application/json` |
+| `429 {"error": "..."}` + `Retry-After` | A rate limit was hit |
+| `502 {"error": "coach unavailable"}` | xAI failed, timed out or answered strangely. Its response is never passed on |
+
+`GET /healthz` answers `200 ok`.
+
+## Run locally
+
+Needs the Dart SDK 3.5 or newer (the `dart` bundled with Flutter 3.24 works).
+
+```sh
+cd server
+dart pub get
+read -rs XAI_API_KEY && export XAI_API_KEY   # paste the key; it is not echoed
+dart run bin/server.dart
+```
+
+In another terminal:
+
+```sh
+curl -s localhost:8080/healthz
+curl -s localhost:8080/v1/coach -H 'content-type: application/json' \
+  -d '{"messages":[{"role":"user","content":"Give me a push for today"}]}'
+```
+
+Point a debug build of the app at it. On the Android emulator the host
+machine is `10.0.2.2`:
+
+```sh
+flutter run --dart-define=COACH_API_URL=http://10.0.2.2:8080
+```
+
+Use an `https://` URL for any build you hand to other people.
+
+With Docker instead:
+
+```sh
+docker build -t coach-server server
+docker run --rm -p 8080:8080 -e XAI_API_KEY coach-server
+```
+
+Checks: `dart analyze && dart test` (CI runs both and builds the image, see
+`.github/workflows/server-ci.yml`).
+
+## Configuration
+
+All settings are environment variables.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `XAI_API_KEY` | (required) | xAI API key. The server exits with a message if it is missing. It is never printed or logged |
+| `GROK_MODEL` | `grok-4.7` | Model id. `grok-4.7` is the chat model xAI recommends at docs.x.ai/docs/models (checked November 2026) |
+| `GROK_REASONING_EFFORT` | `low` | Sent as `reasoning_effort`. Current Grok models always reason and bill those tokens, and a pep talk needs little thought. `none` works only with `grok-4.3`; set `omit` to leave the field out for models that reject it |
+| `PORT` | `8080` | Listening port. Cloud Run sets this itself |
+| `APP_TOKEN` | (off) | If set, `POST /v1/coach` requires the header `X-App-Token` with this value (compared in constant time). Build the app with `--dart-define=COACH_APP_TOKEN=...` |
+| `RATE_LIMIT_PER_MINUTE` | `10` | Requests per client in any 60 s window |
+| `DAILY_LIMIT_PER_CLIENT` | `100` | Requests per client per UTC day |
+| `DAILY_LIMIT_TOTAL` | `2000` | Requests to xAI per UTC day from all clients together: the cost ceiling |
+| `TRUST_PROXY` | `false` | `false`: a client is its socket address. `true`: the server sits behind one proxy (Cloud Run, Fly.io) and a client is the address that proxy appended, the last `X-Forwarded-For` entry. A number `n`: `n` proxies, use the n-th entry from the right |
+
+A "client" is one IPv4 address or one IPv6 /64 network.
+
+### About `APP_TOKEN`
+
+The token is compiled into the APK, so anyone who unpacks the app can read
+it. It stops casual scripts and drive-by use of a URL found in logs, nothing
+more. The rate limits and the daily total are the real protection.
+
+### About `TRUST_PROXY`
+
+Leave it off unless the server runs behind a proxy; otherwise anyone could
+send a made-up `X-Forwarded-For` header to get a fresh rate-limit bucket.
+With it on, the server uses the entry the proxy appended (the right-most one),
+not the left-most: a caller can put anything at the front of the header,
+and Cloud Run has been observed to keep those values and append the address it
+saw after them. Check that your platform appends the client address the same
+way before relying on it elsewhere.
+
+## Deploy to Google Cloud Run
+
+You need a Google Cloud project with billing enabled and the `gcloud` CLI.
+From the repository root:
+
+```sh
+PROJECT_ID=your-project-id
+REGION=asia-south1            # pick a region near your users
+gcloud config set project "$PROJECT_ID"
+gcloud services enable run.googleapis.com cloudbuild.googleapis.com \
+  artifactregistry.googleapis.com secretmanager.googleapis.com
+
+# Store the key in Secret Manager. Paste it, press Enter, then Ctrl-D.
+# It does not end up in your shell history.
+gcloud secrets create xai-api-key --replication-policy=automatic --data-file=-
+
+# Let Cloud Run's runtime service account read it (the default compute
+# service account here; use your own if the service runs as another one).
+PROJECT_NUMBER=$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')
+gcloud secrets add-iam-policy-binding xai-api-key \
+  --member="serviceAccount:${PROJECT_NUMBER}-compute@developer.gserviceaccount.com" \
+  --role=roles/secretmanager.secretAccessor
+
+# Build server/Dockerfile with Cloud Build and deploy it.
+gcloud run deploy daily-motivation-coach \
+  --source server \
+  --region "$REGION" \
+  --allow-unauthenticated \
+  --set-secrets XAI_API_KEY=xai-api-key:latest \
+  --set-env-vars TRUST_PROXY=true \
+  --max-instances 1 \
+  --memory 256Mi \
+  --timeout 30
+```
+
+`--allow-unauthenticated` is needed because the app calls the service
+directly; the limits above guard it. `--max-instances 1` keeps the in-memory
+limits meaningful (see below).
+
+Get the URL and build the app against it:
+
+```sh
+gcloud run services describe daily-motivation-coach --region "$REGION" \
+  --format='value(status.url)'
+flutter build appbundle --release --dart-define=COACH_API_URL=https://daily-motivation-coach-xxxxx.a.run.app
+```
+
+To use an app token too, store it as a second secret and add it to the
+deploy: `--set-secrets XAI_API_KEY=xai-api-key:latest,APP_TOKEN=coach-app-token:latest`.
+To rotate the xAI key, add a new secret version
+(`gcloud secrets versions add xai-api-key --data-file=-`) and deploy again.
+
+## Costs and limits
+
+- **The limits live in memory.** Each instance counts on its own, and a
+  restart (a redeploy, or Cloud Run scaling to zero when idle) starts the
+  counts again. With more than one instance every limit is effectively
+  multiplied, hence `--max-instances 1`. Treat `DAILY_LIMIT_TOTAL` as a soft
+  ceiling.
+- **The hard ceiling is your xAI account.** Keep it on prepaid credits, or set
+  a spending limit in the xAI console, so a bug or abuse cannot run up an open
+  bill.
+- **Rough cost per reply.** At the time of writing `grok-4.7` costs USD 2 per
+  million input tokens and USD 6 per million output tokens, reasoning tokens
+  included. A short exchange is around 500 input and 400 output tokens, about
+  USD 0.003; a full 6000-character history is closer to USD 0.006. At the
+  default `DAILY_LIMIT_TOTAL` of 2000 that is roughly USD 6 to 12 on a day
+  the ceiling is reached. Lower `DAILY_LIMIT_TOTAL` to match your budget. For a
+  cheaper coach, `GROK_MODEL=grok-4.3` with `GROK_REASONING_EFFORT=none` costs
+  about a third as much. Check docs.x.ai for current prices.
+- **Cloud Run itself** usually stays within its free tier at light traffic,
+  and scales to zero when idle. Time spent waiting for xAI counts as instance
+  time, so on days that reach the default ceiling expect a few US dollars a
+  month on top.
+- **Privacy.** Chat messages are sent to xAI to produce replies. The app's
+  privacy policy must say so. The server does not store or log them.

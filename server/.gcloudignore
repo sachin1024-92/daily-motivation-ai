@@ -1,0 +1,5 @@
+# Files not uploaded by `gcloud run deploy --source server`.
+.dart_tool/
+build/
+coach_server
+.env
