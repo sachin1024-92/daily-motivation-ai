@@ -15,7 +15,20 @@ class ChatTurn {
   final bool live;
 }
 
-enum CoachReplySource { live, offline, limited }
+enum CoachReplySource {
+  /// From the live coach.
+  live,
+
+  /// A built-in reply because no coach server is configured.
+  offline,
+
+  /// A built-in reply because the coach server could not be reached or did
+  /// not answer properly. The text says so.
+  unavailable,
+
+  /// A built-in reply because a rate limit was hit. The text says which.
+  limited,
+}
 
 class CoachReply {
   const CoachReply(this.text, this.source);
@@ -68,16 +81,22 @@ class CoachService {
   bool get isLive => baseUrl.isNotEmpty;
 
   /// Replies to the last user turn in [conversation], using the turns before
-  /// it as context. Never throws: on any problem it answers offline.
+  /// it as context. Never throws: on any problem it answers offline, and
+  /// says so when the live coach was meant to answer.
   Future<CoachReply> reply(List<ChatTurn> conversation) async {
     final prompt = conversation.lastWhere((t) => t.fromUser,
         orElse: () => const ChatTurn(fromUser: true, text: '')).text;
-    final offline =
-        CoachReply(_getSimulatedResponse(prompt), CoachReplySource.offline);
-    if (!isLive) return offline;
+    final note = _getSimulatedResponse(prompt);
+    if (!isLive) return CoachReply(note, CoachReplySource.offline);
 
     final messages = buildMessages(conversation);
-    if (messages.isEmpty || messages.last['role'] != 'user') return offline;
+    if (messages.isEmpty || messages.last['role'] != 'user') {
+      return CoachReply(note, CoachReplySource.offline);
+    }
+    final unavailable = CoachReply(
+        'Couldn\'t reach the live coach just now, so here\'s an offline '
+        'note instead: $note',
+        CoachReplySource.unavailable);
 
     try {
       final response = await _client
@@ -98,16 +117,15 @@ class CoachService {
         if (text is String && text.trim().isNotEmpty) {
           return CoachReply(text.trim(), CoachReplySource.live);
         }
-        return offline;
+        return unavailable;
       }
       if (response.statusCode == 429) {
-        final retryAfter = int.tryParse(response.headers['retry-after'] ?? '');
-        return CoachReply(
-            _limitReply(prompt, retryAfter), CoachReplySource.limited);
+        return CoachReply(_limitReply(_limitReason(response), note),
+            CoachReplySource.limited);
       }
-      return offline;
+      return unavailable;
     } catch (_) {
-      return offline;
+      return unavailable;
     }
   }
 
@@ -147,14 +165,36 @@ class CoachService {
     return String.fromCharCodes(runes.take(maxTurnChars));
   }
 
-  String _limitReply(String prompt, int? retryAfterSeconds) {
-    final note = _getSimulatedResponse(prompt);
-    if (retryAfterSeconds != null && retryAfterSeconds <= 120) {
-      return 'The live coach needs a short breather. Try again in a minute. '
-          'Meanwhile, here\'s an offline note: $note';
+  /// The `reason` the coach server puts in a 429 body, or null when there is
+  /// none, for example when the hosting platform itself answered 429.
+  static String? _limitReason(http.Response response) {
+    try {
+      final data = jsonDecode(utf8.decode(response.bodyBytes));
+      final reason = data is Map ? data['reason'] : null;
+      return reason is String ? reason : null;
+    } catch (_) {
+      return null;
     }
-    return 'You\'ve hit today\'s live coaching limit, so here\'s an offline '
-        'note instead: $note';
+  }
+
+  /// Says which limit was hit. The daily client limit is per network address,
+  /// which people behind the same mobile carrier or Wi-Fi can share, so it is
+  /// not worded as something this user did.
+  static String _limitReply(String? reason, String note) {
+    switch (reason) {
+      case 'minute':
+        return 'The live coach needs a short breather. Try again in a minute. '
+            'Meanwhile, here\'s an offline note: $note';
+      case 'client_daily':
+        return 'Today\'s live coaching limit for your connection has been '
+            'reached, so here\'s an offline note instead: $note';
+      case 'global_daily':
+        return 'The live coach has reached its limit for today, so here\'s '
+            'an offline note instead: $note';
+      default:
+        return 'The live coach is busy right now. Try again in a little '
+            'while. Meanwhile, here\'s an offline note: $note';
+    }
   }
 
   String _getSimulatedResponse(String prompt) {

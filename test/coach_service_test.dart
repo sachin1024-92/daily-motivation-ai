@@ -150,65 +150,123 @@ void main() {
     expect(messages.last['role'], 'user');
   });
 
-  test('429 gives a friendly limit message with an offline note', () async {
-    final s = service((_) async => json(
-        {'error': 'daily limit reached for this device, try again tomorrow'},
-        429,
-        headers: {'retry-after': '36000'}));
-    final reply = await s.reply([user('keep my streak going')]);
-    expect(reply.source, CoachReplySource.limited);
-    expect(reply.text, contains("today's live coaching limit"));
-    expect(reply.text, contains('habits'));
+  group('429 says which limit was hit, with an offline note', () {
+    Future<CoachReply> limited(http.Response response) =>
+        service((_) async => response).reply([user('keep my streak going')]);
+
+    test('per-minute limit asks for a short pause', () async {
+      final reply = await limited(json(
+          {'error': 'too many requests', 'reason': 'minute'}, 429,
+          headers: {'retry-after': '20'}));
+      expect(reply.source, CoachReplySource.limited);
+      expect(reply.isLive, isFalse);
+      expect(reply.text, contains('Try again in a minute'));
+      expect(reply.text, contains('habits'));
+    });
+
+    test('client daily limit is about the connection, not "you"', () async {
+      final reply = await limited(json({
+        'error': 'daily limit reached for this device, try again tomorrow',
+        'reason': 'client_daily',
+      }, 429, headers: {'retry-after': '36000'}));
+      expect(reply.source, CoachReplySource.limited);
+      expect(reply.text,
+          startsWith("Today's live coaching limit for your connection"));
+      expect(reply.text, isNot(contains("You've")));
+      expect(reply.text, contains('habits'));
+    });
+
+    test('the global ceiling says the coach reached its limit', () async {
+      final reply = await limited(json({
+        'error': 'the coach has reached its daily limit, try again tomorrow',
+        'reason': 'global_daily',
+      }, 429, headers: {'retry-after': '36000'}));
+      expect(reply.source, CoachReplySource.limited);
+      expect(reply.text,
+          startsWith('The live coach has reached its limit for today'));
+      expect(reply.text, isNot(contains('your connection')));
+    });
+
+    test('a 429 without a known reason says the coach is busy', () async {
+      // Cloud Run answers like this itself when no instance is free.
+      final platform = await limited(http.Response(
+          'Rate exceeded. The request was aborted because there was no '
+          'available instance.',
+          429));
+      final noReason = await limited(json({'error': 'slow down'}, 429,
+          headers: {'retry-after': '36000'}));
+      final unknown =
+          await limited(json({'error': 'x', 'reason': 'weekly'}, 429));
+      for (final reply in [platform, noReason, unknown]) {
+        expect(reply.source, CoachReplySource.limited);
+        expect(reply.text, startsWith('The live coach is busy right now'));
+        expect(reply.text, isNot(contains('today')));
+        expect(reply.text, contains('habits'));
+      }
+    });
   });
 
-  test('429 with a short Retry-After asks for a short pause instead', () async {
-    final s = service((_) async =>
-        json({'error': 'too many requests'}, 429, headers: {'retry-after': '20'}));
-    final reply = await s.reply([user('hi')]);
-    expect(reply.source, CoachReplySource.limited);
-    expect(reply.text, contains('Try again in a minute'));
-  });
+  group('when the live coach fails, the offline note says so', () {
+    const label = "Couldn't reach the live coach just now, so here's an "
+        'offline note instead: ';
 
-  test('500 falls back to the offline reply', () async {
-    final s = service((_) async => json({'error': 'internal error'}, 500));
-    final reply = await s.reply([user('need focus')]);
-    expect(reply.source, CoachReplySource.offline);
-    expect(reply.text, contains('focus'));
-  });
+    test('500 falls back to a labelled offline reply', () async {
+      final s = service((_) async => json({'error': 'internal error'}, 500));
+      final reply = await s.reply([user('need focus')]);
+      expect(reply.source, CoachReplySource.unavailable);
+      expect(reply.isLive, isFalse);
+      expect(reply.text, startsWith(label));
+      expect(reply.text, contains('focus'));
+    });
 
-  test('502 and odd 200 bodies fall back to the offline reply', () async {
-    for (final response in [
-      json({'error': 'coach unavailable'}, 502),
-      http.Response('not json', 200),
-      json({'reply': ''}, 200),
-      json(['reply'], 200),
-    ]) {
-      final s = service((_) async => response);
-      expect((await s.reply([user('hi')])).source, CoachReplySource.offline);
-    }
-  });
+    test('401, 502 and odd 200 bodies are labelled too', () async {
+      for (final response in [
+        json({'error': 'missing or invalid app token'}, 401),
+        json({'error': 'coach unavailable'}, 502),
+        http.Response('not json', 200),
+        json({'reply': ''}, 200),
+        json(['reply'], 200),
+      ]) {
+        final s = service((_) async => response);
+        final reply = await s.reply([user('hi')]);
+        expect(reply.source, CoachReplySource.unavailable,
+            reason: '${response.statusCode} ${response.body}');
+        expect(reply.text, startsWith(label));
+      }
+    });
 
-  test('a network exception falls back to the offline reply', () async {
-    final s = service((_) async => throw http.ClientException('no network'));
-    final reply = await s.reply([user('hi')]);
-    expect(reply.source, CoachReplySource.offline);
-    expect(reply.text, contains('new opportunity'));
-  });
+    test('a network exception falls back to a labelled offline reply',
+        () async {
+      final s = service((_) async => throw http.ClientException('no network'));
+      final reply = await s.reply([user('hi')]);
+      expect(reply.source, CoachReplySource.unavailable);
+      expect(reply.text, startsWith(label));
+      expect(reply.text, contains('new opportunity'));
+    });
 
-  test('a timeout falls back to the offline reply', () async {
-    final s = service((_) => Completer<http.Response>().future,
-        timeout: const Duration(milliseconds: 50));
-    final reply = await s.reply([user('hi')]);
-    expect(reply.source, CoachReplySource.offline);
+    test('a timeout falls back to a labelled offline reply', () async {
+      final s = service((_) => Completer<http.Response>().future,
+          timeout: const Duration(milliseconds: 50));
+      final reply = await s.reply([user('hi')]);
+      expect(reply.source, CoachReplySource.unavailable);
+      expect(reply.text, startsWith(label));
+    });
+
+    test('offline mode (no URL) is not labelled as a failure', () async {
+      final s = service((_) async => json({'reply': 'live'}, 200), baseUrl: '');
+      final reply = await s.reply([user('hi')]);
+      expect(reply.source, CoachReplySource.offline);
+      expect(reply.text, isNot(contains('live coach')));
+    });
   });
 
   test('uses a 20 second timeout by default', () {
     expect(CoachService(baseUrl: coachUrl).timeout, const Duration(seconds: 20));
   });
 
-  test('a malformed URL falls back to the offline reply', () async {
+  test('a malformed URL falls back to a labelled offline reply', () async {
     final s = service((_) async => json({'reply': 'ok'}, 200),
         baseUrl: 'http://[not a url');
-    expect((await s.reply([user('hi')])).source, CoachReplySource.offline);
+    expect((await s.reply([user('hi')])).source, CoachReplySource.unavailable);
   });
 }

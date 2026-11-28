@@ -102,4 +102,38 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('newest message'), findsOneWidget);
   });
+
+  testWidgets('a server failure shows a labelled offline note, not sent back',
+      (tester) async {
+    final bodies = <Map<String, dynamic>>[];
+    var fail = true;
+    final coach = CoachService(
+      baseUrl: 'https://coach.example.test',
+      client: MockClient((request) async {
+        bodies.add(jsonDecode(request.body) as Map<String, dynamic>);
+        return fail
+            ? http.Response(jsonEncode({'error': 'coach unavailable'}), 502,
+                headers: {'content-type': 'application/json'})
+            : http.Response(jsonEncode({'reply': 'Back again.'}), 200,
+                headers: {'content-type': 'application/json'});
+      }),
+    );
+
+    await tester.pumpWidget(wrap(AIChatScreen(coachService: coach)));
+    await tester.enterText(find.byType(TextField), 'I broke my habit streak');
+    await tester.tap(find.byIcon(Icons.send_rounded));
+    await tester.pumpAndSettle();
+    expect(
+        find.textContaining("Couldn't reach the live coach"), findsOneWidget);
+
+    fail = false;
+    await tester.enterText(find.byType(TextField), 'still there?');
+    await tester.tap(find.byIcon(Icons.send_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('Back again.'), findsOneWidget);
+    expect(bodies.last['messages'], [
+      {'role': 'user', 'content': 'I broke my habit streak'},
+      {'role': 'user', 'content': 'still there?'},
+    ]);
+  });
 }
