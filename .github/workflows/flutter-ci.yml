@@ -55,7 +55,7 @@ jobs:
 
       - name: Generate Android project if missing
         if: hashFiles('android/app/build.gradle', 'android/app/build.gradle.kts') == ''
-        run: flutter create . --platforms=android --org com.sachinmajhee --project-name daily_motivation_ai
+        run: flutter create . --platforms=android --org io.github.sachin102492 --project-name daily_motivation_ai
 
       - name: Build release APK
         run: flutter build apk --release

@@ -11,7 +11,7 @@ What is done, and what is left. Items marked **you** need the account owner in p
 
 1. **Play Console developer account (you).** Sign in at play.google.com/console with the Google account you publish from, pay the one-time USD 25 fee, and complete identity verification.
 2. **Testing requirement (you).** Personal developer accounts created after 13 Nov 2023 must run a closed test with at least 12 testers for 14 days before they can apply for production access. Plan for this; it is the longest step.
-3. **Commit the Android project.** Run `flutter create . --platforms=android --org com.sachinmajhee --project-name daily_motivation_ai` once and commit the `android/` folder. The application ID (`com.sachinmajhee.daily_motivation_ai`) is permanent after the first upload, so choose it deliberately.
+3. **Commit the Android project.** Run `flutter create . --platforms=android --org io.github.sachin102492 --project-name daily_motivation_ai` once and commit the `android/` folder. The application ID (`io.github.sachin102492.daily_motivation_ai`) is permanent after the first upload, so choose it deliberately.
 4. **Upload key (you).** Create a keystore with `keytool`, keep it and its passwords out of the repo, and store them as GitHub secrets so CI can sign an App Bundle (`flutter build appbundle`).
 5. **App icon and name.** Replace the default Flutter icon; set the label in `AndroidManifest.xml`.
 6. **Privacy policy URL.** Required for every app. This app stores habits on the device only; if live AI chat is enabled, messages are sent to xAI and the policy must say so.
