@@ -5,14 +5,23 @@ import 'package:daily_motivation_ai/services/reminder_scheduler.dart';
 
 /// Records what the app asks of the scheduler instead of calling the plugin.
 class FakeReminderScheduler implements ReminderScheduler {
-  FakeReminderScheduler({this.grantPermission = true, this.isAvailable = true});
+  FakeReminderScheduler({
+    this.grantPermission = true,
+    this.isAvailable = true,
+    this.enabled = true,
+  });
 
   bool grantPermission;
 
   @override
   bool isAvailable;
 
+  /// What [notificationsEnabled] answers: false as if the user blocked
+  /// notifications in system settings.
+  bool enabled;
+
   int permissionRequests = 0;
+  int enabledChecks = 0;
 
   /// Every plan handed over, oldest first.
   final List<List<PlannedReminder>> reschedules = [];
@@ -31,6 +40,12 @@ class FakeReminderScheduler implements ReminderScheduler {
   Future<bool> requestPermission() async {
     permissionRequests++;
     return grantPermission;
+  }
+
+  @override
+  Future<bool> notificationsEnabled() async {
+    enabledChecks++;
+    return enabled;
   }
 
   @override

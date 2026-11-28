@@ -25,9 +25,9 @@ const _darwinSettings = DarwinInitializationSettings(
 );
 
 /// Loads the time zone database and points [tz.local] at the device's zone.
-/// Falls back to UTC if the zone cannot be read or is unknown; reminders
-/// still fire at the right moment then, because they are converted from local
-/// [DateTime]s by instant (see [NotificationReminderScheduler.reschedule]).
+/// Falls back to UTC if the zone cannot be read or is unknown. Reminders do
+/// not depend on this: they are scheduled by instant in UTC (see
+/// [NotificationReminderScheduler.reschedule]).
 Future<void> configureLocalTimeZone() async {
   tz_data.initializeTimeZones();
   String? name;
@@ -48,6 +48,18 @@ tz.Location timeZoneOrUtc(String? name) {
     return tz.UTC;
   }
 }
+
+/// The time handed to the plugin for a reminder due at [when].
+///
+/// The planner works in device-local [DateTime]s, whose instants come from
+/// the phone's own, kept-up-to-date zone rules. Android does not use that
+/// instant: it rebuilds the alarm from the wall-clock time and zone name the
+/// plugin sends, again with the phone's rules. A wall-clock time worked out
+/// in the device's zone would come from the tz database bundled with the app
+/// instead, which is older, so wherever a zone's rules have changed since,
+/// the reminder would move by the difference. UTC has no rules to disagree
+/// on, so sending the instant in UTC fires exactly when the planner meant.
+tz.TZDateTime _scheduleTime(DateTime when) => tz.TZDateTime.from(when, tz.UTC);
 
 /// Schedules reminders as local notifications through
 /// flutter_local_notifications. Android alarms are inexact, so no exact-alarm
@@ -109,6 +121,32 @@ class NotificationReminderScheduler implements ReminderScheduler {
   }
 
   @override
+  Future<bool> notificationsEnabled() async {
+    try {
+      final android = _plugin.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+      if (android != null) {
+        // False when the app's notifications are blocked, and on Android 13+
+        // also when the notification permission was revoked.
+        return await android.areNotificationsEnabled() ?? true;
+      }
+      final ios = _plugin.resolvePlatformSpecificImplementation<
+          IOSFlutterLocalNotificationsPlugin>();
+      if (ios != null) return _allowed(await ios.checkPermissions());
+      final macos = _plugin.resolvePlatformSpecificImplementation<
+          MacOSFlutterLocalNotificationsPlugin>();
+      if (macos != null) return _allowed(await macos.checkPermissions());
+      return true;
+    } catch (e) {
+      debugPrint('Could not check whether notifications are allowed: $e');
+      return true;
+    }
+  }
+
+  static bool _allowed(NotificationsEnabledOptions? options) =>
+      options == null || options.isEnabled || options.isProvisionalEnabled;
+
+  @override
   Future<void> reschedule(List<PlannedReminder> reminders) async {
     final planned = {for (final reminder in reminders) reminder.id};
     final pending = await _plugin.pendingNotificationRequests();
@@ -128,7 +166,7 @@ class NotificationReminderScheduler implements ReminderScheduler {
         reminder.id,
         reminder.title,
         reminder.body,
-        tz.TZDateTime.from(reminder.when, tz.local),
+        _scheduleTime(reminder.when),
         _detailsFor(reminder),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
         uiLocalNotificationDateInterpretation:

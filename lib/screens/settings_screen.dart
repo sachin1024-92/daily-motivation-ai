@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:daily_motivation_ai/models/reminder_settings.dart';
 import 'package:daily_motivation_ai/providers/reminder_settings_provider.dart';
 import 'package:daily_motivation_ai/providers/reminders_provider.dart';
 import 'package:daily_motivation_ai/providers/theme_provider.dart';
@@ -22,10 +23,52 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   // While the permission prompt is up, the switches ignore further taps.
   bool _askingPermission = false;
 
+  // Null until checked. Notifications can be blocked in system settings
+  // after they were allowed, so this is checked again on every resume.
+  bool? _notificationsEnabled;
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onResume: _checkNotifications);
+    _checkNotifications();
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  Future<void> _checkNotifications() async {
+    final scheduler = ref.read(reminderSchedulerProvider);
+    if (!scheduler.isAvailable) return;
+    bool enabled;
+    try {
+      enabled = await scheduler.notificationsEnabled();
+    } catch (_) {
+      // Not knowing is no reason to warn.
+      enabled = true;
+    }
+    if (mounted) setState(() => _notificationsEnabled = enabled);
+  }
+
+  /// Why reminders that are switched on will not arrive, if they will not.
+  String? _warning(ReminderSettings settings) {
+    if (!settings.anyEnabled) return null;
+    if (!ref.read(reminderSchedulerProvider).isAvailable) {
+      return remindersUnavailableMessage;
+    }
+    if (_notificationsEnabled == false) return permissionDeniedMessage;
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final settings = ref.watch(reminderSettingsProvider);
     final themeMode = ref.watch(themeProvider);
+    final warning = _warning(settings);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
@@ -66,6 +109,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             onTap: () => _pickTime(
                 ReminderKind.habit, settings.habitHour, settings.habitMinute),
           ),
+          if (warning != null) _Warning(warning),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
             child: Text(
@@ -112,6 +156,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       } finally {
         if (mounted) setState(() => _askingPermission = false);
       }
+      if (mounted) setState(() => _notificationsEnabled = granted);
       if (!granted) {
         // Stay off, and say where the setting lives.
         _showMessage(messenger, permissionDeniedMessage);
@@ -151,6 +196,23 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         content: Text(message),
         duration: const Duration(seconds: 6),
       ));
+  }
+}
+
+/// Shown under the reminder switches while reminders are on but cannot
+/// arrive.
+class _Warning extends StatelessWidget {
+  const _Warning(this.message);
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.error;
+    return ListTile(
+      leading: Icon(Icons.notifications_off_outlined, color: color),
+      title: Text(message, style: TextStyle(color: color)),
+    );
   }
 }
 

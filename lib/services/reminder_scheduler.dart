@@ -10,6 +10,11 @@ abstract class ReminderScheduler {
   /// True if notifications may be shown.
   Future<bool> requestPermission();
 
+  /// Whether notifications may be shown right now, without asking: the user
+  /// can block them in system settings at any time after granting. True when
+  /// the platform cannot tell, so the app only warns when it knows.
+  Future<bool> notificationsEnabled();
+
   /// Replaces every pending reminder this app scheduled with [reminders].
   Future<void> reschedule(List<PlannedReminder> reminders);
 }
@@ -24,6 +29,9 @@ class NoopReminderScheduler implements ReminderScheduler {
 
   @override
   Future<bool> requestPermission() async => false;
+
+  @override
+  Future<bool> notificationsEnabled() async => false;
 
   @override
   Future<void> reschedule(List<PlannedReminder> reminders) async {}

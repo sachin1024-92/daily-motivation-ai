@@ -19,12 +19,14 @@ void main() {
   late List<MethodCall> calls;
   late List<Map<String, Object?>> pending;
   late Object? permissionResult;
+  late Object? enabledResult;
   late Object? deviceZone;
 
   setUp(() {
     calls = [];
     pending = [];
     permissionResult = true;
+    enabledResult = true;
     deviceZone = 'Asia/Kolkata';
     messenger.setMockMethodCallHandler(notifications, (call) async {
       calls.add(call);
@@ -35,6 +37,10 @@ void main() {
           return pending;
         case 'requestNotificationsPermission':
           final result = permissionResult;
+          if (result is Exception) throw result;
+          return result;
+        case 'areNotificationsEnabled':
+          final result = enabledResult;
           if (result is Exception) throw result;
           return result;
       }
@@ -54,6 +60,19 @@ void main() {
 
   List<MethodCall> callsTo(String method) =>
       calls.where((c) => c.method == method).toList();
+
+  /// The instant Android fires a zonedSchedule call at. It ignores
+  /// scheduledDateTimeISO8601 and rebuilds the time from scheduledDateTime
+  /// (a wall-clock time) and timeZoneName using the phone's own zone rules.
+  /// Only for UTC can those rules not differ from the app's bundled tz
+  /// database, so anything else could fire at another moment than planned.
+  DateTime androidFireTime(MethodCall call) {
+    final args = call.arguments as Map;
+    expect(args['timeZoneName'], 'UTC');
+    final wallClock = args['scheduledDateTime'] as String;
+    expect(wallClock, isNot(contains('Z')));
+    return DateTime.parse('${wallClock}Z');
+  }
 
   PlannedReminder reminder(ReminderKind kind, DateTime when) => PlannedReminder(
         id: reminderId(kind, when),
@@ -127,10 +146,7 @@ void main() {
         expect(args['title'], plan[i].title);
         expect(args['body'], plan[i].body);
         expect(args['payload'], plan[i].payload);
-        expect(args['timeZoneName'], 'Asia/Kolkata');
-        expect(
-            DateTime.parse(args['scheduledDateTimeISO8601'] as String)
-                .isAtSameMomentAs(plan[i].when),
+        expect(androidFireTime(scheduled[i]).isAtSameMomentAs(plan[i].when),
             isTrue);
         expect(args.containsKey('matchDateTimeComponents'), isFalse);
         expect(specifics['scheduleMode'], 'inexactAllowWhileIdle');
@@ -145,6 +161,29 @@ void main() {
               as Map)['channelId'],
           'habit_check_in');
     });
+
+    // Vancouver and Asuncion changed their rules after the tz database the
+    // app bundles; a wall-clock time sent in the device zone fired an hour
+    // off there.
+    for (final zone in ['America/Vancouver', 'America/Asuncion', 'UTC']) {
+      test('fires at the planned instant with the device zone $zone', () async {
+        deviceZone = zone;
+        await NotificationReminderScheduler.create();
+        expect(tz.local.name, zone);
+        final plan = [
+          for (final month in [1, 4, 6, 10, 11, 12])
+            reminder(ReminderKind.quote, DateTime(2030, month, 15, 8)),
+          reminder(ReminderKind.habit, DateTime(2030, 3, 10, 20)),
+        ];
+        await scheduler.reschedule(plan);
+
+        final scheduled = callsTo('zonedSchedule');
+        expect(scheduled, hasLength(plan.length));
+        for (var i = 0; i < plan.length; i++) {
+          expect(androidFireTime(scheduled[i]), plan[i].when.toUtc());
+        }
+      });
+    }
 
     test('cancels only our pending reminders that are no longer planned',
         () async {
@@ -207,6 +246,31 @@ void main() {
     test('a failed request counts as denied', () async {
       permissionResult = PlatformException(code: 'permissionRequestInProgress');
       expect(await scheduler.requestPermission(), isFalse);
+    });
+  });
+
+  group('notificationsEnabled', () {
+    late NotificationReminderScheduler scheduler;
+
+    setUp(() async {
+      scheduler = await NotificationReminderScheduler.create();
+      calls.clear();
+    });
+
+    test('returns what Android answers, without asking', () async {
+      enabledResult = true;
+      expect(await scheduler.notificationsEnabled(), isTrue);
+      enabledResult = false;
+      expect(await scheduler.notificationsEnabled(), isFalse);
+      expect(callsTo('areNotificationsEnabled'), hasLength(2));
+      expect(callsTo('requestNotificationsPermission'), isEmpty);
+    });
+
+    test('counts as enabled when Android cannot tell', () async {
+      enabledResult = null;
+      expect(await scheduler.notificationsEnabled(), isTrue);
+      enabledResult = PlatformException(code: 'boom');
+      expect(await scheduler.notificationsEnabled(), isTrue);
     });
   });
 }

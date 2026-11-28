@@ -179,6 +179,78 @@ void main() {
     expect(prefs.getInt('reminderHabitHour'), isNull);
   });
 
+  group('notifications blocked after they were allowed', () {
+    Future<void> resumeApp(WidgetTester tester) async {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a reminder that is on shows a warning, and stays on',
+        (tester) async {
+      final scheduler = FakeReminderScheduler(enabled: false);
+      await openSettings(tester, scheduler,
+          saved: {'reminderQuoteEnabled': true});
+
+      expect(scheduler.enabledChecks, greaterThan(0));
+      expect(scheduler.permissionRequests, 0);
+      expect(find.text(permissionDeniedMessage), findsOneWidget);
+      // Kept on, so reminders come back once notifications are allowed.
+      expect(isOn(tester, 'Daily quote'), isTrue);
+      expect(scheduledOf(scheduler, ReminderKind.quote), hasLength(14));
+    });
+
+    testWidgets('no warning while every reminder is off', (tester) async {
+      final scheduler = FakeReminderScheduler(enabled: false);
+      await openSettings(tester, scheduler);
+
+      expect(find.text(permissionDeniedMessage), findsNothing);
+    });
+
+    testWidgets('is noticed when the app comes back to the foreground',
+        (tester) async {
+      final scheduler = FakeReminderScheduler();
+      await openSettings(tester, scheduler,
+          saved: {'reminderHabitEnabled': true});
+      expect(find.text(permissionDeniedMessage), findsNothing);
+
+      // Off to system settings, blocks notifications, comes back.
+      scheduler.enabled = false;
+      await resumeApp(tester);
+      expect(find.text(permissionDeniedMessage), findsOneWidget);
+
+      // And allows them again.
+      scheduler.enabled = true;
+      await resumeApp(tester);
+      expect(find.text(permissionDeniedMessage), findsNothing);
+    });
+
+    testWidgets('granting permission for another reminder clears the warning',
+        (tester) async {
+      final scheduler = FakeReminderScheduler(enabled: false);
+      await openSettings(tester, scheduler,
+          saved: {'reminderQuoteEnabled': true});
+      expect(find.text(permissionDeniedMessage), findsOneWidget);
+
+      await tester.tap(switchTile('Habit check-in'));
+      await tester.pumpAndSettle();
+
+      expect(scheduler.permissionRequests, 1);
+      expect(isOn(tester, 'Habit check-in'), isTrue);
+      expect(find.text(permissionDeniedMessage), findsNothing);
+    });
+  });
+
+  testWidgets('reminders saved on where notifications are unavailable warn',
+      (tester) async {
+    final scheduler = FakeReminderScheduler(isAvailable: false);
+    await openSettings(tester, scheduler,
+        saved: {'reminderQuoteEnabled': true});
+
+    expect(find.text(remindersUnavailableMessage), findsOneWidget);
+    expect(scheduler.enabledChecks, 0);
+  });
+
   testWidgets('dark mode switch changes the theme', (tester) async {
     await openSettings(tester, FakeReminderScheduler());
     expect(isOn(tester, 'Dark mode'), isFalse);
