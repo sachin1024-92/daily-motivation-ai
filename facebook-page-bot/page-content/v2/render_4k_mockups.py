@@ -1,6 +1,13 @@
 """4KEdits: UI-MOCKUP POV Reels (posts 3 and 9), CHEAT-SHEET (post 5, single PNG)
 and TEXT QUESTION POST (post 13, no file).  plan_v2.json pages[1].
 
+    PLAN_FILE=plan_v3.json python3 render_4k_mockups.py   # week 2 -> v3/4kedits
+
+With a week-2+ plan the headline, panel path, right-column label, end text,
+background accent, track counts/kinds, word-clip labels and the cheat-sheet
+shortcuts/title/footer are read from each post's data; with plan_v2.json the
+week-1 output is unchanged.
+
     python3 render_4k_mockups.py          # all four posts
     python3 render_4k_mockups.py 3 9      # only some posts
 
@@ -24,8 +31,12 @@ from PIL import Image, ImageDraw, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PC = os.path.dirname(HERE)
-OUT = os.path.join(HERE, "4kedits")
-PLAN = os.path.join(PC, "plan_v2.json")
+REPO = os.path.abspath(os.path.join(PC, "..", ".."))
+PLAN_FILE = os.environ.get("PLAN_FILE", "plan_v2.json")
+PLAN_VER = os.path.splitext(os.path.basename(PLAN_FILE))[0].replace("plan_", "")
+WEEK1 = PLAN_VER == "v2"
+OUT = os.path.join(PC, PLAN_VER, "4kedits")
+PLAN = os.path.join(PC, os.path.basename(PLAN_FILE))
 W, H, FPS, SR = 1080, 1920, 30, 48000
 SAFE_X0, SAFE_X1, SAFE_Y0, SAFE_Y1 = 72, 960, 270, 1250
 
@@ -264,6 +275,8 @@ def render_filelist(post, out):
     data = json.loads(post["data"])
     rows = []
     for s in post["on_screen_text"][1:]:
+        if s.startswith("end text:"):
+            continue
         name, ts = [p.strip() for p in s.split("·")]
         rows.append((name, ts))
     clocks = data["clock_sequence"]
@@ -277,25 +290,29 @@ def render_filelist(post, out):
     f_head = font("Bold", 56)
     f_name, f_ts = font("jb-Regular", 34), font("jb-Regular", 28)
     f_tag = font("SemiBold", 30)
-    head1 = "you at 11:52 pm"
-    head2 = "vs you at 3:41 am"
-    toks = ["11:52 pm", "3:41 am"]
+    head1, head2 = data.get("headline") or ["you at 11:52 pm", "vs you at 3:41 am"]
+    toks = data.get("headline_tokens") or ["11:52 pm", "3:41 am"]
+    pov = "headline" not in data          # week 1 opens with a small "pov:" tag
+    panel_path = data.get("panel_path", "~/exports")
+    right_col = data.get("right_column_label", "modified")
+    end1, end2 = data.get("end_text") or ["this one is final.", "(it is not final.)"]
     ROW_H, ROW_Y0 = 84, PY0 + TB + 18
 
     def frame(t):
         img = bg.copy()
         d = ImageDraw.Draw(img)
-        text(d, (90, 284), "pov:", f_tag, hexc("#9AA0B4"))
-        rich_line(d, 210, 274, headline_parts(head1, toks), f_head)
+        if pov:
+            text(d, (90, 284), "pov:", f_tag, hexc("#9AA0B4"))
+        rich_line(d, 210 if pov else 90, 274, headline_parts(head1, toks), f_head)
         rich_line(d, 90, 342, headline_parts(head2, toks), f_head)
-        panel(d, "~/exports")
+        panel(d, panel_path)
         nvis = min(len(rows), int(t / interval) + 1)
         clock = clocks[nvis - 1]
         if t < total - 0.5:   # hidden right before the loop crossfade (no ghosted digits)
             text(d, (950, PY0 + TB / 2), clock, font("jb-Bold", 28), ACC, "rm")
         # column header
         text(d, (120, ROW_Y0 + 4), "name", font("Medium", 26), MUTED)
-        text(d, (950, ROW_Y0 + 4), "modified", font("Medium", 26), MUTED, "ra")
+        text(d, (950, ROW_Y0 + 4), right_col, font("Medium", 26), MUTED, "ra")
         y0 = ROW_Y0 + 50
         d.line([(PX0 + 20, y0 - 8), (PX1 - 20, y0 - 8)], fill=BORDER, width=1)
         for i in range(nvis):
@@ -335,9 +352,9 @@ def render_filelist(post, out):
             a = ease_out((t - t_last - 0.6) / 0.3)
             col = tuple(int(c * a + p * (1 - a)) for c, p in zip(TXT, PANEL))
             yb = y0 + len(rows) * ROW_H + 40
-            text(d, (540, yb), "this one is final.", font("Bold", 52), col, "ma")
+            text(d, (540, yb), end1, font("Bold", 52), col, "ma")
             col2 = tuple(int(c * a + p * (1 - a)) for c, p in zip(RED, PANEL))
-            text(d, (540, yb + 72), "(it is not final.)", font("SemiBold", 40), col2, "ma")
+            text(d, (540, yb + 72), end2, font("SemiBold", 40), col2, "ma")
         return add_grain(img, grains[int(t * FPS) % len(grains)])
 
     def _row(d, x, y, name, ts, fn, ft, red, record=True):
@@ -367,7 +384,14 @@ def render_timeline(post, out):
     n_top, n_bot = data["top_tracks"], data["bottom_tracks"]
     step = data["track_add_interval_s"]
     special = data["special_clip_label"]
-    bg = night_bg("#2A1F4A", 9)
+    bg = night_bg(data.get("bg_accent", "#2A1F4A"), 9)
+    words = data.get("title_clip_labels")          # week 2+: one word clip per caption track
+    head1, head2 = data.get("headline") or ["the timeline at 9 pm", "vs the timeline at 3 am"]
+    toks = data.get("headline_tokens") or ["9 pm", "3 am"]
+    end1, end2 = data.get("end_text") or ["it works.", "don't ask how."]
+    top_lab = data.get("top_label", "9:00 pm")
+    bot_lab = data.get("bottom_label", "3:00 am")
+    sub_fmt = data.get("sub_label_format")
     grains = grain_frames()
     f_head, f_lab, f_sub = font("Bold", 56), font("Bold", 44), font("SemiBold", 28)
     LX0, LX1 = 112, 968            # track lane x-range
@@ -379,18 +403,32 @@ def render_timeline(post, out):
             (AUD, [(0.00, 1.00)])]
     # messy tracks (14): order of appearance; 6 adjustment layers
     # 11 tracks added on top of the 3 tidy ones -> 14 total, 6 of them adjustment layers
-    kinds = ["vid", "adj", "aud", "adj", "tit", "adj", "vid", "adj", "aud", "adj", "adj"]
-    assert len(kinds) == n_bot - n_top and kinds.count("adj") == 6
+    if "added_track_kinds" in data:
+        kinds = list(data["added_track_kinds"])
+        assert len(kinds) == n_bot - n_top, (len(kinds), n_bot, n_top)
+        assert n_top in (2, 3), n_top
+        if n_top == 2:
+            tidy = [tidy[0], tidy[2]]                  # video + audio only
+    else:
+        kinds = ["vid", "adj", "aud", "adj", "tit", "adj", "vid", "adj", "aud", "adj", "adj"]
+        assert len(kinds) == n_bot - n_top and kinds.count("adj") == 6
     messy = []
-    for k in kinds:
-        clips, x = [], rng.uniform(0, 0.15)
-        while x < 0.95:
-            ln = rng.uniform(0.05, 0.32)
-            clips.append((x, min(1.0, x + ln)))
-            x += ln + rng.uniform(0.0, 0.12)
-        messy.append((k, clips))
+    if words:
+        assert len(words) == len(kinds) and all(k == "tit" for k in kinds)
+        wdt = 0.92 / len(words)                        # staircase: word i sits after word i-1
+        for i, _ in enumerate(kinds):
+            messy.append(("tit", [(0.04 + i * wdt, 0.04 + (i + 1) * wdt - 0.008)]))
+        special_track, special_clip = n_top + words.index(special), 0
+    else:
+        for k in kinds:
+            clips, x = [], rng.uniform(0, 0.15)
+            while x < 0.95:
+                ln = rng.uniform(0.05, 0.32)
+                clips.append((x, min(1.0, x + ln)))
+                x += ln + rng.uniform(0.0, 0.12)
+            messy.append((k, clips))
+        special_track, special_clip = 9, 1
     col = {"vid": VID, "aud": AUD, "tit": TIT, "adj": ADJ}
-    special_track = 9
     t_add0 = 0.5
     t_full = t_add0 + (n_bot - n_top - 1) * step       # all 14 visible
     t_call = t_full + 0.5
@@ -411,8 +449,8 @@ def render_timeline(post, out):
         if a < 1:
             ov = img.copy()
             od = ImageDraw.Draw(ov)
-            rich_line(od, 90, 282, headline_parts("the timeline at 9 pm", ["9 pm"]), f_head)
-            rich_line(od, 90, 348, headline_parts("vs the timeline at 3 am", ["3 am"]), f_head)
+            rich_line(od, 90, 282, headline_parts(head1, toks), f_head)
+            rich_line(od, 90, 348, headline_parts(head2, toks), f_head)
             img = Image.blend(img, ov, 1 - a) if a > 0 else ov
         # fade the end text out just before the loop crossfade so the two
         # headlines never overlap
@@ -420,16 +458,16 @@ def render_timeline(post, out):
         if a > 0:
             ov = img.copy()
             od = ImageDraw.Draw(ov)
-            text(od, (90, 282), "it works.", f_head, TXT)
-            text(od, (90, 348), "don't ask how.", f_head, ACC)
+            text(od, (90, 282), end1, f_head, TXT)
+            text(od, (90, 348), end2, f_head, ACC)
             img = Image.blend(img, ov, a)
         d = ImageDraw.Draw(img)
         panel(d, "sequence_01")
         d.line([(PX0 + 2, BOT_Y0 - 4), (PX1 - 2, BOT_Y0 - 4)], fill=BORDER, width=3)
         # top: 9 pm
-        text(d, (112, TOP_Y0 + 14), "9:00 pm", f_lab, ACC)
-        sx = 112 + d.textlength("9:00 pm", font=f_lab) + 18
-        text(d, (sx, TOP_Y0 + 24), "3 tracks", f_sub, MUTED)
+        text(d, (112, TOP_Y0 + 14), top_lab, f_lab, ACC)
+        sx = 112 + d.textlength(top_lab, font=f_lab) + 18
+        text(d, (sx, TOP_Y0 + 24), f"{n_top} tracks", f_sub, MUTED)
         top, _ = lanes(TOP_Y0, TOP_Y1, 3)
         for i, (c, clips) in enumerate(tidy):
             y = top + 10 + i * 62
@@ -439,8 +477,10 @@ def render_timeline(post, out):
         # bottom: 3 am
         n_vis = n_top if t < t_add0 else min(n_bot, n_top + 1 + int((t - t_add0) / step))
         n_adj = sum(1 for k, _ in messy[:max(0, n_vis - n_top)] if k == "adj")
-        text(d, (112, BOT_Y0 + 14), "3:00 am", f_lab, ACC)
-        sub = f"{n_vis} tracks · {n_adj} adjustment layers"
+        n_tit = sum(1 for k, _ in messy[:max(0, n_vis - n_top)] if k == "tit")
+        text(d, (112, BOT_Y0 + 14), bot_lab, f_lab, ACC)
+        sub = (sub_fmt.format(n=n_vis, w=n_tit) if sub_fmt
+               else f"{n_vis} tracks · {n_adj} adjustment layers")
         text(d, (sx, BOT_Y0 + 24), sub, f_sub, RED if n_vis == n_bot else MUTED)
         top, pitch = lanes(BOT_Y0, BOT_Y1, n_bot)
         bar = pitch - 5
@@ -461,12 +501,17 @@ def render_timeline(post, out):
                     d.rounded_rectangle([xa, y, xb, y + bar], 6, fill=(0x3A, 0x34, 0x55), outline=c, width=2)
                 else:
                     d.rounded_rectangle([xa, y, xb, y + bar], 6, fill=cc)
-                if i == special_track and ci == 1 and t >= t_call:
+                if words and k == "tit" and grow >= 1 and i >= n_top:
+                    wl = words[i - n_top]
+                    fw = font("jb-Bold", max(12, min(18, int(bar) - 4)))
+                    if d.textlength(wl, font=fw) < xb - xa - 6:
+                        text(d, ((xa + xb) / 2, y + bar / 2), wl, fw, hexc("#1A1300"), "mm")
+                if i == special_track and ci == special_clip and t >= t_call:
                     d.rounded_rectangle([xa - 3, y - 3, xb + 3, y + bar + 3], 8, outline=RED, width=3)
         # callout for 'dont delete'
         if t >= t_call:
             y = top + special_track * pitch
-            x0, x1 = messy[special_track - n_top][1][1]
+            x0, x1 = messy[special_track - n_top][1][special_clip]
             cx = LX0 + (x0 + x1) / 2 * (LX1 - LX0)
             ca = ease_out((t - t_call) / 0.25)
             lab = f"'{special}'"
@@ -516,20 +561,24 @@ SHORTCUTS = [
 ]
 
 
-def render_cheatsheet(out):
+def render_cheatsheet(out, data=None):
+    data = data or {}
+    shortcuts = [tuple(s) for s in data.get("shortcuts", [])] or SHORTCUTS
+    t1, t2 = data.get("title_lines") or ["stop clicking.", "8 Premiere Pro shortcuts"]
+    subtitle = data.get("subtitle", "default shortcuts · Windows (Mac: Cmd instead of Ctrl)")
     S_W, S_H = 1080, 1350
     img = Image.new("RGB", (S_W, S_H), hexc("#0F1118"))
     d = ImageDraw.Draw(img)
     d.rectangle([0, 0, S_W, 8], fill=ACC)
     ft = font("ExtraBold", 64)
-    d.text((72, 64), "stop clicking.", font=ft, fill=TXT)
-    d.text((72, 140), "8 Premiere Pro shortcuts", font=ft, fill=ACC)
-    d.text((72, 232), "default shortcuts · Windows (Mac: Cmd instead of Ctrl)",
-           font=font("Medium", 28), fill=MUTED)
+    d.text((72, 64), t1, font=ft, fill=TXT)
+    d.text((72, 140), t2, font=ft, fill=ACC)
+    assert d.textlength(t2, font=ft) + 72 < 1008, t2
+    d.text((72, 232), subtitle, font=font("Medium", 28), fill=MUTED)
     fk, fl, fs = font("jb-Bold", 44), font("Medium", 36), font("Regular", 28)
     y0, row = 296, 118
     KX = 72
-    for i, (keys, label, sub) in enumerate(SHORTCUTS):
+    for i, (keys, label, sub) in enumerate(shortcuts):
         y = y0 + i * row
         if i:
             d.line([(72, y - 10), (1008, y - 10)], fill=(0x1E, 0x22, 0x30), width=2)
@@ -557,8 +606,8 @@ def render_cheatsheet(out):
         else:
             d.text((lx, ky + kh / 2), label, font=fl, fill=hexc("#D5D8E2"), anchor="lm")
         assert d.textlength(label, font=fl) + lx < 1020, label
-    foot = ["default keyboard layout (US); check your Keyboard",
-            "Shortcuts panel if you have customised them"]
+    foot = data.get("footer") or ["default keyboard layout (US); check your Keyboard",
+                                  "Shortcuts panel if you have customised them"]
     for j, s in enumerate(foot):
         d.text((540, 1258 + j * 34), s, font=font("Regular", 26), fill=MUTED, anchor="ma")
     img.save(out, optimize=True)
@@ -575,7 +624,7 @@ CAPTION_OVERRIDES = {
 
 def manifest(n, typ, ext, caption):
     nn = f"{n:02d}"
-    rel = f"facebook-page-bot/page-content/v2/4kedits/{nn}.{ext}" if ext else None
+    rel = os.path.relpath(os.path.join(OUT, f"{nn}.{ext}"), REPO) if ext else None
     with open(os.path.join(OUT, f"{nn}.json"), "w") as f:
         json.dump({"page": "4kedits", "n": n, "type": typ, "file": rel, "caption": caption},
                   f, ensure_ascii=False, indent=2)
@@ -586,7 +635,7 @@ def main(which):
     posts = json.load(open(PLAN))["pages"][1]["posts"]
     for n in which:
         p = posts[n - 1]
-        cap = CAPTION_OVERRIDES.get(n, p["caption"])
+        cap = CAPTION_OVERRIDES.get(n, p["caption"]) if WEEK1 else p["caption"]
         if n == 3:
             render_filelist(p, os.path.join(OUT, "03.mp4"))
             manifest(3, "reel", "mp4", cap)
@@ -594,7 +643,7 @@ def main(which):
             render_timeline(p, os.path.join(OUT, "09.mp4"))
             manifest(9, "reel", "mp4", cap)
         elif n == 5:
-            render_cheatsheet(os.path.join(OUT, "05.png"))
+            render_cheatsheet(os.path.join(OUT, "05.png"), None if WEEK1 else json.loads(p["data"]))
             manifest(5, "photo", "png", cap)
         elif n == 13:
             manifest(13, "text", None, cap)

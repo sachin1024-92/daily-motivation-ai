@@ -21,13 +21,17 @@ import subprocess
 import sys
 import wave
 
+from functools import lru_cache
+
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
-PLAN = os.path.join(HERE, "..", "plan_v2.json")
-OUT = os.path.join(HERE, "4kedits")
+# PLAN_FILE=plan_v3.json renders week 2 into v3/4kedits; default plan_v2.json -> v2/4kedits (week 1).
+PLAN_FILE = os.environ.get("PLAN_FILE", "plan_v2.json")
+PLAN = os.path.join(HERE, "..", os.path.basename(PLAN_FILE))
+OUT = os.path.join(HERE, "..", os.path.splitext(os.path.basename(PLAN_FILE))[0].replace("plan_", ""), "4kedits")
 W, H, FPS = 1080, 1920, 30
 SR = 48000
 FONT_DIR = "/usr/share/fonts/opentype/inter"
@@ -158,7 +162,13 @@ CONJ = ("and ", "but ", "so ", "only ", "really ", "then ", "back ")
 
 
 def _count_lines(chars):
-    return sum(len(b) for b in split_blocks(chars))
+    return _count_lines_t(tuple(chars))
+
+
+@lru_cache(maxsize=None)
+def _count_lines_t(key):
+    # memoised: split_blocks recurses over every split point, exponential without this
+    return sum(len(b) for b in split_blocks(list(key)))
 
 
 def split_blocks(chars):
@@ -498,7 +508,7 @@ def render_post(n, post, look, accent_hex):
     os.remove(vtmp) if os.path.exists(vtmp) else None
     os.remove(atmp)
     man = {"page": "4kedits", "n": n, "type": "reel",
-           "file": f"facebook-page-bot/page-content/v2/4kedits/{nn}.mp4",
+           "file": os.path.relpath(out, REPO),
            "caption": post["caption"]}
     with open(os.path.join(OUT, f"{nn}.json"), "w") as fh:
         json.dump(man, fh, ensure_ascii=False, indent=2)

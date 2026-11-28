@@ -30,7 +30,12 @@ REPO = os.path.dirname(os.path.dirname(PC))     # repo root
 sys.path.insert(0, PC)
 import floorplan  # noqa: E402  (base overlap / in-plot / min-size checks)
 
-OUT = os.path.join(HERE, "housebuilder")
+# PLAN_FILE=plan_v3.json renders week 2 into v3/housebuilder; default plan_v2.json -> v2/housebuilder (week 1).
+PLAN_FILE = os.environ.get("PLAN_FILE", "plan_v2.json")
+PLAN_PATH = os.path.join(PC, os.path.basename(PLAN_FILE))
+PLAN_VER = os.path.splitext(os.path.basename(PLAN_FILE))[0].replace("plan_", "")  # "v2", "v3", ...
+WEEK1 = PLAN_VER == "v2"  # the per-post HEADERS / CAPTION_FIXES / TEXT_FIXES below are week-1 only
+OUT = os.path.join(PC, PLAN_VER, "housebuilder")
 W, H, FPS = 1080, 1920, 30
 
 FONT_DIR = "/usr/share/fonts/opentype/inter/"
@@ -384,8 +389,11 @@ class Reel:
         self.variant = "before/after" in post["format"]
         self.plan = Plan(self.d)
         self.texts = list(post["on_screen_text"])
-        for i, txt in TEXT_FIXES.get(n, {}).items():
+        for i, txt in (TEXT_FIXES.get(n, {}) if WEEK1 else {}).items():
             self.texts[i] = txt
+        bv = self.d.get("before_variant")
+        self.bv = bv if isinstance(bv, dict) else None   # week 2+: BEFORE sketch given as data
+        self.before_hook = self.bv["hook"] if self.bv else BEFORE_HOOK
         self.off = 3.0 if self.variant else 0.0          # before/after: 3 s "before" sketch first
         self.T = 23.0 + self.off
         self.nfr = int(round(self.T * FPS))
@@ -804,6 +812,15 @@ class Reel:
 
     # ---------------------------------------------------------------- before sketch (variant)
     def _before_plan(self):
+        if self.bv:  # data-driven BEFORE sketch (rooms, doors from data.before_variant)
+            bd = json.loads(json.dumps(self.d))
+            bd["rooms"] = self.bv["rooms"]
+            bd["doors"] = self.bv["doors"]
+            bd["open_connections"] = self.bv.get("open_connections", [])
+            errs = validate_strict(bd)
+            if errs:
+                raise SystemExit(f"post {self.n}: before_variant fails validation: {errs}")
+            return Plan(bd, before=True)
         bd = json.loads(json.dumps(self.d))
         rooms = [r for r in bd["rooms"] if r[0] != "Passage"]
         for r in rooms:  # toilet + utility pushed straight against the dining wall (no passage)
@@ -823,6 +840,8 @@ class Reel:
         return Plan(bd, before=True)
 
     def draw_before(self, img, d, xf):
+        if self.bv:
+            return self._draw_before_data(img, d, xf)
         bp = self.before_plan
         for r in bp.rooms:
             n, x, y, w, h = r
@@ -861,6 +880,36 @@ class Reel:
         d.line([(hx - r, hy - r), (hx + r, hy + r)], fill=RED, width=9)
         d.line([(hx - r, hy + r), (hx + r, hy - r)], fill=RED, width=9)
 
+    def _draw_before_data(self, img, d, xf):
+        """BEFORE sketch from data.before_variant: tint_rooms in full tint + red X on each, the rest pale."""
+        bp = self.before_plan
+        tint = set(self.bv.get("tint_rooms", []))
+        ink = (0x7A, 0x2E, 0x26)
+
+        def fill_of(n):
+            return BEFORE_TINT if n in tint else lerpc(BG, BEFORE_TINT, 0.45)
+
+        for r in bp.rooms:
+            n, x, y, w, h = r
+            a, b = xf.P(x, y + h), xf.P(x + w, y)
+            d.rectangle([a, b], fill=fill_of(n))
+        for r in bp.rooms:
+            for run in bp.runs(r, True):
+                draw_run(d, xf, run, 1.0, color=ink)
+        save, self.plan = self.plan, bp
+        for dr in bp.doors:
+            self.draw_door(d, xf, dr, 1.0, color=ink)
+        self.plan = save
+        self._img = img
+        for r in bp.rooms:
+            self.draw_label(d, xf, r, names_only=True, ink=(0x5A, 0x1E, 0x18), fill=fill_of(r[0]))
+        for n in tint:  # red X centred in the lower part of each tinted room (clear of its label)
+            _, x, y, w, h = bp.byname[n]
+            hx, hy = xf.P(x + w / 2, y + h * 0.3)
+            rr = min(30, 0.25 * min(w, h) * xf.s)
+            d.line([(hx - rr, hy - rr), (hx + rr, hy + rr)], fill=RED, width=9)
+            d.line([(hx - rr, hy + rr), (hx + rr, hy - rr)], fill=RED, width=9)
+
     def draw_ghost(self, d, xf, alpha):
         """Faint outline of the final plan (before/after variant), traced over by the room build."""
         if alpha <= 0:
@@ -873,7 +922,7 @@ class Reel:
     # ---------------------------------------------------------------- title zone
     def draw_header(self, d, alpha=1.0):
         f = font(EXB, 30)
-        txt = HEADERS[self.n]
+        txt = self.d.get("header") or HEADERS[self.n]
         while tw(d, txt, f) > SAFE_X1 - SAFE_X0 and f.size > 22:
             f = font(EXB, f.size - 1)
         d.text((72, 288), txt, font=f, fill=lerpc(BG, ACCENT, alpha))
@@ -972,14 +1021,14 @@ class Reel:
             if t < self.off:
                 self.draw_site(img, d, xf_full, 0.5, dims_alpha=1.0, hatch_p=1.0)
                 self.draw_before(img, d, xf_full)
-                self.draw_hook(d, BEFORE_HOOK, first_color=RED)
+                self.draw_hook(d, self.before_hook, first_color=RED)
                 return self._grain(img, t)
             # wipe 3.0-3.5 s from the road side up: before -> after
             before = self.bgimg.copy()
             bd = ImageDraw.Draw(before)
             self.draw_site(before, bd, xf_full, 0.5, dims_alpha=1.0, hatch_p=1.0)
             self.draw_before(before, bd, xf_full)
-            self.draw_hook(bd, BEFORE_HOOK, first_color=RED)
+            self.draw_hook(bd, self.before_hook, first_color=RED)
             self.draw_site(img, d, xf_full, max(0.0, tl), dims_alpha=1.0)
             self.draw_ghost(d, xf_full, 1.0)
             self.draw_hook(d, self.texts[1])
@@ -1149,7 +1198,7 @@ class Reel:
 # --------------------------------------------------------------------------- captions + main
 def final_caption(n, post):
     cap = post["caption"]
-    for old, new in CAPTION_FIXES.get(n, []):
+    for old, new in (CAPTION_FIXES.get(n, []) if WEEK1 else []):
         assert old in cap, (n, old)
         cap = cap.replace(old, new)
     body, tags = cap.rsplit("\n\n", 1)
@@ -1162,7 +1211,7 @@ def final_caption(n, post):
 
 
 def plan_posts():
-    p = json.load(open(os.path.join(PC, "plan_v2.json")))
+    p = json.load(open(PLAN_PATH))
     pg = p["pages"][0]
     return [(i + 1, po) for i, po in enumerate(pg["posts"]) if po["format"].startswith("PLAN-BUILD REEL")]
 

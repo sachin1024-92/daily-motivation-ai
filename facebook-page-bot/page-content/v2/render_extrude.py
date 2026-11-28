@@ -34,9 +34,13 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, PC)
 from render_planbuild import validate_strict, rtype  # noqa: E402
 
-OUT = os.path.join(HERE, "housebuilder")
+# PLAN_FILE=plan_v3.json renders week 2 into v3/housebuilder; default plan_v2.json -> v2/housebuilder (week 1).
+PLAN_FILE = os.environ.get("PLAN_FILE", "plan_v2.json")
+PLAN_PATH = os.path.join(PC, os.path.basename(PLAN_FILE))
+PLAN_VER = os.path.splitext(os.path.basename(PLAN_FILE))[0].replace("plan_", "")
+OUT = os.path.join(PC, PLAN_VER, "housebuilder")
 POST_N = 14
-SOURCE_N = 4
+SOURCE_N = 4  # week-1 default; overridden by the extrusion post's data.source_post
 W, H, FPS = 1080, 1920, 30
 SS = 2  # supersampling
 T_TOTAL = 20.0
@@ -107,15 +111,26 @@ def ft(v):
 
 
 def load():
-    p = json.load(open(os.path.join(PC, "plan_v2.json")))
+    p = json.load(open(PLAN_PATH))
     posts = p["pages"][0]["posts"]
-    src = posts[SOURCE_N - 1]
-    assert "30x40 North Facing 2BHK" in src["title"], src["title"]
+    post = posts[POST_N - 1]
+    try:
+        pdata = json.loads(post["data"])
+    except (ValueError, TypeError):
+        pdata = {}
+    src_n = int(pdata.get("source_post", SOURCE_N))
+    src = posts[src_n - 1]
+    if "source_post" not in pdata:  # week-1 plan: guard against the wrong source post
+        assert "30x40 North Facing 2BHK" in src["title"], src["title"]
+    if not src["format"].startswith("PLAN"):
+        raise SystemExit(f"source post {src_n} is not a plan post: {src['format']}")
     d = json.loads(src["data"])
+    if "rooms" not in d:
+        raise SystemExit(f"source post {src_n} has no rooms")
     errs = validate_strict(d)
     if errs:
-        raise SystemExit(f"post {SOURCE_N} data fails validation: {errs}")
-    return d, posts[POST_N - 1]
+        raise SystemExit(f"post {src_n} data fails validation: {errs}")
+    return d, post
 
 
 # --------------------------------------------------------------------------- geometry
@@ -597,7 +612,12 @@ class Reel:
         return lines
 
     def draw_static_text(self, dr, k):
-        dr.text((72 * k, 284 * k), "PLAN 2 IN 3D  ·  30x40 NORTH FACING 2BHK", font=font(BOLD, 28 * k), fill=ACCENT)
+        try:
+            pdata = json.loads(self.post.get("data") or "{}")
+        except (ValueError, TypeError):
+            pdata = {}
+        header = pdata.get("header") or "PLAN 2 IN 3D  ·  30x40 NORTH FACING 2BHK"
+        dr.text((72 * k, 284 * k), header, font=font(BOLD, 28 * k), fill=ACCENT)
         dr.text((72 * k, 1214 * k), "Indicative plan, not a construction drawing · setbacks vary by city",
                 font=font(REG, 22 * k), fill=MUTED)
 

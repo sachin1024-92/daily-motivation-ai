@@ -1,0 +1,516 @@
+{
+ "diagnosis": "WEEK 2 (Mon 7 - Sun 13 Dec 2026). Same two Pages, same slots and format mix as week 1, so the week-1 vs week-2 numbers compare like with like. Every topic is new: 7 new plot sizes/facings (including the three from the week-1 poll: 25x40 east 2BHK, 30x60 east 3BHK and a 40x60 duplex ground floor), new reference sheets (parking sizes, staircase space, east vs north facing, first-floor cost, building heights), 7 new editor POV lines, 2 new mockups, 3 new animated tips, a DaVinci Resolve shortcut sheet and a new question post. Judge week 1 on views, average watch time and shares 48 h after each post before reading too much into week 2; if a format had zero views across all of its week-1 posts, keep it this week anyway (n is tiny) but re-check after week 2.\n\nWHY REACH IS ZERO. (1) Small audience. The Pages have 3 and 6 fans, so almost no one sees posts through followers' feeds. Any reach has to come from Reels being tested on people who don't follow the Page, and that only grows if the first viewers keep watching and send the Reel to others. (2) I re-pulled the 10 posts today with the views-based fields that replaced impressions (post_views, post_total_media_view_unique, fb_reels_total_plays, post_video_views). All of them are still 0. So the zeros are not only Meta's Nov-2025 impressions deprecation. Distribution really is near zero, with some possible 24-48h lag on the Nov 28 posts, and the Windsor trial cannot force_refresh. (3) The posts themselves work against the algorithm. The House Builder Page posted the Kitchen Triangle twice in two days. Most posts are text-on-gradient cards (not Reels, so they miss the Reels recommendation surface, and they look like templates) or 9-second tip Reels with no real reveal; Meta warns against 'very short videos that give viewers little value'. Captions repeat the same pattern ('💡 ... 👇 Comment below') and use generic tags like #reels, which Meta says add nothing. Six posts went out per Page in two days at identical UTC slots. On Instagram, the same pattern (about 10 near-identical template Reels a day) cut the share of reels that got past the first test from 85% to 53% and reach from 954 to 581 per day. (4) Copying the Instagram winners does not transfer. The top post there was a copyrighted Oggy repost. That is a risk, not a format to repeat: Meta demotes unoriginal content and can stop recommending accounts that keep posting it.\n\nWHAT WILL CHANGE IT. Fewer, visibly different, original posts. Each one should be a Reel with a real payoff: a floor plan that draws itself to scale, a 3D extrusion, an animated editing-timeline diagram, or a relatable POV line with a punchline. Captions should end on a real question, with 3 niche hashtags. Data from the Instagram account sets the bar: you-POV hooks of 80-119 characters stall least (23% low) and lines under 40 characters do worst (median reach 12). Specific questions beat 'comment if you relate' (17.9% vs 55.6% stalled), and screen-time or late-night specifics earn shares. One change from the requested template: captions do NOT use 'comment KEYWORD' calls to action. Meta's engagement-bait rules demote them, and they demote repeat-offender Pages further. On Instagram, 73 such posts earned 2 comments in total. Every caption here ends on a genuine open question instead.\n\nWHAT POSTING ALONE CANNOT FIX. Pages with 3-6 fans have no seed audience, so the first 50-100 viewers have to come from people: friends invited to like the Pages, Reels shared to Stories and groups, and cross-promotion from the Instagram account, which reaches 500-1800 accounts a day. That suits 4KEdits only. House-plan content does not fit a Gen-Z POV audience. Expect single-digit views for the first week even if the content improves. Judge each format after 48h on a batch of 8-10 posts, not on single posts.\n\nHOW THE PLANS WERE CHECKED. All 7 week-2 floor plans were checked with render_planbuild.validate_strict (and the stills validator, which also requires the rooms to tile the buildable area):\n- no rooms overlap;\n- every room sits inside the plot minus its setbacks (3 ft front, 2 ft side/rear; 10 ft front and 4 ft side/rear on the 40x60 duplex, since bigger plots usually need bigger margins);\n- bedrooms are at least 9.5x10 ft and at least 102 sq ft (the 9.5 sq m model bye-law figure, which is stricter than 9.5x10 = 95 sq ft);\n- kitchens are at least 7x8 ft and 54 sq ft;\n- toilets are at least 4x6 ft;\n- every door sits on a shared wall, and every room can be reached from the road.",
+ "pages": [
+  {
+   "page": "House Builder 3-D projects (facebook_organic 441... no: 1146791875179075)",
+   "positioning": "'Indian plot-size house plans, drawn to scale.' A numbered series of dimensioned 2D plans for the plot sizes people actually search for (week 1: 30x40, 30x50, 25x50, 20x30, 20x40, 30x45; week 2: 25x40, 30x60, 20x50, 35x50, 40x60 duplex, 30x45 north, 40x40), each with an east or north facing, labelled Vastu-friendly where it applies. Each plan ends with a room table and an indicative cost range, and the series ends on a 3D extrusion that earns the '3-D' in the Page name. The aim is a Page people save before they talk to a contractor. Every number is stated as an indicative guideline with a local bye-law caveat.",
+   "keep": [
+    "Practical home-building topics (the kitchen-triangle and stair-type ideas were the right niche)",
+    "Original, code-rendered visuals",
+    "Asking a genuine question in captions (e.g. 'Straight, L-shaped or spiral stairs?' is a real choice question)"
+   ],
+   "stop": [
+    "Text-on-gradient tip cards with an emoji title ('Door Widths 💡'), which look like templates and are not Reels",
+    "Repeating a topic within days (the Kitchen Triangle went out on Nov 27 and again on Nov 28)",
+    "9-second Reels with no reveal; target 20-24 s with a full-plan payoff",
+    "3 posts/day at fixed UTC slots; move to 2/day: 1 Reel plus 1 still, album or text post",
+    "Generic hashtags (#reels, #architecture, #3dhouse on everything); use 3 niche plot-size tags",
+    "'Comment below 👇' / 'Save this 📌' boilerplate and any 'comment PLAN' keyword bait",
+    "Claims without caveats: every cost is a range with its assumptions, every plan says setbacks and FAR vary by city, and Vastu is labelled as convention"
+   ],
+   "posting_schedule_ist": "2 posts/day for week 2 (Mon 7 Dec to Sun 13 Dec 2026), same slots as week 1: 13:00 IST still or text post (odd posts), 20:00 IST Reel (even posts). Photo posts are ONE 1080x1350 PNG each (no albums). Why: Reels are the only realistic way to reach non-followers, so ship 1 a day, the rate guides suggest for a new Page (low confidence). The second daily slot is a different format, because varied posting beat templated volume on the Instagram account (1068 reach from 6 varied posts vs 581/day from 10 templated ones). 13:00 had the lowest stall rate in the Instagram data (14%), and 20:00 had a strong mean (n=4, weak signal). The audience is home-builders, mostly 25-45, browsing at lunch and after work. Avoid 08:00-09:00 IST. After 14 posts, review views, average watch time and shares on the views-based fields, then drop to 1/day if Reels still get under 20 views.",
+   "formats": [
+    {
+     "name": "PLAN-BUILD REEL (main format)",
+     "why": "Meta's Reels guidance asks for a hook, a middle and a payoff, plus original content. A plan drawing itself room by room builds suspense that resolves into the full plan, which holds viewers to completion. Floor plans are the core asset of this niche, and they are searched by plot size and facing.",
+     "render_spec": "Canvas 1080x1920, 30 fps, H.264 High, yuv420p, CRF 18, AAC 128k 48 kHz, -movflags +faststart, 22-23 s total. Safe area: text from y=270 to y=1250, x from 72 to 960 (keep 120 px clear on the right for the action buttons). Palette: bg #F6F3EC with 3% film grain (random noise, alpha 8); ink/walls #1E2A36; accent #E0702B; setback hatch #D8D2C4 (45-degree lines, 1 px, 14 px pitch); road strip #3A3F44 with white 20x4 px dashes; room fills by type: bedroom #DCE8F5, living #F3E3C8, kitchen #F6D2C4, toilet #CDEBE3, dining #EFE6D2, circulation #ECECEC, pooja #F7E9A8, parking #E2E2E2 with 8/6 px dashed outline, open/sit-out #E8F0DC, utility/store #E6E0F0. Fonts: Inter (OFL) ExtraBold 68 px for the title, SemiBold 30 px for room names, Medium 24 px for dims in feet-inch form like 10'×9', Regular 22 px for the footnote. Title block at y=290-520, left-aligned x=72, max 2 lines, first line in the accent colour. PLAN GEOMETRY: read data JSON (feet). The origin is the plot's road-side left corner, and y increases away from the road. Draw the road at the BOTTOM of the plan box, so screen_y = box_bottom - y*s and screen_x = box_left + x*s, with scale s = min(880/plot_w, 680/plot_d) px/ft. Centre the plan box horizontally with box_bottom = 1240. Draw the road strip (60 px) under the plot. Compass rose (r=38 px) at top-right of the plan box. Labels for East facing: bottom=E, left=S, right=N, top=W. For North facing: bottom=N, left=E, right=W, top=S. Plot boundary 4 px dashed #1E2A36. Hatch the setback band between the plot boundary and the buildable rectangle. Exterior walls of the building 9 px, interior walls 5 px, drawn along the room rectangle edges (merge shared edges). Doors from data.doors [between, x, y, axis, width]: cut a gap of width*s px in the wall at (x,y) running along that axis, then draw a 2 px quarter-circle swing arc of radius width*s plus a 2 px leaf line. Room label at the room centre: name on line 1, dims on line 2; shrink the font to fit inside 85% of the room width (min 16 px), otherwise use a leader line to outside. TIMELINE: 0.00-2.00 s: frame 1 already shows the title hook, the plot outline, the road, the compass and the plot dimension arrows. Motion starts at once: the dimension numbers count up from 0 to the final value over 0-0.5 s, and the whole plan box zooms slowly from 100% to 103% across the full video. 2.0-3.0 s: the setback hatch wipes in from the road side, with the label 'setbacks: 3 ft front · 2 ft sides (indicative)'. 3.0-15.0 s: rooms appear in data order, each in 12/n s. For each room, the fill alpha goes 0→1 in 0.25 s, the walls trace clockwise in 0.35 s, the label pops (scale 0.8→1.0, ease-out-back, 0.2 s), a pop SFX plays, and the matching on_screen_text caption line sits in the title zone at 44 px. 15.0-16.0 s: all doors cut in at once with a soft whoosh. 16.0-19.5 s: hold on the full plan, with 6 px accent rings pulsing once on the 1-2 features named in on_screen_text. 19.5-22.5 s: the plan shrinks to the top half (y 300-1000). A room table slides up (name | W×D ft | sq ft, 28 px, zebra rows #FFFFFF/#EFEBE2), then the built-up total and the cost range in bold, then the footnote (22 px, #5A6470). 22.5-23.0 s: crossfade to frame 1 so the Reel loops. AUDIO (original, code-synthesised): numpy stereo 48 kHz. Pad: sum of sine plus 0.3x 2nd harmonic for the chord tones of C-major-7 (130.81, 164.81, 196.00, 246.94 Hz), slow 0.2 Hz tremolo, low-passed (simple one-pole filter at 1.2 kHz), peak -20 dBFS, 0.8 s fade in, 1.5 s fade out. Pop SFX per room: 40 ms sine at 880 Hz with exponential decay (tau 8 ms), peak -14 dBFS. Whoosh: 350 ms band-passed white noise with a rising envelope, peak -18 dBFS. Mux: ffmpeg -framerate 30 -i f_%04d.png -i audio.wav -c:v libx264 -profile:v high -pix_fmt yuv420p -crf 18 -c:a aac -b:a 128k -ar 48000 -shortest -movflags +faststart out.mp4. Before rendering, run the validation step: assert no overlaps, every room inside [2, W-2]x[3, D-2], bedrooms ≥9.5x10 ft and ≥102 sq ft, kitchen ≥7x8 ft, toilets ≥4x6 ft, doors on shared edges, every room reachable from the road. Upload the MP4 to a public HTTPS URL for the Reels API. WEEK 2: data.header holds the one-line header (replaces the HEADERS dict); the 40x60 duplex uses data.setbacks_ft (10/4/4) for hatch, buildable box and validation; the before/after variant takes its BEFORE sketch from data.before_variant (rooms, doors, hook, tint_rooms) instead of the hard-coded toilet/dining swap."
+    },
+    {
+     "name": "PLAN ALBUM / STILL (1080x1350 PNG, one image)",
+     "why": "Albums engaged at 0.18% and images at 0.15% in the 2025 benchmarks. A save-worthy plan sheet or cheat sheet sits alongside the Reels, and it reuses the same renderer, so it costs almost nothing extra to make.",
+     "render_spec": "ONE 1080x1350 PNG per post (the Page's photo posts take a single image, so what were 'slides' in week 1 are panels on one sheet). Canvas 1080x1350 (4:5) PNG, sRGB, same palette and Inter fonts as the Reel. Slide 1: the title in 2 lines at y=60-200 (ExtraBold 60 px) and the plan drawn with the same geometry rules (scale = min(920/plot_w, 900/plot_d), box_bottom=1180), with road, compass and dimension arrows. A footer band at y=1250-1350 in #1E2A36 holds the white 22 px footnote 'Indicative plan · setbacks/FAR vary by city — check local bye-laws · Vastu shown as convention'. Slide 2 (optional): a room table (name, W×D ft, sq ft), 34 px rows, plus a built-up total. Slide 3 (optional): a cost card. A big range figure in 72 px ExtraBold, the formula line '910 sq ft × ₹1,800–2,800/sq ft', and an assumptions list of 4 bullets in 30 px. Diagram stills (setbacks, Vastu zones) use the same canvas: grid-based plot rectangle, labelled zones in fill colours at 60% alpha, and arrows in the accent colour. Export at quality 95 and host publicly for the photo API."
+    },
+    {
+     "name": "PLAN TO 3D EXTRUSION REEL",
+     "why": "It earns the '3-D' in the Page name. The flat-to-3D reveal is a strong payoff, and it can be made in code (isometric projection with Pillow, no 3D engine needed).",
+     "render_spec": "1080x1920, 30 fps, 20 s, same encoding and audio recipe as the plan-build Reel. 0-2 s: the flat plan from data is already on screen (the hook text sits in the title zone). 2-5 s: the camera tilts. Interpolate the projection from top-down (angle 90°) to isometric (30° elevation, 45° azimuth) with ease-in-out: screen = (x - y)*cos30*s, (x + y)*sin30*s - z*s. 5-12 s: walls extrude from z=0 to z=10 ft. Draw wall prisms as polygons sorted by depth (painter's algorithm on x+y), top faces #1E2A36, sides #8C97A3/#B7C0C9, floors in the room fill colours, and door gaps left open up to 7 ft high. 12-16 s: room labels float above each floor at z=11 ft. 16-19 s: slow 15° azimuth orbit. 19-20 s: crossfade to frame 1. Keep the model inside x 90-960, y 420-1250. WEEK 2: data.source_post names the plan post whose rooms/doors are extruded (post 6, Plan 11)."
+    },
+    {
+     "name": "TEXT QUESTION POST",
+     "why": "Text-only status posts had the highest 2025 engagement rate (0.20%). A genuine question is exempt from engagement-bait demotion, and the answers feed the plan series.",
+     "render_spec": "No render. Plain-text Page feed post of 1-3 short lines, no link, 1-2 hashtags, posted via the /feed endpoint with message only."
+    }
+   ],
+   "posts": [
+    {
+     "format": "PLAN ALBUM / STILL (2 slides: diagram + cost card)",
+     "sheet": "ONE 1080x1350 PNG: top 2/3 = to-scale bay diagram with 3 car outlines + 2 bike bays; bottom band = cost card",
+     "title": "Car parking inside the plot: the sizes that actually fit",
+     "on_screen_text": [
+      "Title: Planning a car bay? Measure the car, then add the doors.",
+      "Diagram (to scale, top view): hatchback ≈ 12'–13' × 5'6\" · compact SUV (sub-4 m) ≈ 13' × 5'11\" · mid-size SUV ≈ 14'6\"–15'6\" × 6'–6'3\"",
+      "Bay rule of thumb: car width + ~2'6\" for the driver's door + ~1'6\" on the other side ≈ 10 ft wide",
+      "Commonly cited minimum bay: 2.5 m × 5 m (≈ 8'2\" × 16'5\"). Practical covered bay with walls: 10' × 18'",
+      "Two-wheeler: about 3' × 7' per bike · gate: 10–12 ft clear for a car",
+      "Cost card: a 10' × 18' covered bay = 180 sq ft of your ground floor",
+      "Big figure: ≈ ₹1.8–3.2 lakh",
+      "Formula: 180 sq ft × ₹1,000–1,800 per sq ft",
+      "Assumptions: RCC slab on columns, basic flooring, no rooms or finishes inside · often quoted below the living-space rate · 2026 estimate · varies by city",
+      "Footer: Car sizes are typical class ranges; check your own car's length and width · this week's plans use 12'–14' × 18' bays · parking rules vary by city"
+     ],
+     "caption": "A car bay that only fits the car is a bay you can't get out of. Leave room for the doors: about 10 ft wide for most cars.\n\nWill your car gate swing inward or slide, and did you leave room for it in the plan?\n\n#carparkingdesign #houseplanwithparking #homeconstruction",
+     "data": "{\"cars_m\": {\"hatchback\": {\"length\": [3.7, 4.0], \"width\": [1.65, 1.75]}, \"compact_suv_sub4m\": {\"length\": [3.99, 4.0], \"width\": [1.75, 1.8]}, \"midsize_suv\": {\"length\": [4.4, 4.7], \"width\": [1.8, 1.9]}}, \"bay\": {\"rule\": \"car width + ~0.75 m door side + ~0.45 m other side\", \"practical_ft\": [10, 18], \"commonly_cited_min_m\": [2.5, 5.0]}, \"two_wheeler_ft\": [3, 7], \"gate_clear_ft\": [10, 12], \"cost\": {\"area_sqft\": 180, \"rate_inr_per_sqft\": [1000, 1800], \"cost_inr_lakh\": [1.8, 3.24]}, \"confidence\": \"car sizes = typical Indian class ranges; bay sizes = commonly cited bye-law / practice figures; rate is a wide indicative range\"}"
+    },
+    {
+     "format": "PLAN-BUILD REEL",
+     "title": "25x40 East Facing 2BHK House Plan (Vastu-friendly) | Plan 8 of 14",
+     "on_screen_text": [
+      "25x40 east facing plot. 2 bedrooms, 2 toilets?",
+      "setbacks: 3 ft front · 2 ft sides (indicative)",
+      "Kitchen 8'×9' · south-east",
+      "Sit-out 9'×5' · Pooja 4'×5' · north-east",
+      "Living 13'×12'",
+      "Dining 8'×8' next to the kitchen",
+      "Passage 3 ft, full width",
+      "Master bedroom 11'×11' · south-west",
+      "Bedroom 2 10'×11'",
+      "Attached toilet 7'×4' · wardrobe 4'×4'",
+      "Toilet 2 6'×4' · store 4'×4'",
+      "Ground built-up ≈ 735 sq ft",
+      "Est. ₹13.2–20.6 lakh, construction only*",
+      "*₹1,800–2,800/sq ft (2026), excl. land, approvals, interiors. Setbacks per local bye-laws. Vastu = convention."
+     ],
+     "caption": "25x40 east facing 2BHK, drawn to scale: kitchen in the south-east, pooja in the north-east, and both bedrooms get their own toilet.\n\nWould you give up the wardrobe and store for a bigger living room?\n\n#25x40houseplan #eastfacinghouse #2bhkhouseplan",
+     "data": "{\"plot_w_ft\": 25, \"plot_d_ft\": 40, \"facing\": \"East\", \"config\": \"2BHK\", \"coords\": \"x from left edge seen from road, y from road edge inward; feet\", \"compass_on_screen\": {\"bottom\": \"E\", \"left\": \"S\", \"right\": \"N\", \"top\": \"W\"}, \"setbacks_ft\": {\"front\": 3, \"sides\": 2, \"rear\": 2}, \"room_format\": \"[name,x,y,w,h]\", \"rooms\": [[\"Kitchen\", 2, 3, 8, 9], [\"Sit-out\", 10, 3, 9, 5], [\"Pooja\", 19, 3, 4, 5], [\"Living\", 10, 8, 13, 12], [\"Dining\", 2, 12, 8, 8], [\"Passage\", 2, 20, 21, 3], [\"Master Bedroom\", 2, 23, 11, 11], [\"Bedroom 2\", 13, 23, 10, 11], [\"Attached Toilet\", 2, 34, 7, 4], [\"Wardrobe\", 9, 34, 4, 4], [\"Toilet 2\", 13, 34, 6, 4], [\"Store\", 19, 34, 4, 4]], \"door_format\": \"[roomA|roomB,x,y,runs_along,width_ft]\", \"doors\": [[\"Sit-out|road\", 13, 3, \"x\", 4], [\"Sit-out|Living\", 13, 8, \"x\", 3.5], [\"Living|Pooja\", 20, 8, \"x\", 2.5], [\"Kitchen|Dining\", 5, 12, \"x\", 3], [\"Living|Dining\", 10, 14, \"y\", 4], [\"Dining|Passage\", 5, 20, \"x\", 3], [\"Living|Passage\", 16, 20, \"x\", 3], [\"Passage|Master Bedroom\", 8, 23, \"x\", 3], [\"Passage|Bedroom 2\", 16, 23, \"x\", 3], [\"Master Bedroom|Attached Toilet\", 3, 34, \"x\", 2.5], [\"Master Bedroom|Wardrobe\", 9.5, 34, \"x\", 2.5], [\"Bedroom 2|Toilet 2\", 14, 34, \"x\", 2.5], [\"Bedroom 2|Store\", 19.5, 34, \"x\", 2.5]], \"builtup_sqft\": 735, \"cost_inr_lakh\": [13.2, 20.6], \"header\": \"25x40 EAST FACING 2BHK · PLAN 8\", \"highlight\": [\"Pooja\", \"Kitchen\"]}"
+    },
+    {
+     "format": "PLAN ALBUM / STILL (4-slide cheat sheet)",
+     "sheet": "ONE 1080x1350 PNG: 2x2 grid of to-scale stair footprints (straight, L, dog-leg, spiral) with sizes, plus a rules strip",
+     "title": "Staircase types and the floor space each one needs",
+     "on_screen_text": [
+      "Title: Which stair fits your plan? Space needed for about 10–11 ft floor to floor",
+      "Straight: ≈ 3'6\" × 14' run + a 3' landing at the foot · simplest to build, longest footprint",
+      "L-shaped: ≈ 10' × 10' corner, one mid landing · the space under the corner works as storage",
+      "Dog-leg (U): ≈ 7'6\" × 10'6\" · two flights side by side · the most compact main stair in Indian homes",
+      "Spiral: ≈ 5'–6' diameter · fine for terrace access, hard for elders and furniture; check if your authority accepts it as the main stair",
+      "Rules strip (commonly cited): riser ≤ 19 cm (≈7.5\") · tread ≥ 25 cm (≈10\") · headroom ≥ 2.1–2.2 m (≈6'11\"–7'3\") · width 3 ft minimum, 3'6\"–4' comfortable",
+      "Footer: Sizes drawn for 10 ft floor to floor (18 risers of ≈6.7\", 10\" treads); at 11 ft it takes ~20 risers, so add ~1'8\" to a straight run. Your bye-laws and structural engineer decide the final design."
+     ],
+     "caption": "A stair can take anywhere from a 6 ft circle to a 17–19 ft strip of your floor plan. Here's what each type needs for a typical 10–11 ft floor-to-floor height.\n\nStraight, L-shaped, dog-leg or spiral: which one does your house have, and would you choose it again?\n\n#staircasedesign #houseplan #homeconstruction",
+     "data": "{\"floor_to_floor_ft\": [10, 11], \"footprints_drawn_for_ft\": 10, \"risers\": [18, 20], \"riser_in\": [6.67, 6.6], \"extra_for_11ft\": \"2 more risers/treads: about 1'8\\\" longer straight run, about 10\\\" longer per dog-leg flight\", \"tread_in\": 10, \"flight_width_ft\": 3.5, \"types\": [[\"Straight\", \"3'6\\\" x 14' run + 3' landing\", \"17 treads x 10 in = 14'2\\\"\"], [\"L-shaped\", \"about 10' x 10' corner\", \"8 treads + 3'6\\\" landing + 8 treads\"], [\"Dog-leg\", \"about 7'6\\\" x 10'6\\\"\", \"2 x (8 treads = 6'8\\\") + 3'6\\\" landing; 2 flights of 3'6\\\" + small gap\"], [\"Spiral\", \"5'-6' diameter\", \"secondary use; steep narrow inner treads\"]], \"rules_commonly_cited\": {\"riser_max_cm\": 19, \"tread_min_cm\": 25, \"headroom_min_m\": [2.1, 2.2], \"width_min_ft\": 3, \"width_comfortable_ft\": [3.5, 4]}, \"confidence\": \"NBC-style residential figures as commonly reproduced; local bye-laws vary\"}"
+    },
+    {
+     "format": "PLAN-BUILD REEL",
+     "title": "30x60 East Facing 3BHK + Study with Car Parking | Plan 9 of 14",
+     "on_screen_text": [
+      "30x60 east facing. 3BHK, a study and a car inside?",
+      "setbacks: 3 ft front · 2 ft sides (indicative)",
+      "Car parking 12'×18' · front-left",
+      "Sit-out 10'×5' · Pooja 4'×5' in the north-east (Vastu convention)",
+      "Living 14'×11'",
+      "Kitchen 12'×8' · south side",
+      "Dining 14'×10'",
+      "Passage 3 ft runs to the back",
+      "Bedroom 3 12'×11'",
+      "Bedroom 2 11'×12' + toilet 2 6'×6'",
+      "Common toilet 5'×6'",
+      "Study 11'×11'",
+      "Attached toilet 6'×5' · wardrobe 6'×5'",
+      "Master bedroom 12'×13' · south-west",
+      "Ground built-up ≈ 1430 sq ft incl. parking · est. ₹25.7–40.0 lakh*",
+      "*construction only, 2026 range, parking usually costs less, varies by city. Vastu = convention. Inner toilets need a ventilation duct."
+     ],
+     "caption": "30x60 east facing: covered parking at the front, then 3 bedrooms and a study off one 3 ft passage that runs to the back.\n\nWould you use the study as a home office, a 4th bedroom or a guest room?\n\n#30x60houseplan #3bhkhouseplan #eastfacinghouse",
+     "data": "{\"plot_w_ft\": 30, \"plot_d_ft\": 60, \"facing\": \"East\", \"config\": \"3BHK + study + car parking\", \"coords\": \"x from left edge seen from road, y from road edge inward; feet\", \"compass_on_screen\": {\"bottom\": \"E\", \"left\": \"S\", \"right\": \"N\", \"top\": \"W\"}, \"setbacks_ft\": {\"front\": 3, \"sides\": 2, \"rear\": 2}, \"room_format\": \"[name,x,y,w,h]\", \"rooms\": [[\"Car Parking\", 2, 3, 12, 18], [\"Sit-out\", 14, 3, 10, 5], [\"Pooja\", 24, 3, 4, 5], [\"Living\", 14, 8, 14, 11], [\"Kitchen\", 2, 21, 12, 8], [\"Dining\", 14, 19, 14, 10], [\"Passage\", 14, 29, 3, 29], [\"Bedroom 3\", 2, 29, 12, 11], [\"Bedroom 2\", 17, 29, 11, 12], [\"Toilet 2\", 22, 41, 6, 6], [\"Common Toilet\", 17, 41, 5, 6], [\"Study\", 17, 47, 11, 11], [\"Attached Toilet\", 2, 40, 6, 5], [\"Wardrobe\", 8, 40, 6, 5], [\"Master Bedroom\", 2, 45, 12, 13]], \"door_format\": \"[roomA|roomB,x,y,runs_along,width_ft]\", \"doors\": [[\"Sit-out|road\", 17, 3, \"x\", 4], [\"Sit-out|Living\", 17, 8, \"x\", 3.5], [\"Living|Pooja\", 25, 8, \"x\", 2.5], [\"Living|Car Parking\", 14, 10, \"y\", 3], [\"Living|Dining\", 20, 19, \"x\", 4], [\"Kitchen|Dining\", 14, 22, \"y\", 3], [\"Dining|Passage\", 14.25, 29, \"x\", 2.5], [\"Passage|Bedroom 3\", 14, 32, \"y\", 3], [\"Passage|Bedroom 2\", 17, 32, \"y\", 3], [\"Bedroom 2|Toilet 2\", 23, 41, \"x\", 2.5], [\"Passage|Common Toilet\", 17, 42, \"y\", 2.5], [\"Passage|Study\", 17, 50, \"y\", 3], [\"Passage|Master Bedroom\", 14, 48, \"y\", 3], [\"Master Bedroom|Attached Toilet\", 3, 45, \"x\", 2.5], [\"Master Bedroom|Wardrobe\", 9, 45, \"x\", 2.5]], \"builtup_sqft\": 1430, \"cost_inr_lakh\": [25.7, 40.0], \"header\": \"30x60 EAST FACING 3BHK + PARKING · PLAN 9\", \"highlight\": [\"Passage\", \"Study\"], \"parking_note\": \"car opening on the road edge of the Car Parking bay (y=3, x 2-14); draw as an opening, not a door\"}"
+    },
+    {
+     "format": "PLAN ALBUM / STILL (single plan sheet + room table)",
+     "sheet": "ONE 1080x1350 PNG: plan drawn to scale on the left 60%, room table + cost on the right",
+     "title": "20x50 North Facing 2BHK House Plan | 1000 sq ft plot | Plan 10 of 14",
+     "on_screen_text": [
+      "Title: 20x50 north facing. Long and narrow, still 2BHK + 2 toilets.",
+      "Plan sheet: kitchen 7'×9' front-right (north-west), living 9'×13', dining 7'×9', 3 ft side passage, bedroom 2 13'×10', master 16'×10' across the back",
+      "Callout: buildable ≈ 16'×45' = 720 sq ft after setbacks",
+      "Table: Pooja 20 · Sit-out 25 · Kitchen 63 · Living 117 · Dining 63 · Passage 51 · Bedroom 2 130 · Common toilet 42 · Attached toilet 49 · Master 160 (sq ft)",
+      "Cost: est. ₹13.0–20.2 lakh, construction only (720 sq ft × ₹1,800–2,800)",
+      "Footer: Indicative · setbacks/FAR vary by city · the inner common toilet needs a ventilation duct · kitchen in the north-west is the usual Vastu alternative (convention)"
+     ],
+     "caption": "A 20x50 plot is only 16 ft wide inside, but the extra length fits a front kitchen, a separate dining area, a common toilet off the passage and an attached toilet for the master.\n\nOn a narrow plot, would you rather have the kitchen at the front or the back?\n\n#20x50houseplan #northfacinghouse #narrowhouseplan",
+     "data": "{\"plot_w_ft\": 20, \"plot_d_ft\": 50, \"facing\": \"North\", \"config\": \"2BHK\", \"coords\": \"x from left edge seen from road, y from road edge inward; feet\", \"compass_on_screen\": {\"bottom\": \"N\", \"left\": \"E\", \"right\": \"W\", \"top\": \"S\"}, \"setbacks_ft\": {\"front\": 3, \"sides\": 2, \"rear\": 2}, \"room_format\": \"[name,x,y,w,h]\", \"rooms\": [[\"Pooja\", 2, 3, 4, 5], [\"Sit-out\", 6, 3, 5, 5], [\"Kitchen\", 11, 3, 7, 9], [\"Living\", 2, 8, 9, 13], [\"Dining\", 11, 12, 7, 9], [\"Passage\", 2, 21, 3, 17], [\"Bedroom 2\", 5, 21, 13, 10], [\"Common Toilet\", 5, 31, 6, 7], [\"Attached Toilet\", 11, 31, 7, 7], [\"Master Bedroom\", 2, 38, 16, 10]], \"door_format\": \"[roomA|roomB,x,y,runs_along,width_ft]\", \"doors\": [[\"Sit-out|road\", 7, 3, \"x\", 3.5], [\"Sit-out|Living\", 7, 8, \"x\", 3.5], [\"Living|Pooja\", 2.5, 8, \"x\", 2.5], [\"Living|Dining\", 11, 14, \"y\", 3], [\"Kitchen|Dining\", 13, 12, \"x\", 3], [\"Living|Passage\", 2.5, 21, \"x\", 2.25], [\"Passage|Bedroom 2\", 5, 24, \"y\", 3], [\"Passage|Common Toilet\", 5, 33, \"y\", 2.5], [\"Passage|Master Bedroom\", 2.5, 38, \"x\", 2.25], [\"Master Bedroom|Attached Toilet\", 13, 38, \"x\", 2.5]], \"builtup_sqft\": 720, \"cost_inr_lakh\": [12.96, 20.16], \"header\": \"20x50 NORTH FACING 2BHK · PLAN 10\", \"highlight\": [\"Kitchen\", \"Passage\"], \"rate_inr_per_sqft\": [1800, 2800]}"
+    },
+    {
+     "format": "PLAN-BUILD REEL",
+     "title": "35x50 North Facing 3BHK with Car Parking (Vastu-friendly) | Plan 11 of 14",
+     "on_screen_text": [
+      "35x50 north facing. 3BHK, 3 toilets and a car bay.",
+      "setbacks: 3 ft front · 2 ft sides (indicative)",
+      "Pooja 4'×5' · north-east · Sit-out 13'×5'",
+      "Car parking 14'×18' · car + 1 bike",
+      "Living 17'×12'",
+      "Passage 3 ft down the middle",
+      "Bedroom 3 14'×11'",
+      "Dining 14'×8'",
+      "Kitchen 10'×9' · south-east · Utility 4'×9'",
+      "Bedroom 2 14'×10' + toilet 2 4'×6'",
+      "Common toilet 5'×6'",
+      "Master bedroom 14'×11' · south-west + attached toilet 5'×6'",
+      "Ground built-up ≈ 1395 sq ft incl. parking · est. ₹25.1–39.1 lakh*",
+      "*construction only, 2026 range, parking usually costs less, varies by city. Vastu = convention. Inner toilets need a ventilation duct."
+     ],
+     "caption": "35x50 north facing 3BHK: pooja in the north-east, kitchen in the south-east, master in the south-west, and an 18 ft deep bay that fits a car and a bike.\n\nWhat matters more to you in a 3BHK: a bigger living room or a toilet for every bedroom?\n\n#35x50houseplan #northfacinghouse #3bhkhouseplan",
+     "data": "{\"plot_w_ft\": 35, \"plot_d_ft\": 50, \"facing\": \"North\", \"config\": \"3BHK + car parking\", \"coords\": \"x from left edge seen from road, y from road edge inward; feet\", \"compass_on_screen\": {\"bottom\": \"N\", \"left\": \"E\", \"right\": \"W\", \"top\": \"S\"}, \"setbacks_ft\": {\"front\": 3, \"sides\": 2, \"rear\": 2}, \"room_format\": \"[name,x,y,w,h]\", \"rooms\": [[\"Pooja\", 2, 3, 4, 5], [\"Sit-out\", 6, 3, 13, 5], [\"Car Parking\", 19, 3, 14, 18], [\"Living\", 2, 8, 17, 12], [\"Passage\", 16, 20, 3, 28], [\"Bedroom 3\", 2, 20, 14, 11], [\"Dining\", 2, 31, 14, 8], [\"Kitchen\", 2, 39, 10, 9], [\"Utility\", 12, 39, 4, 9], [\"Bedroom 2\", 19, 21, 14, 10], [\"Common Toilet\", 19, 31, 5, 6], [\"Toilet 2\", 29, 31, 4, 6], [\"Master Bedroom\", 19, 37, 14, 11], [\"Attached Toilet\", 24, 31, 5, 6]], \"door_format\": \"[roomA|roomB,x,y,runs_along,width_ft]\", \"doors\": [[\"Sit-out|road\", 10, 3, \"x\", 4], [\"Sit-out|Living\", 11, 8, \"x\", 3.5], [\"Living|Pooja\", 3, 8, \"x\", 2.5], [\"Living|Car Parking\", 19, 10, \"y\", 3], [\"Living|Passage\", 16.25, 20, \"x\", 2.5], [\"Passage|Bedroom 3\", 16, 22, \"y\", 3], [\"Passage|Dining\", 16, 33, \"y\", 3.5], [\"Dining|Kitchen\", 5, 39, \"x\", 3], [\"Kitchen|Utility\", 12, 42, \"y\", 2.5], [\"Passage|Bedroom 2\", 19, 23, \"y\", 3], [\"Passage|Common Toilet\", 19, 32, \"y\", 2.5], [\"Bedroom 2|Toilet 2\", 29.5, 31, \"x\", 2.5], [\"Passage|Master Bedroom\", 19, 40, \"y\", 3], [\"Master Bedroom|Attached Toilet\", 25, 37, \"x\", 2.5]], \"builtup_sqft\": 1395, \"cost_inr_lakh\": [25.1, 39.1], \"header\": \"35x50 NORTH FACING 3BHK + PARKING · PLAN 11\", \"highlight\": [\"Kitchen\", \"Master Bedroom\"], \"parking_note\": \"car opening on the road edge of the Car Parking bay (y=3, x 19-33); draw as an opening, not a door\"}"
+    },
+    {
+     "format": "TEXT QUESTION POST",
+     "title": "Ground floor now, first floor later?",
+     "on_screen_text": [],
+     "caption": "If you're building on your own plot: are you doing both floors at once, or the ground floor now and the first floor later?\n\nAnd what decided it: the budget, the loan, or the family's plans? We'll use the answers for next week's first-floor plans.\n\n#houseconstruction",
+     "data": "{\"note\": \"Text-only feed post, no image or link. Replies feed the week-3 first-floor plans; pairs with post 11 (first-floor cost card).\"}"
+    },
+    {
+     "format": "PLAN-BUILD REEL",
+     "title": "40x60 East Facing Duplex: Ground Floor Plan | Plan 12 of 14",
+     "on_screen_text": [
+      "40x60 duplex. What goes on the ground floor?",
+      "setbacks here: 10 ft front · 4 ft sides & rear (bigger plot, indicative)",
+      "Car parking 14'×18'",
+      "Sit-out 14'×5' · Pooja 4'×5' north-east (Vastu convention)",
+      "Living 18'×14'",
+      "Kitchen 14'×8' · south wall · Utility 8'×4' behind it",
+      "Dining 11'×11'",
+      "Dog-leg staircase 7'×11' · off the living",
+      "Common toilet 6'×4'",
+      "Passage 3 ft across the house",
+      "Guest bedroom 12'×13' for elders · attached toilet 5'×6'",
+      "Bedroom 2 15'×13' + toilet 2 5'×7'",
+      "Ground floor ≈ 1472 sq ft incl. parking · est. ₹26.5–41.2 lakh*",
+      "*ground floor only, construction only, 2026 range, varies by city. First floor not shown. Vastu = convention. Inner toilets need a ventilation duct."
+     ],
+     "caption": "40x60 east facing duplex, ground floor only: parking, living, dining, kitchen, a guest bedroom for elders, a second bedroom and a dog-leg stair; bedrooms 3–4 go upstairs.\n\nIn a duplex, which bedroom would you keep on the ground floor: parents', guests' or your own?\n\n#40x60houseplan #duplexhouseplan #eastfacinghouse",
+     "data": "{\"plot_w_ft\": 40, \"plot_d_ft\": 60, \"facing\": \"East\", \"config\": \"duplex ground floor (2 bedrooms) + car parking\", \"coords\": \"x from left edge seen from road, y from road edge inward; feet\", \"compass_on_screen\": {\"bottom\": \"E\", \"left\": \"S\", \"right\": \"N\", \"top\": \"W\"}, \"setbacks_ft\": {\"front\": 10, \"sides\": 4, \"rear\": 4}, \"room_format\": \"[name,x,y,w,h]\", \"rooms\": [[\"Car Parking\", 4, 10, 14, 18], [\"Sit-out\", 18, 10, 14, 5], [\"Pooja\", 32, 10, 4, 5], [\"Living\", 18, 15, 18, 14], [\"Kitchen\", 4, 28, 14, 8], [\"Utility\", 4, 36, 8, 4], [\"Dining\", 18, 29, 11, 11], [\"Staircase\", 29, 29, 7, 11], [\"Common Toilet\", 12, 36, 6, 4], [\"Passage\", 4, 40, 32, 3], [\"Guest Bedroom\", 4, 43, 12, 13], [\"Attached Toilet\", 16, 43, 5, 6], [\"Toilet 2\", 16, 49, 5, 7], [\"Bedroom 2\", 21, 43, 15, 13]], \"door_format\": \"[roomA|roomB,x,y,runs_along,width_ft]\", \"doors\": [[\"Sit-out|road\", 22, 10, \"x\", 4], [\"Sit-out|Living\", 23, 15, \"x\", 4], [\"Living|Pooja\", 32.5, 15, \"x\", 2.5], [\"Living|Car Parking\", 18, 17, \"y\", 3], [\"Living|Dining\", 20, 29, \"x\", 4], [\"Kitchen|Utility\", 5, 36, \"x\", 2.5], [\"Kitchen|Dining\", 18, 31, \"y\", 3], [\"Living|Staircase\", 30, 29, \"x\", 3], [\"Dining|Passage\", 20, 40, \"x\", 3], [\"Passage|Common Toilet\", 13, 40, \"x\", 2.5], [\"Passage|Guest Bedroom\", 8, 43, \"x\", 3], [\"Guest Bedroom|Attached Toilet\", 16, 45, \"y\", 2.5], [\"Passage|Bedroom 2\", 26, 43, \"x\", 3], [\"Bedroom 2|Toilet 2\", 21, 51, \"y\", 2.5]], \"builtup_sqft\": 1472, \"cost_inr_lakh\": [26.5, 41.2], \"header\": \"40x60 EAST FACING DUPLEX · GROUND FLOOR · PLAN 12\", \"highlight\": [\"Staircase\"], \"parking_note\": \"car opening on the road edge of the Car Parking bay (y=10, x 4-18); draw as an opening, not a door\", \"first_floor_note\": \"bedrooms 3-4, family lounge and terrace go on the first floor (not drawn); stair is a dog-leg, 2 flights of 3 ft\"}"
+    },
+    {
+     "format": "PLAN ALBUM / STILL (Vastu zone diagram, 2 slides)",
+     "sheet": "ONE 1080x1350 PNG: the NORTH facing 3x3 zone grid fills most of the sheet (about 80% width) with this week's Plan 11 (35x50 north) drawn faintly under it; a small EAST facing grid (about 25% width, no plan under it) sits in the top-right corner as a reference inset; a 'what moves' strip under the main grid lists the two rooms that change corner",
+     "title": "North facing plot: where the Vastu zones land (vs east)",
+     "on_screen_text": [
+      "Title: North facing plot? Here's where the Vastu zones land.",
+      "Main grid, NORTH facing (road at bottom = north): north-east = front-left → pooja / living · north-west = front-right → kitchen alternative · south-east = back-left → kitchen · south-west = back-right → master",
+      "Drawn under the grid: this week's 35x50 north facing 3BHK (Plan 11)",
+      "Small inset, EAST facing for reference (road at bottom = east): north-east = front-right · south-east = front-left · south-west = back-left",
+      "What moves vs east facing: the kitchen usually goes to the back, and the master swaps from back-left to back-right",
+      "Footer: Vastu is a traditional convention, not an engineering or safety rule. Light, ventilation and bye-laws come first."
+     ],
+     "caption": "East and north facing plots use the same Vastu zones, but the zones land in different corners, so the kitchen and master bedroom move. It's a convention, not a building rule, and we label it that way.\n\nIs your plot east or north facing, and which room was hardest to place?\n\n#vastuhouseplan #northfacinghouse #eastfacinghouse",
+     "data": "{\"grid\": \"3x3 equal zones over the buildable area\", \"east_facing\": {\"front_right\": \"NE: pooja/living\", \"front_left\": \"SE: kitchen\", \"back_left\": \"SW: master bedroom\", \"back_right\": \"NW: guest / kitchen alternative\", \"centre\": \"keep open/circulation\"}, \"north_facing\": {\"front_left\": \"NE: pooja/living\", \"front_right\": \"NW: kitchen alternative\", \"back_left\": \"SE: kitchen\", \"back_right\": \"SW: master bedroom\", \"centre\": \"keep open/circulation\"}, \"overlay_plans\": {\"north\": \"post 6 (Plan 11, 35x50 North)\"}, \"layout\": {\"dominant\": \"north_facing grid ~80% width + faint overlay of Plan 11\", \"inset\": \"east_facing grid ~25% width, top-right corner, labels only, no plan overlay (week 1 post 9 covered east facing in full)\", \"what_moves_strip\": \"full width under the main grid: kitchen front -> back, master back-left -> back-right\"}, \"label\": \"convention, not a rule\"}"
+    },
+    {
+     "format": "PLAN-BUILD REEL",
+     "title": "30x45 North Facing 3BHK House Plan (Vastu-friendly) | Plan 13 of 14",
+     "on_screen_text": [
+      "30x45 north facing. One 3 ft passage, 3 bedrooms.",
+      "setbacks: 3 ft front · 2 ft sides (indicative)",
+      "Pooja 4'×5' · north-east · Sit-out 10'×5'",
+      "Kitchen 12'×9' · north-west (the usual Vastu alternative)",
+      "Living 14'×13'",
+      "Dining 12'×9'",
+      "Passage 3 ft",
+      "Bedroom 3 11'×11'",
+      "Bedroom 2 11'×11'",
+      "Common toilet 6'×6' · Utility 6'×6'",
+      "Wardrobe 6'×4' · Attached toilet 6'×4'",
+      "Master bedroom 12'×12' · south-west",
+      "Ground built-up ≈ 1040 sq ft · est. ₹18.7–29.1 lakh*",
+      "*construction only, 2026 range, varies by city. Vastu = convention. Inner toilets need a ventilation duct."
+     ],
+     "caption": "30x45 north facing 3BHK: kitchen at the front in the north-west, so all 3 bedrooms fit at the back around one central 3 ft passage.\n\nFront kitchen or back kitchen: which would you pick on a north facing plot?\n\n#30x45houseplan #northfacinghouse #3bhkhouseplan",
+     "data": "{\"plot_w_ft\": 30, \"plot_d_ft\": 45, \"facing\": \"North\", \"config\": \"3BHK\", \"coords\": \"x from left edge seen from road, y from road edge inward; feet\", \"compass_on_screen\": {\"bottom\": \"N\", \"left\": \"E\", \"right\": \"W\", \"top\": \"S\"}, \"setbacks_ft\": {\"front\": 3, \"sides\": 2, \"rear\": 2}, \"room_format\": \"[name,x,y,w,h]\", \"rooms\": [[\"Pooja\", 2, 3, 4, 5], [\"Sit-out\", 6, 3, 10, 5], [\"Kitchen\", 16, 3, 12, 9], [\"Living\", 2, 8, 14, 13], [\"Dining\", 16, 12, 12, 9], [\"Passage\", 13, 21, 3, 22], [\"Bedroom 3\", 2, 21, 11, 11], [\"Bedroom 2\", 2, 32, 11, 11], [\"Common Toilet\", 16, 21, 6, 6], [\"Utility\", 22, 21, 6, 6], [\"Wardrobe\", 16, 27, 6, 4], [\"Attached Toilet\", 22, 27, 6, 4], [\"Master Bedroom\", 16, 31, 12, 12]], \"door_format\": \"[roomA|roomB,x,y,runs_along,width_ft]\", \"doors\": [[\"Sit-out|road\", 9, 3, \"x\", 4], [\"Sit-out|Living\", 10, 8, \"x\", 3.5], [\"Living|Pooja\", 2.5, 8, \"x\", 2.5], [\"Living|Dining\", 16, 15, \"y\", 4], [\"Kitchen|Dining\", 20, 12, \"x\", 3], [\"Living|Passage\", 13.25, 21, \"x\", 2.5], [\"Passage|Bedroom 3\", 13, 24, \"y\", 3], [\"Passage|Bedroom 2\", 13, 35, \"y\", 3], [\"Passage|Common Toilet\", 16, 22.5, \"y\", 2.5], [\"Dining|Utility\", 24, 21, \"x\", 2.5], [\"Passage|Master Bedroom\", 16, 33, \"y\", 3], [\"Master Bedroom|Attached Toilet\", 23, 31, \"x\", 2.5], [\"Master Bedroom|Wardrobe\", 17, 31, \"x\", 2.5]], \"builtup_sqft\": 1040, \"cost_inr_lakh\": [18.7, 29.1], \"header\": \"30x45 NORTH FACING 3BHK · PLAN 13\", \"highlight\": [\"Kitchen\", \"Pooja\"]}"
+    },
+    {
+     "format": "PLAN ALBUM / STILL (cost card, 3 slides)",
+     "sheet": "ONE 1080x1350 PNG: big cost range on top, section sketch G+1 in the middle, 'cheaper because / costs more because / check first' columns below",
+     "title": "Adding a first floor later: what it costs (ranges, not promises)",
+     "on_screen_text": [
+      "Title: Adding a first floor later? Here's the range.",
+      "Big figure: ≈ ₹15.5–23.7 lakh for 910 sq ft (our 30x40 plans)",
+      "Formula: 910 sq ft × ₹1,700–2,600 per sq ft",
+      "Can cost less per sq ft: no foundation, no plinth, and the ground-floor roof becomes your floor",
+      "Can cost more: a new staircase, shifting the water tank, breaking the parapet, scaffolding around a lived-in house, matching old finishes",
+      "Check first: were the foundation and columns designed for G+1? Ask a structural engineer · get the extra floor approved · plan plumbing and wiring routes",
+      "Assumptions: construction only · excludes approvals, interiors, strengthening work · 2026 estimate · varies by city and spec",
+      "Footer: If the ground floor wasn't designed for a second storey, adding one may not be safe without strengthening."
+     ],
+     "caption": "A first floor added later is often a little cheaper per sq ft than the ground floor, but only if the ground floor was designed to carry it.\n\nIf you built the ground floor first: did your engineer design the foundation for a first floor?\n\n#firstfloorconstruction #houseconstructioncost #homeconstruction",
+     "data": "{\"example_area_sqft\": 910, \"rate_inr_per_sqft\": [1700, 2600], \"cost_inr_lakh\": [15.47, 23.66], \"shown\": \"₹15.5–23.7 lakh\", \"cheaper_because\": [\"no foundation\", \"no plinth\", \"existing roof slab = new floor\"], \"costlier_because\": [\"new staircase\", \"water tank shift\", \"parapet removal\", \"scaffolding around an occupied house\", \"matching finishes\"], \"check_first\": [\"structural design for G+1\", \"approval for the extra floor (FAR)\", \"plumbing/electrical routes\"], \"confidence\": \"indicative 2026 range; first-floor rates vary widely by city and spec\"}"
+    },
+    {
+     "format": "PLAN-BUILD REEL (before/after variant)",
+     "title": "40x40 East Facing 3BHK: give the kitchen an outside wall | Plan 14 of 14",
+     "on_screen_text": [
+      "BEFORE (first 3 s, red-tinted sketch): kitchen in the middle of the house, no wall to the open air at the side or back; it only faces the covered sit-out",
+      "Fix: give the kitchen a wall to the open air for a window and exhaust",
+      "AFTER: 40x40 east facing, 3BHK",
+      "Kitchen 10'×10' · south-east corner, 2 outside walls",
+      "Sit-out 22'×5' · Pooja 4'×5' north-east (Vastu convention)",
+      "Dining 10'×12' in the middle",
+      "Living 16'×12'",
+      "Utility 5'×7' · Common toilet 5'×7'",
+      "Passage 3 ft",
+      "Master bedroom 11'×15' · south-west + attached toilet 5'×7'",
+      "Toilet 2 5'×8'",
+      "Bedroom 2 10'×15'",
+      "Bedroom 3 10'×15'",
+      "Ground built-up ≈ 1260 sq ft · est. ₹22.7–35.3 lakh*",
+      "*construction only, 2026 range, varies by city. Vastu = convention. Inner toilets need a ventilation duct."
+     ],
+     "caption": "A kitchen boxed into the middle of the house, facing only a covered sit-out, can't get a proper window or exhaust to the open air, so smoke and heat stay inside. Swapping it with the dining fixes that on this 40x40 plan.\n\nDoes your kitchen have a window to the outside, or does it rely on a chimney alone?\n\n#40x40houseplan #kitchendesign #eastfacinghouse",
+     "data": "{\"plot_w_ft\": 40, \"plot_d_ft\": 40, \"facing\": \"East\", \"config\": \"3BHK\", \"coords\": \"x from left edge seen from road, y from road edge inward; feet\", \"compass_on_screen\": {\"bottom\": \"E\", \"left\": \"S\", \"right\": \"N\", \"top\": \"W\"}, \"setbacks_ft\": {\"front\": 3, \"sides\": 2, \"rear\": 2}, \"room_format\": \"[name,x,y,w,h]\", \"rooms\": [[\"Kitchen\", 2, 3, 10, 10], [\"Sit-out\", 12, 3, 22, 5], [\"Pooja\", 34, 3, 4, 5], [\"Dining\", 12, 8, 10, 12], [\"Living\", 22, 8, 16, 12], [\"Utility\", 2, 13, 5, 7], [\"Common Toilet\", 7, 13, 5, 7], [\"Passage\", 2, 20, 36, 3], [\"Master Bedroom\", 2, 23, 11, 15], [\"Attached Toilet\", 13, 23, 5, 7], [\"Toilet 2\", 13, 30, 5, 8], [\"Bedroom 2\", 18, 23, 10, 15], [\"Bedroom 3\", 28, 23, 10, 15]], \"door_format\": \"[roomA|roomB,x,y,runs_along,width_ft]\", \"doors\": [[\"Sit-out|road\", 20, 3, \"x\", 4], [\"Sit-out|Living\", 28, 8, \"x\", 4], [\"Living|Pooja\", 35, 8, \"x\", 2.5], [\"Living|Dining\", 22, 12, \"y\", 4], [\"Kitchen|Dining\", 12, 9, \"y\", 3], [\"Kitchen|Utility\", 3, 13, \"x\", 2.5], [\"Dining|Passage\", 15, 20, \"x\", 3], [\"Living|Passage\", 30, 20, \"x\", 3], [\"Passage|Common Toilet\", 8, 20, \"x\", 2.5], [\"Passage|Master Bedroom\", 6, 23, \"x\", 3], [\"Master Bedroom|Attached Toilet\", 13, 25, \"y\", 2.5], [\"Passage|Bedroom 2\", 22, 23, \"x\", 3], [\"Bedroom 2|Toilet 2\", 18, 33, \"y\", 2.5], [\"Passage|Bedroom 3\", 32, 23, \"x\", 3]], \"builtup_sqft\": 1260, \"cost_inr_lakh\": [22.7, 35.3], \"header\": \"40x40 EAST FACING 3BHK · PLAN 14\", \"highlight\": [\"Kitchen\"], \"before_variant\": {\"hook\": [\"BEFORE: kitchen in the middle,\", \"it only faces the sit-out.\"], \"rooms\": [[\"Kitchen\", 12, 8, 10, 12], [\"Sit-out\", 12, 3, 22, 5], [\"Pooja\", 34, 3, 4, 5], [\"Dining\", 2, 3, 10, 10], [\"Living\", 22, 8, 16, 12], [\"Utility\", 2, 13, 5, 7], [\"Common Toilet\", 7, 13, 5, 7], [\"Passage\", 2, 20, 36, 3], [\"Master Bedroom\", 2, 23, 11, 15], [\"Attached Toilet\", 13, 23, 5, 7], [\"Toilet 2\", 13, 30, 5, 8], [\"Bedroom 2\", 18, 23, 10, 15], [\"Bedroom 3\", 28, 23, 10, 15]], \"doors\": [[\"Sit-out|road\", 20, 3, \"x\", 4], [\"Sit-out|Living\", 28, 8, \"x\", 4], [\"Living|Pooja\", 35, 8, \"x\", 2.5], [\"Living|Passage\", 30, 20, \"x\", 3], [\"Passage|Common Toilet\", 8, 20, \"x\", 2.5], [\"Passage|Master Bedroom\", 6, 23, \"x\", 3], [\"Master Bedroom|Attached Toilet\", 13, 25, \"y\", 2.5], [\"Passage|Bedroom 2\", 22, 23, \"x\", 3], [\"Bedroom 2|Toilet 2\", 18, 33, \"y\", 2.5], [\"Passage|Bedroom 3\", 32, 23, \"x\", 3], [\"Living|Kitchen\", 22, 12, \"y\", 4], [\"Dining|Kitchen\", 12, 9, \"y\", 3], [\"Dining|Utility\", 3, 13, \"x\", 2.5], [\"Kitchen|Passage\", 15, 20, \"x\", 3]], \"tint_rooms\": [\"Kitchen\"], \"note\": \"same outline; Kitchen and Dining swap places. Tint #F2B8B0 + red X on the kitchen for 0-3 s, then wipe to the AFTER plan\"}}"
+    },
+    {
+     "format": "PLAN ALBUM / STILL (setback diagram)",
+     "sheet": "ONE 1080x1350 PNG: wall section drawing (road, plinth, sill, lintel, ceiling, slab, parapet) with dimension arrows on the right",
+     "title": "Plinth, sill, lintel, ceiling: the heights in a typical house",
+     "on_screen_text": [
+      "Title: Every height in your house, in one drawing",
+      "Section (indicative, commonly cited): plinth ≥ 1'6\" above the ground around it (many go 2–3 ft where the road keeps rising) · floor to ceiling ≈ 10 ft (habitable rooms ≥ 2.75 m ≈ 9 ft clear) · slab ≈ 5–6\" · floor to floor ≈ 10'6\"–11'",
+      "Openings: door / lintel height ≈ 7 ft (2.1 m) · window sill ≈ 2'6\"–3' · window area ≥ 1/10 of the floor area (some bye-laws ask 1/6)",
+      "Roof: parapet ≈ 3'3\"–3'6\" (1.0–1.07 m; ≥ 1 m is commonly cited for safety)",
+      "Why the plinth matters: roads get resurfaced higher every few years, so a low plinth floods first",
+      "Footer: Figures are commonly cited guidelines; your local bye-laws and engineer set the final heights."
+     ],
+     "caption": "Plinth, sill, lintel, ceiling and parapet: the five heights that decide how a house feels and whether rain gets in. Here's the usual range for each.\n\nHow high above the road is your plinth, and do you wish it were higher?\n\n#plinthheight #houseconstruction #homeconstruction",
+     "data": "{\"plinth_min_ft\": 1.5, \"plinth_common_ft\": [2, 3], \"floor_to_ceiling_ft\": 10, \"habitable_clear_min_m\": 2.75, \"slab_in\": [5, 6], \"floor_to_floor_ft\": [10.5, 11], \"lintel_ft\": 7, \"sill_ft\": [2.5, 3], \"window_area_ratio\": {\"common\": \"1/10\", \"some_bye_laws\": \"1/6\"}, \"parapet_ft\": [3.25, 3.5], \"parapet_m\": [1.0, 1.07], \"parapet_min_m\": 1.0, \"confidence\": \"commonly cited NBC-style / practice figures; local variation\"}"
+    },
+    {
+     "format": "PLAN TO 3D EXTRUSION REEL",
+     "title": "35x50 North Facing 3BHK: from plan to 3D",
+     "on_screen_text": [
+      "You've seen Plan 11. Now walk into it.",
+      "35x50 north facing · 3BHK + parking",
+      "walls up: 10 ft",
+      "Living 17'×12' · Master 14'×11' · Kitchen 10'×9'",
+      "Ground built-up ≈ 1395 sq ft incl. parking",
+      "Which of this week's plans should go 3D next?"
+     ],
+     "caption": "Plan 11 (35x50 north facing 3BHK) in 3D: same dimensions, walls raised to 10 ft, so you can feel how the living room and bedrooms compare.\n\nWhich of this week's 7 plans should we turn into 3D next?\n\n#35x50houseplan #3dhouseplan #northfacinghouse",
+     "data": "{\"source_post\": 6, \"source_plan\": \"Plan 11: 35x50 North 3BHK + parking (reuse post 6's rooms and doors JSON exactly)\", \"wall_height_ft\": 10, \"door_height_ft\": 7, \"camera\": {\"start\": \"top-down\", \"end\": \"isometric 30deg elevation, 45deg azimuth\", \"orbit_deg\": 15}, \"durations_s\": {\"flat\": 2, \"tilt\": 3, \"extrude\": 7, \"labels\": 4, \"orbit\": 3, \"loop\": 1}, \"header\": \"PLAN 11 IN 3D  ·  35x50 NORTH FACING 3BHK\"}"
+    }
+   ]
+  },
+  {
+   "page": "4KEdits (facebook_organic 441287292403639)",
+   "positioning": "'Relatable editor POV + tips that actually show the fix.' About 9 of every 14 posts are original lowercase POV Reels about editing life: 3 am renders, client 'small changes', final_v7.mp4, frame-perfect obsession. These are lines people send to friends who edit, and they fit the 4KEdits name. The rest are real tips (15-25 s) with an animated, code-drawn timeline, waveform or shutter diagram that shows the effect, plus a save-worthy shortcut carousel. Generic heartbreak and loneliness POV stays on the Instagram account; hostel/homesick and lonely lines were the weakest there anyway (44% stalled).",
+   "keep": [
+    "Editing-tip topics: cut on action, hooks and safe zones are useful. Upgrade them to show the before/after instead of naming it",
+    "The texting, late-night and 3 am specificity that led on Instagram (late-night 98.8 mean reach, texting 92.7), translated into editor-life moments",
+    "Lowercase, conversational voice with at most one emoji"
+   ],
+   "stop": [
+    "Title-card tips ('Cut On Action 💡', 'The 3-Second Hook 💡') with no visible demonstration",
+    "9-second tip Reels: POV Reels go to 8-11 s sized to the text, tips to 18-24 s with a payoff",
+    "'Tag us' / 'Comment below!' / 'Save it' boilerplate and keyword-comment bait",
+    "Generic #reels #contentcreator #capcut on every post; rotate 3 niche tags",
+    "Any third-party clips, music, cartoon characters or brand UI copies (the Oggy, phonk-cartoon and Marvel-parody style), even though they got the most Instagram reach",
+    "Repeating topics already posted (hook, safe zone, cut on action) in the next 2 weeks",
+    "Sub-40-character one-liners (median reach 12 on Instagram)"
+   ],
+   "posting_schedule_ist": "2 posts/day for week 2 (Mon 7 Dec to Sun 13 Dec 2026), same slots as week 1: 16:00 IST tip Reel, mockup Reel, single-image cheat sheet or text post (odd posts); 22:00 IST POV text Reel (even posts). Why: on Instagram, 16:00 (16.7% stalled) and 22:00 (26.7% stalled, most likes per post at 22:00-22:10) were among the most reliable slots, and late-night editor POV matches a 22:00 scroll. 15:00, 21:00 and 08:00-09:00 failed most often. Keep 2 visibly different formats a day: volume of the same template cut reach on Instagram. All time-of-day signals are low-confidence, so re-test after this batch.",
+   "formats": [
+    {
+     "name": "POV TEXT REEL (main format)",
+     "why": "Relatable lowercase you-POV lines of 80-119 characters had the most reliable reach on the owner's own account (23% stalled). Meta's Reels ranking weights completion, watch time and sends, and a short line with a punchline is completed and DM'd to friends. Splitting the line into setup and punchline creates the payoff Meta's guidance asks for.",
+     "render_spec": "Canvas 1080x1920, 30 fps, 8-12 s (week-2 lines run 10.4-11.6 s under this formula; setup block hold = max(3.0, 0.3 s × words + 1.0); punchline block hold = max(3.5, 0.3 s × words + 1.5); +0.4 s loop tail). Encoding: H.264 High, yuv420p, CRF 18, AAC 128k 48 kHz, +faststart. Background: deep night gradient top #0B0D14 to bottom #161A2B. Add per-frame film grain (Gaussian noise sigma 6, alpha 10%) and a soft vignette (radial, 35% black at corners). Rotate the bg accent per post so consecutive posts look different, cycling through: violet #2A1F4A, teal #0F3A3F, maroon #3D1620, navy #14213D. Text: Inter Bold 66 px, colour #F4F4F6, all lowercase, left-aligned at x=90, max width 860 px, line height 1.25, max 2 lines per block (wrap with Pillow textlength). Setup block centred vertically at y≈760, punchline block at y≈1040. Numbers and time stamps (e.g. 2:17 am, 47 minutes) in accent #FFB547. Top-left small tag at y=300: Inter SemiBold 30 px #9AA0B4, text 'pov:' or '4kedits'. FRAME 1: the setup text is fully visible (no fade-in, no title card). Motion starts within 0.5 s: (a) a slow 100→104% zoom of the whole frame over the full duration (resample with LANCZOS); (b) a blinking 4x60 px cursor after the last word (500 ms period). PUNCHLINE: appears at t_setup with a typewriter reveal at 0.035 s per character, cursor following, and a soft key-click SFX every 2 characters. The setup text dims to 55% opacity. LOOP: in the last 0.4 s, crossfade back to frame 1. Bottom safe zone (y>1250) stays empty. AUDIO (original, numpy): lo-fi pad. Chords Am7 (220, 261.63, 329.63, 392.0 Hz) for 2 s, then Fmaj7 (174.61, 220, 261.63, 329.63) for 2 s, looping. Sine plus 0.25x triangle, 0.3 Hz tremolo depth 0.15, one-pole low-pass at 1 kHz, a vinyl crackle layer (sparse random impulses, -40 dBFS), peak -20 dBFS, fade in 0.3 s and out 0.4 s. Key-click SFX: 12 ms band-passed noise burst at 3-5 kHz, peak -24 dBFS. Punchline 'pop': 40 ms 660 Hz sine with exponential decay, -16 dBFS. Mux with ffmpeg as standard."
+    },
+    {
+     "name": "UI-MOCKUP POV REEL",
+     "why": "Visual variety stops the template fatigue seen on Instagram (stalled share went from 15% to 47%). A generic file-list or timeline mockup shows the joke instead of only stating it, which helps retention. Everything is drawn from shapes, and no real app's UI or logo is copied.",
+     "render_spec": "1080x1920, 30 fps, 9-12 s, same encoding and audio recipe as the POV text Reel. Mockup panel: rounded rectangle x=80-1000, y=420-1240, radius 28, fill #1C1F2A, 2 px border #2E3345, faux title bar 56 px high with 3 grey 14 px dots (#5A5F70; generic, not macOS colours). FILE-LIST variant: rows 84 px high, generic file icon (rounded rect plus folded corner, #4C7DFF), filename in JetBrains Mono (OFL) 34 px #E6E8EF, right-aligned timestamp 28 px #8D93A6. A new row slides in from the right every 1.2 s (ease-out 0.25 s) with a key-click, and the clock in the header advances (accent #FFB547). The last row pulses red (#FF5C5C) for the punchline. TIMELINE variant: a split-screen top and bottom (each 380 px high) labelled '9:00 pm' and '3:00 am' in Inter Bold 44 px. Tracks are 28 px bars in rounded rects (video #6C8CFF, audio #3FCF8E, titles #FFB547). Top shows 3 tidy tracks. Bottom adds tracks one by one every 0.35 s up to 14, with random lengths and offsets (seeded RNG for reproducibility). A playhead line (#FF5C5C, 3 px) sweeps both panels left to right at 120 px/s. The headline text above the panel (y=290-400, Inter Bold 56 px lowercase) is visible from frame 1. WEEK 2: headline lines, accent tokens, panel path and track kinds/labels come from data (file-list: right column shows sizes and clock_sequence is a used-space readout; timeline: added tracks are word-caption title clips)."
+    },
+    {
+     "name": "ANIMATED TIP REEL (diagram with before/after)",
+     "why": "Meta's guidance asks for a payoff, and faceless education works when the visual proof is the point. A moving timeline, waveform or shutter diagram shows the effect accurately and gives viewers a reason to watch 18-24 s and save the post.",
+     "render_spec": "1080x1920, 30 fps, 18-24 s, standard encoding. Structure: 0-2.5 s: hook question in Inter ExtraBold 64 px (lowercase, y=290-480) plus the 'before' diagram already visible. 2.5-8 s: the BEFORE state animates (a playhead moves and the problem is highlighted in red #FF5C5C). 8-15 s: the FIX is applied step by step, with labels (Inter SemiBold 36 px) that appear at 0.3 s per word minimum. 15-21 s: the AFTER state plays with a green #3FCF8E check. 21-24 s: a one-line rule card ('rule: ...') and crossfade loop. Diagram area x=90-990, y=560-1240. Timeline drawing: track lanes 70 px high with 20 px gaps, track labels 'V1', 'V2', 'A1', 'A2' in JetBrains Mono 28 px #8D93A6, clips as rounded rects radius 10 (clip A #6C8CFF video and #3FCF8E audio; clip B #B58CFF video and #FFB547 audio), filename-free generic labels 'clip A' and 'clip B', playhead #FF5C5C 3 px with a triangle head. Waveforms are computed from the actual synthesised audio (numpy) and drawn as vertical lines 2 px wide. Background #0F1118 with 4% grain. Audio: pad bed at -22 dBFS. For audio-demo tips, the demonstrated sound (e.g. a click versus a crossfaded cut) is synthesised and placed exactly under the playhead, and the pad ducks by 10 dB while it plays."
+    },
+    {
+     "name": "CHEAT-SHEET CAROUSEL (1080x1350 PNG, single image)",
+     "why": "Saves were nearly zero on every original format. A reference sheet is the classic thing people save, and albums engaged at 0.18% in the 2025 benchmarks.",
+     "render_spec": "ONE 1080x1350 PNG (single photo, no album): title plus 8 keycap rows of ~118 px, as rendered for week 1. 1080x1350 PNG ×4. Bg #0F1118, Inter ExtraBold 64 px title on slide 1 (y=120-320), keycaps drawn as rounded rects (radius 16, fill #232838, 3 px bottom shadow #0A0C12) holding JetBrains Mono Bold 44 px #FFFFFF, and the action label to the right in Inter Medium 36 px #D5D8E2. 4 shortcuts per slide in 230 px rows. A footer at y=1270 in Inter Regular 24 px #8D93A6 reads 'default keyboard layout; check your Keyboard Shortcuts panel if customised'. Accent bar 8 px #FFB547 at the top of each slide."
+    }
+   ],
+   "posts": [
+    {
+     "format": "ANIMATED TIP REEL",
+     "title": "speed ramps: why yours look jerky (the curve)",
+     "on_screen_text": [
+      "why does your speed ramp look like a glitch?",
+      "before: speed jumps from 100% to 400% in one frame. the speed graph is a cliff",
+      "fix: drag the keyframes apart and ease them, so the speed curves up over ~8–12 frames",
+      "put the fast part on the action (the swing, the turn, the jump), not on the still bits",
+      "going slow too? shoot at 60 fps so 50% on a 30 fps timeline stays smooth",
+      "rule: ramp on the action, ease in and out."
+     ],
+     "caption": "A speed ramp looks like a glitch when the speed graph is a cliff. Ease the keyframes so it curves, and put the fast part on the movement.\n\nwhat do you speed ramp most: transitions, sports or travel shots?\n\n#speedramp #videoediting #editingtips",
+     "data": "{\"diagram\": \"speed graph (y: speed %, x: frames) above a filmstrip of a moving dot; playhead sweeps both\", \"before\": {\"keyframes\": [[0, 100], [30, 100], [31, 400], [60, 400], [61, 100], [90, 100]], \"interp\": \"linear/step\"}, \"after\": {\"keyframes\": [[0, 100], [24, 100], [36, 400], [54, 400], [66, 100], [90, 100]], \"interp\": \"bezier ease in/out\"}, \"ease_frames\": [8, 12], \"slowmo_note\": {\"shoot_fps\": 60, \"timeline_fps\": 30, \"clean_slow_pct\": 50}, \"units\": \"frames at 30 fps\"}"
+    },
+    {
+     "format": "POV TEXT REEL",
+     "title": "skipped the proxies",
+     "on_screen_text": [
+      "you skipped the proxies because they'd take 20 minutes and you \"just needed a rough cut\".",
+      "2 hours later, the 4k timeline plays at 3 frames per second."
+     ],
+     "caption": "the 20 minutes you saved are gone. so is the evening.\n\ndo you make proxies every time, or only after the timeline starts stuttering?\n\n#editorlife #videoediting #proxyworkflow",
+     "data": "{\"bg_accent\": \"#2A1F4A\", \"accent_tokens\": [\"20 minutes\", \"2 hours\", \"3 frames per second\"]}"
+    },
+    {
+     "format": "UI-MOCKUP POV REEL (file-list variant)",
+     "title": "4 TB drive, 0 bytes free",
+     "on_screen_text": [
+      "headline: you need 3 GB to export the final. your 4 TB drive:",
+      "renders_old · 812 GB",
+      "renders_old_2 · 788 GB",
+      "cache_do_not_open · 1.3 TB",
+      "maybe_needed · 496 GB",
+      "project_2021_FINAL · 604 GB",
+      "free space · 0 bytes",
+      "end text: delete renders_old? (you might need it.)"
+     ],
+     "caption": "you will not delete renders_old. you might need it. you have never opened it.\n\nwhat's the oldest project still sitting on your drive?\n\n#editorlife #videoeditor #relatable",
+     "data": "{\"variant\": \"file-list\", \"panel_path\": \"~/drive\", \"headline\": [\"you need 3 GB to export\", \"the final. your 4 TB drive:\"], \"headline_tokens\": [\"3 GB\", \"4 TB\"], \"right_column_label\": \"size\", \"row_interval_s\": 1.2, \"punchline_row_index\": 5, \"clock_sequence\": [\"used 0.8 TB\", \"used 1.6 TB\", \"used 2.9 TB\", \"used 3.4 TB\", \"used 4.0 TB\", \"used 4.0 TB\"], \"header_readout_note\": \"clock_sequence holds the header readout (used space) instead of a time\", \"check\": \"812 + 788 + 1300 + 496 + 604 = 4000 GB\", \"end_text\": [\"delete renders_old?\", \"(you might need it.)\"]}"
+    },
+    {
+     "format": "POV TEXT REEL",
+     "title": "graded for a phone at 20%",
+     "on_screen_text": [
+      "you spent 40 minutes matching skin tones on your monitor until every face looked right.",
+      "the client watched it on a phone at 20% brightness."
+     ],
+     "caption": "every frame was perfect. on one screen. yours.\n\ndo you check your grade on a phone before you send it?\n\n#editorlife #colorgrading #videoediting",
+     "data": "{\"bg_accent\": \"#0F3A3F\", \"accent_tokens\": [\"40 minutes\", \"20%\"]}"
+    },
+    {
+     "format": "CHEAT-SHEET CAROUSEL",
+     "sheet": "ONE 1080x1350 PNG (single image, not an album): 8 keycap rows",
+     "title": "8 DaVinci Resolve edit-page shortcuts",
+     "on_screen_text": [
+      "Title: stop clicking. 8 DaVinci Resolve shortcuts (edit page)",
+      "A = selection (normal edit) mode · B = blade edit mode · T = trim edit mode",
+      "Ctrl/Cmd + B = razor: split clips at the playhead",
+      "I / O = mark in / mark out",
+      "J / K / L = play backward / stop / play forward (tap J or L again to speed up)",
+      "N = snapping on / off · Shift + Z = zoom the timeline to fit",
+      "Footer: default keyboard layout (DaVinci Resolve preset); check Keyboard Customization if you've changed it"
+     ],
+     "caption": "B and Ctrl/Cmd+B do different things: one switches to the blade tool, the other cuts right at the playhead. These are 8 default Resolve shortcuts (Mac: Cmd instead of Ctrl).\n\nwhich shortcut do you use most that isn't on this list?\n\n#davinciresolve #editingtips #videoediting",
+     "data": "{\"app\": \"DaVinci Resolve, edit page (default DaVinci Resolve keyboard preset)\", \"shortcuts\": [[[\"A\"], \"selection mode\", \"normal edit mode\"], [[\"B\"], \"blade edit mode\", \"click a clip to cut it\"], [[\"T\"], \"trim edit mode\", null], [[\"Ctrl/Cmd\", \"+\", \"B\"], \"razor at playhead\", \"splits clips under the playhead\"], [[\"I\", \"O\"], \"mark in / out\", null], [[\"J\", \"K\", \"L\"], \"play back / stop / forward\", \"tap J or L again to go faster\"], [[\"N\"], \"snapping on / off\", null], [[\"Shift\", \"+\", \"Z\"], \"zoom to fit\", \"the whole timeline\"]], \"note\": \"name used descriptively; no Blackmagic logo or UI; keycaps drawn from shapes\", \"title_lines\": [\"stop clicking.\", \"8 Resolve edit-page keys\"], \"subtitle\": \"default DaVinci Resolve keyboard preset · Mac: Cmd instead of Ctrl\", \"footer\": [\"default keyboard layout (DaVinci Resolve preset); check\", \"Keyboard Customization if you have changed it\"]}"
+    },
+    {
+     "format": "POV TEXT REEL",
+     "title": "the raw footage arrives",
+     "on_screen_text": [
+      "you asked for the raw footage at 9 pm so you could start early and sleep before 3.",
+      "they're sending 212 clips, one at a time, all in 480p."
+     ],
+     "caption": "raw footage. 480p. one clip every 40 seconds.\n\nwhat's the worst way someone has sent you footage?\n\n#editorlife #freelanceeditor #videoediting",
+     "data": "{\"bg_accent\": \"#3D1620\", \"accent_tokens\": [\"9 pm\", \"3\", \"212 clips\", \"480p\"], \"note\": \"generic 'chat app'; no app names, icons or UI\"}"
+    },
+    {
+     "format": "ANIMATED TIP REEL",
+     "title": "correct first, then grade (read the scopes)",
+     "on_screen_text": [
+      "your grade looks muddy because you skipped a step.",
+      "before: a look on top of a bad base. the waveform is crushed at the bottom and the blue channel sits high",
+      "step 1, correct: lift the blacks just above 0 and keep the highlights below 100. nothing clipped",
+      "step 2, balance: line up the RGB parade on something white or grey. the colour cast is gone",
+      "step 3, grade: now add the look, warmer highlights, slightly cooler shadows, by eye",
+      "rule: correct to the scopes, then grade by eye."
+     ],
+     "caption": "Colour correction and colour grading are two different steps. Fix exposure and white balance on the scopes first, then add the look.\n\ndo you grade by eye or with scopes open?\n\n#colorgrading #colorcorrection #videoediting",
+     "data": "{\"diagram\": \"left: a drawn test frame (grey card, white wall, skin-tone patch as flat shapes); right: luma waveform 0-100 + RGB parade computed from that frame\", \"before\": {\"black_point\": -4, \"white_point\": 103, \"rgb_gain\": [0.95, 1.0, 1.12], \"note\": \"crushed blacks, clipped whites, blue cast\"}, \"after_correct\": {\"black_point\": 3, \"white_point\": 95, \"rgb_gain\": [1.0, 1.0, 1.0]}, \"after_grade\": {\"highlights_warm\": \"+R/-B small\", \"shadows_cool\": \"+B small\"}, \"scale\": \"waveform in % (0-100), drawn from the actual rendered test frame\"}"
+    },
+    {
+     "format": "POV TEXT REEL",
+     "title": "46 fonts later (i-confessional)",
+     "on_screen_text": [
+      "i promised the edit by friday. it's friday, 11:52 pm, and i'm still choosing a font.",
+      "i've tried 46 fonts. i'm going back to the first one."
+     ],
+     "caption": "the first font was right. it's always the first font.\n\ndo you keep a go-to font list, or start the search from zero every project?\n\n#editorlife #videoeditor #latenight",
+     "data": "{\"bg_accent\": \"#14213D\", \"accent_tokens\": [\"11:52 pm\", \"46 fonts\"], \"voice\": \"i-confessional\"}"
+    },
+    {
+     "format": "UI-MOCKUP POV REEL (timeline variant)",
+     "title": "the timeline before and after word-by-word captions",
+     "on_screen_text": [
+      "headline: your reel before captions vs after word-by-word captions",
+      "top label: before, 2 tracks (video + audio)",
+      "bottom label: after, 13 tracks, 11 of them one word each, stepping down like a staircase",
+      "end text: one title clip per word. including 'the'."
+     ],
+     "caption": "word-by-word captions: great for retention, terrible for your timeline.\n\ndo you caption by hand, or let auto-captions do it and fix the typos?\n\n#editorlife #videoediting #captions",
+     "data": "{\"variant\": \"timeline\", \"headline\": [\"your reel before captions\", \"vs after word-by-word captions\"], \"headline_tokens\": [\"before\", \"after\"], \"top_label\": \"before\", \"bottom_label\": \"after\", \"top_tracks\": 2, \"bottom_tracks\": 13, \"track_add_interval_s\": 0.35, \"rng_seed\": 7, \"added_track_kinds\": [\"tit\", \"tit\", \"tit\", \"tit\", \"tit\", \"tit\", \"tit\", \"tit\", \"tit\", \"tit\", \"tit\"], \"title_clip_labels\": [\"so\", \"this\", \"is\", \"the\", \"one\", \"edit\", \"that\", \"took\", \"me\", \"all\", \"night\"], \"special_clip_label\": \"the\", \"special_track_index\": 5, \"sub_label_format\": \"{n} tracks · {w} word clips\", \"bg_accent\": \"#3A2614\", \"end_text\": [\"one title clip per word.\", \"including 'the'.\"], \"layout_note\": \"before = 2 tracks (video + audio). after = 2 + 11 caption tracks; each caption track holds ONE word clip, placed left to right as a staircase, word printed on the clip. special_track_index counts rows from the top of the after panel (2 tidy + index of 'the').\"}"
+    },
+    {
+     "format": "POV TEXT REEL",
+     "title": "a 1-second clip",
+     "on_screen_text": [
+      "you got the best shot of the whole wedding: perfect light, perfect focus, right on cue.",
+      "it's 1 second long. you hit record just as they stopped."
+     ],
+     "caption": "the camera was rolling for every boring minute. except that one.\n\nwhat's the one shot you still think about missing?\n\n#editorlife #weddingfilmmaker #videographer",
+     "data": "{\"bg_accent\": \"#2A1F4A\", \"accent_tokens\": [\"1 second\"]}"
+    },
+    {
+     "format": "ANIMATED TIP REEL",
+     "title": "duck the music under the voice",
+     "on_screen_text": [
+      "can't hear the voice over your music? turn your sound on.",
+      "before: the music sits at the same level all the way through and covers the words",
+      "fix: drop the music about 10–15 dB while someone talks",
+      "fade it down ~0.3 s before the first word and back up ~0.5 s after the last",
+      "after: the voice sits on top. the music fills the gaps",
+      "rule: music down when words start, back up in the gaps."
+     ],
+     "caption": "Ducking means pulling the music down only while someone talks, then bringing it back up. Listen to the before and after with sound on.\n\ndo you duck music by hand with keyframes, or use auto-ducking?\n\n#audioediting #editingtips #videoediting",
+     "data": "{\"timeline\": {\"A1_voice\": [[2.0, 5.5], [7.0, 10.0]], \"A2_music\": [0, 12]}, \"duck_db\": [-10, -15], \"shown_duck_db\": -12, \"fade_down_s\": 0.3, \"fade_up_s\": 0.5, \"demo_audio\": {\"voice\": \"synthesised formant-like tone bursts (no real speech recording)\", \"music\": \"original numpy pad\"}, \"diagram\": \"two audio lanes with waveforms computed from the synthesised audio; a yellow volume line on A2 with 4 keyframes per voice region\", \"units\": \"seconds on the drawn timeline\"}"
+    },
+    {
+     "format": "POV TEXT REEL",
+     "title": "20-minute nap during the render (i-confessional)",
+     "on_screen_text": [
+      "i hit the render at 2 am, set 3 alarms and told myself i'd only nap for 20 minutes.",
+      "i woke up at 9 am. it stopped at 2%."
+     ],
+     "caption": "3 alarms. 0 heard. 1 render at 2%.\n\nhow long did your worst failed render sit there before you noticed?\n\n#editorlife #videoediting #latenight",
+     "data": "{\"bg_accent\": \"#0F3A3F\", \"accent_tokens\": [\"2 am\", \"20 minutes\", \"3 alarms\", \"9 am\", \"2%\"], \"voice\": \"i-confessional\"}"
+    },
+    {
+     "format": "TEXT QUESTION POST",
+     "title": "the setting you change first",
+     "on_screen_text": [],
+     "caption": "what's the one setting you change in every new project before you make a single cut?\n\nframe rate, auto-save interval, waveform display, timeline colours... what's yours, and why did you start doing it?\n\n#videoediting",
+     "data": "{\"note\": \"Text-only feed post, no image or link. Use the most useful replies (with permission) as a week-3 settings cheat sheet.\"}"
+    },
+    {
+     "format": "POV TEXT REEL",
+     "title": "40 clips, synced by hand",
+     "on_screen_text": [
+      "i spent 3 hours syncing 40 clips to the audio by hand, one clap at a time.",
+      "then i found the auto-sync button. it took 4 seconds."
+     ],
+     "caption": "3 hours by hand. 4 seconds by button. at least the claps lined up perfectly.\n\nwhat's a feature you found way too late?\n\n#editorlife #videoediting #latenight",
+     "data": "{\"bg_accent\": \"#3D1620\", \"accent_tokens\": [\"3 hours\", \"40 clips\", \"4 seconds\"], \"voice\": \"i-confessional\"}"
+    }
+   ]
+  }
+ ],
+ "user_actions": [
+  "Before scheduling week 2, open Meta Business Suite > Insights for the week-1 posts (48 h after each) and note views, average watch time and shares per format. Keep this week's mix; change it only after both weeks are in.",
+  "Keep seeding: share 2-3 of this week's Reels from your personal profile and to each Page's Story, and invite friends who haven't liked the Pages yet.",
+  "House Builder: reply to the week-1 poll answers with the matching week-2 plan (25x40 east = post 2, 30x60 east = post 4, 40x60 duplex = post 8) once each one is live.",
+  "Before publishing, sanity-check the cost ranges (₹1,800–2,800/sq ft construction, ₹1,700–2,600 first floor, ₹1,000–1,800 covered parking) against one local contractor quote.",
+  "4KEdits: check post 5 against your own DaVinci Resolve install (Keyboard Customization, default 'DaVinci Resolve' preset) before posting.",
+  "Renderers: render_planbuild.py, render_extrude.py, render_4k_pov.py and render_4k_mockups.py take PLAN_FILE=plan_v3.json (default plan_v2.json) and write to v3/<page>/; every manifest's 'file' is built from the real output path, so v3 manifests point inside v3/. With a v3 plan they read the header from data.header (extrude: post 14's 'PLAN 11 IN 3D' header), skip the week-1 CAPTION_FIXES / TEXT_FIXES / CAPTION_OVERRIDES, build the before/after BEFORE sketch from data.before_variant, extrude data.source_post (post 6, Plan 11), and draw the mockups/cheat sheet from data (headline, panel_path, right_column_label, end_text, bg_accent, track counts/kinds, word-clip labels, shortcuts, title_lines, footer). Week-1 output with plan_v2.json is unchanged (re-rendered and frame-compared). Already rendered for week 2: House Builder reels 2/4/6/8/10/12/14 and 4KEdits 2/3/4/5/6/8/9/10/12/14 plus the 13 text manifest. Re-run e.g. PLAN_FILE=plan_v3.json python3 v2/render_planbuild.py if the plan changes, and check one frame per reel before posting.",
+  "Still to do before rendering week 2: render_hb_stills.py and render_4k_tips.py still read plan_v2.json and hold week-1 per-post drawing code (House Builder stills 1/3/5/9/11/13 and 4KEdits tip reels 1/7/11); add week-2 drawing functions that read plan_v3.json (the v3 data for those posts uses different keys, so the v2 functions cannot render them). Host each MP4/PNG at a public HTTPS URL for the APIs."
+ ]
+}
