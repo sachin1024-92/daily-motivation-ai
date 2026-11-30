@@ -2,6 +2,8 @@
 and TEXT QUESTION POST (post 13, no file).  plan_v2.json pages[1].
 
     PLAN_FILE=plan_v3.json python3 render_4k_mockups.py   # week 2 -> v3/4kedits
+    PLAN_FILE=/abs/plan_v3.json OUT_DIR=/abs/page-content/v3 python3 render_4k_mockups.py
+    (OUT_DIR defaults to page-content/<plan version>, i.e. v2/ for plan_v2.json)
 
 With a week-2+ plan the headline, panel path, right-column label, end text,
 background accent, track counts/kinds, word-clip labels and the cheat-sheet
@@ -35,8 +37,9 @@ REPO = os.path.abspath(os.path.join(PC, "..", ".."))
 PLAN_FILE = os.environ.get("PLAN_FILE", "plan_v2.json")
 PLAN_VER = os.path.splitext(os.path.basename(PLAN_FILE))[0].replace("plan_", "")
 WEEK1 = PLAN_VER == "v2"
-OUT = os.path.join(PC, PLAN_VER, "4kedits")
-PLAN = os.path.join(PC, os.path.basename(PLAN_FILE))
+PLAN = PLAN_FILE if os.path.isabs(PLAN_FILE) else os.path.join(PC, os.path.basename(PLAN_FILE))
+OUT_DIR = os.environ.get("OUT_DIR") or os.path.join(PC, PLAN_VER)   # default: plan_v2 -> v2/
+OUT = os.path.join(OUT_DIR, "4kedits")
 W, H, FPS, SR = 1080, 1920, 30, 48000
 SAFE_X0, SAFE_X1, SAFE_Y0, SAFE_Y1 = 72, 960, 270, 1250
 
@@ -270,6 +273,12 @@ def file_icon(d, x, y, col):
     d.polygon([(x + w - fold, y - 1), (x + w + 1, y - 1), (x + w + 1, y + fold)], fill=PANEL)
 
 
+def drive_icon(d, x, y, col):
+    """capacity bar (full) instead of a file icon: free space is not a file."""
+    d.rounded_rectangle([x - 4, y + 8, x + 40, y + 36], 7, outline=col, width=3)
+    d.rounded_rectangle([x + 1, y + 13, x + 35, y + 31], 4, fill=col)
+
+
 # ------------------------------------------------------- post 3: file-list
 def render_filelist(post, out):
     data = json.loads(post["data"])
@@ -340,16 +349,19 @@ def render_filelist(post, out):
                 ld = ImageDraw.Draw(lay)
                 ld.rounded_rectangle([PX0 + 14 + dx, y - 2, PX1 - 14 + dx, y + ROW_H - 10], 14,
                                      fill=(0x4C, 0x7D, 0xFF, 40))
-                _row(ld, 108 + dx, y, name, ts, f_name, f_ts, False, record=False)
+                _row(ld, 108 + dx, y, name, ts, f_name, f_ts, False, record=False,
+                     drive=(not pov and i == punch))
                 mask = Image.new("L", (W, H), 0)
                 ImageDraw.Draw(mask).rectangle([PX0 + 4, PY0 + TB, PX1 - 4, PY1 - 4], fill=255)
                 lay.putalpha(Image.composite(lay.getchannel("A"), mask, mask))
                 img = Image.alpha_composite(img.convert("RGBA"), lay).convert("RGB")
                 d = ImageDraw.Draw(img)
             else:
-                _row(d, 108, y, name, ts, f_name, f_ts, is_p)
+                _row(d, 108, y, name, ts, f_name, f_ts, is_p, drive=(not pov and i == punch))
         if t >= t_last + 0.6:
             a = ease_out((t - t_last - 0.6) / 0.3)
+            if t > total - 0.65:   # fade out before the loop crossfade (no ghosted text)
+                a *= 1 - ease_out((t - (total - 0.65)) / 0.2)
             col = tuple(int(c * a + p * (1 - a)) for c, p in zip(TXT, PANEL))
             yb = y0 + len(rows) * ROW_H + 40
             text(d, (540, yb), end1, font("Bold", 52), col, "ma")
@@ -357,8 +369,8 @@ def render_filelist(post, out):
             text(d, (540, yb + 72), end2, font("SemiBold", 40), col2, "ma")
         return add_grain(img, grains[int(t * FPS) % len(grains)])
 
-    def _row(d, x, y, name, ts, fn, ft, red, record=True):
-        file_icon(d, x, y + 8, (255, 255, 255) if red else hexc("#4C7DFF"))
+    def _row(d, x, y, name, ts, fn, ft, red, record=True, drive=False):
+        (drive_icon if drive else file_icon)(d, x, y + 8, (255, 255, 255) if red else hexc("#4C7DFF"))
         draw = text if record else (lambda dd, xy, s, f, fill, anchor="la": dd.text(xy, s, font=f, fill=fill, anchor=anchor))
         draw(d, (x + 56, y + 30), name, fn, (255, 255, 255) if red else hexc("#E6E8EF"), "lm")
         draw(d, (x + 842, y + 30), ts, ft, (255, 255, 255) if red else hexc("#8D93A6"), "rm")
@@ -397,6 +409,8 @@ def render_timeline(post, out):
     LX0, LX1 = 112, 968            # track lane x-range
     TOP_Y0, TOP_Y1 = PY0 + TB, 790
     BOT_Y0, BOT_Y1 = 798, PY1
+    if words:      # week 2+: the 2-track top panel needs less room -> taller word lanes
+        TOP_Y1, BOT_Y0 = 692, 700
     # tidy tracks (3): one video, one title, one audio, each a few neat clips
     tidy = [(VID, [(0.00, 0.30), (0.31, 0.62), (0.63, 1.00)]),
             (TIT, [(0.05, 0.28), (0.66, 0.90)]),
@@ -415,9 +429,9 @@ def render_timeline(post, out):
     messy = []
     if words:
         assert len(words) == len(kinds) and all(k == "tit" for k in kinds)
-        wdt = 0.92 / len(words)                        # staircase: word i sits after word i-1
+        wdt = 0.98 / len(words)                        # staircase: word i sits after word i-1
         for i, _ in enumerate(kinds):
-            messy.append(("tit", [(0.04 + i * wdt, 0.04 + (i + 1) * wdt - 0.008)]))
+            messy.append(("tit", [(0.01 + i * wdt, 0.01 + (i + 1) * wdt - 0.004)]))
         special_track, special_clip = n_top + words.index(special), 0
     else:
         for k in kinds:
@@ -435,26 +449,40 @@ def render_timeline(post, out):
     t_end = t_call + 1.6
     total = t_end + 3.4 + 0.4                            # ~10.45 s
     nfr = int(round(total * FPS))
+    t_out = total - 0.65          # end text + sub-label fade out over 0.2 s before the loop
 
     def lanes(y0, y1, n):
         top = y0 + 84
         pitch = (y1 - 14 - top) / n
         return top, pitch
 
+    wsize = 0
+    if words:      # largest clip-label size (<= 26 px) that fits every word clip
+        _top, _pitch = lanes(BOT_Y0, BOT_Y1, n_bot)
+        cw = min((x1 - x0) * (LX1 - LX0) - 4 for _, cl in messy for x0, x1 in cl)
+        _dd = ImageDraw.Draw(Image.new("RGB", (8, 8)))
+        for s in range(min(26, int(_pitch - 5) - 4), 11, -1):
+            if max(_dd.textlength(w_, font=font("jb-Bold", s)) for w_ in words) < cw - 8:
+                wsize = s
+                break
+
     def frame(t):
         img = bg.copy()
         d = ImageDraw.Draw(img)
-        # headline (frame 1) -> end text (crossfade 0.3 s at t_end)
-        a = ease_out((t - t_end) / 0.3) if t >= t_end else 0.0
-        if a < 1:
+        # headline (frame 1) -> end text in two steps: headline fades out
+        # (0.15 s), then the end text fades in (0.2 s); never both at once
+        ah = 1 - ease_out((t - t_end) / 0.15) if t >= t_end else 1.0
+        a = ease_out((t - t_end - 0.15) / 0.2) if t >= t_end + 0.15 else 0.0
+        if ah > 0:
             ov = img.copy()
             od = ImageDraw.Draw(ov)
             rich_line(od, 90, 282, headline_parts(head1, toks), f_head)
             rich_line(od, 90, 348, headline_parts(head2, toks), f_head)
-            img = Image.blend(img, ov, 1 - a) if a > 0 else ov
+            img = Image.blend(img, ov, ah) if ah < 1 else ov
         # fade the end text out just before the loop crossfade so the two
         # headlines never overlap
-        a *= 1 - ease_out((t - (total - 0.65)) / 0.2) if t > total - 0.65 else 1
+        fo = 1 - ease_out((t - t_out) / 0.2) if t > t_out else 1.0
+        a *= fo
         if a > 0:
             ov = img.copy()
             od = ImageDraw.Draw(ov)
@@ -481,9 +509,14 @@ def render_timeline(post, out):
         text(d, (112, BOT_Y0 + 14), bot_lab, f_lab, ACC)
         sub = (sub_fmt.format(n=n_vis, w=n_tit) if sub_fmt
                else f"{n_vis} tracks · {n_adj} adjustment layers")
-        text(d, (sx, BOT_Y0 + 24), sub, f_sub, RED if n_vis == n_bot else MUTED)
+        # sub-label fades out with the end text (no ghosted digits in the loop crossfade)
+        if fo > 0:
+            sc = RED if n_vis == n_bot else MUTED
+            text(d, (sx, BOT_Y0 + 24), sub, f_sub, tuple(int(c * fo + p * (1 - fo)) for c, p in zip(sc, PANEL)))
         top, pitch = lanes(BOT_Y0, BOT_Y1, n_bot)
         bar = pitch - 5
+        if words:
+            assert wsize >= 20 and wsize <= bar - 4, (wsize, bar)
         rows = [("tidy", c, clips) for c, clips in tidy] + \
                [(k, col[k], clips) for k, clips in messy[:n_vis - n_top]]
         for i, (k, c, clips) in enumerate(rows):
@@ -503,7 +536,7 @@ def render_timeline(post, out):
                     d.rounded_rectangle([xa, y, xb, y + bar], 6, fill=cc)
                 if words and k == "tit" and grow >= 1 and i >= n_top:
                     wl = words[i - n_top]
-                    fw = font("jb-Bold", max(12, min(18, int(bar) - 4)))
+                    fw = font("jb-Bold", wsize)
                     if d.textlength(wl, font=fw) < xb - xa - 6:
                         text(d, ((xa + xb) / 2, y + bar / 2), wl, fw, hexc("#1A1300"), "mm")
                 if i == special_track and ci == special_clip and t >= t_call:
@@ -517,13 +550,22 @@ def render_timeline(post, out):
             lab = f"'{special}'"
             fl = font("jb-Bold", 32)
             tw = d.textlength(lab, font=fl)
-            bx0 = max(SAFE_X0 + 30, min(SAFE_X1 - 30 - tw - 36, cx - tw / 2 - 18))
-            by1 = y - 14
-            by0 = by1 - 54
             ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
             od = ImageDraw.Draw(ov)
+            if words:
+                # below the staircase step: rows under 'the' only hold clips to
+                # its right, so the bubble covers no other word clip
+                xr = LX0 + x1 * (LX1 - LX0) - 2
+                bx0 = max(SAFE_X0 + 30, min(xr - tw - 36, cx - tw / 2 - 18))
+                by0 = y + bar + 14
+                by1 = by0 + 54
+                od.polygon([(cx - 12, by0), (cx + 12, by0), (cx, by0 - 12)], fill=RED + (int(240 * ca),))
+            else:
+                bx0 = max(SAFE_X0 + 30, min(SAFE_X1 - 30 - tw - 36, cx - tw / 2 - 18))
+                by1 = y - 14
+                by0 = by1 - 54
+                od.polygon([(cx - 12, by1), (cx + 12, by1), (cx, by1 + 12)], fill=RED + (int(240 * ca),))
             od.rounded_rectangle([bx0, by0, bx0 + tw + 36, by1], 12, fill=RED + (int(240 * ca),))
-            od.polygon([(cx - 12, by1), (cx + 12, by1), (cx, by1 + 12)], fill=RED + (int(240 * ca),))
             img = Image.alpha_composite(img.convert("RGBA"), ov).convert("RGB")
             d = ImageDraw.Draw(img)
             text(d, (bx0 + 18, (by0 + by1) / 2), lab, fl,

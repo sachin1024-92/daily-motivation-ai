@@ -304,7 +304,11 @@ def strict_validate(data: dict) -> list[str]:
 
 def draw_plan(img, data, left, bottom, s, *, label_max=28, dims_on=True, dim_arrows=True,
               compass_at=None, road_h=46, underlay=None, alias=None, leader_x=None, leader_min=19,
-              outline=None, labels_on=True):
+              outline=None, labels_on=True, leader_via_front=False, narrow_ft=0, narrow_drop=0):
+    # leader_via_front: callout leaders drop into the front setback before turning right, so they
+    #   never cross another room. narrow_ft/narrow_drop: labels in rooms <= narrow_ft wide are drawn
+    #   narrow_drop px smaller than the size that fits, so they clear the walls. Defaults keep
+    #   week-1 output unchanged.
     d = ImageDraw.Draw(img)
     pw, pd = data["plot_w_ft"], data["plot_d_ft"]
     sb = data["setbacks_ft"]
@@ -389,6 +393,7 @@ def draw_plan(img, data, left, bottom, s, *, label_max=28, dims_on=True, dim_arr
     for r in (rooms if labels_on else []):
         x0, y0, x1, y1 = rbox(r)
         rw, rh = (x1 - x0) * 0.85, (y1 - y0) * 0.85
+        drop = narrow_drop if r["w"] <= narrow_ft else 0
         dm = dims(r["w"], r["h"])
         r0 = r["name"]
         r = dict(r, name=alias.get(r["name"], r["name"]))
@@ -407,6 +412,8 @@ def draw_plan(img, data, left, bottom, s, *, label_max=28, dims_on=True, dim_arr
             if not spot:
                 continue
             cx, cy = spot
+            if drop:
+                nf, df = F("SemiBold", size - drop), F("Medium", max(18, size - 4) - drop)
             yy = cy - block / 2
             for ln in lines:
                 d.text((cx, yy + lh / 2), ln, font=nf, fill=INK, anchor="mm", stroke_width=3, stroke_fill=fill_for(r0))
@@ -440,12 +447,16 @@ def draw_plan(img, data, left, bottom, s, *, label_max=28, dims_on=True, dim_arr
         cf, cdf = F("SemiBold", 24), F("Medium", 21)
         callouts.sort(key=lambda c: c[2][1])
         ys, last = [], -1e9
+        via_y = P(0, sb["front"] / 2)[1]
         for _, _, (_, cy) in callouts:
-            yy = max(cy, last + 62)
+            yy = max(via_y if leader_via_front else cy, last + 62)
             ys.append(yy)
             last = yy
         for (nm, dm, (cx, cy)), ty in zip(callouts, ys):
-            d.line([(cx, cy), (right + 14, cy), (leader_x - 10, ty)], fill=ACC, width=3)
+            if leader_via_front:
+                d.line([(cx, cy), (cx, via_y), (right + 14, via_y), (leader_x - 10, ty)], fill=ACC, width=3)
+            else:
+                d.line([(cx, cy), (right + 14, cy), (leader_x - 10, ty)], fill=ACC, width=3)
             d.ellipse([cx - 6, cy - 6, cx + 6, cy + 6], fill=ACC, outline=WHITE, width=2)
             d.text((leader_x, ty - 14), nm, font=cf, fill=INK, anchor="lm")
             if dims_on:
@@ -912,7 +923,7 @@ def v3_post01(posts):
     title(d, "Planning a car bay?", "Measure the car, then add the doors.", size=58)
     d.text((72, 206), "Top view, drawn to scale · three 10'×18' covered bays + two bike bays", font=F("Medium", 26), fill=MUTED)
 
-    s = 23  # px per ft
+    s = 22  # px per ft
     bike_w, bike_d = data["two_wheeler_ft"]
     total_ft = 3 * bay_w + 2 * bike_w
     left = (W - total_ft * s) / 2
@@ -921,6 +932,7 @@ def v3_post01(posts):
     names = [("hatchback", "Hatchback"), ("compact_suv_sub4m", "Compact SUV (sub-4 m)"), ("midsize_suv", "Mid-size SUV")]
     door_side, other_side = 2.5, 1.5
     x = left
+    labels = []  # (centre x, [lines]) drawn in a row under the road so no car overlaps text
     for key, lab in names:
         c = cars[key]
         L = sum(c["length"]) / 2 * M2FT
@@ -930,7 +942,7 @@ def v3_post01(posts):
         dashed_rect(d, bx, INK, 3, 10, 7)
         # door clearance zones either side of the car (driver's door on the right for RHD cars)
         cx0 = x + (bay_w - Wd - door_side - other_side) / 2 * s + other_side * s
-        cy0 = top + (bay_d - L) / 2 * s + 6
+        cy0 = top + (bay_d - L) / 2 * s
         car_box = (cx0, cy0, cx0 + Wd * s, cy0 + L * s)
         layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
         ld = ImageDraw.Draw(layer)
@@ -942,43 +954,52 @@ def v3_post01(posts):
         # door swing hint on the driver's side
         hy = cy0 + L * s * 0.30
         d.line([(car_box[2], hy), (car_box[2] + door_side * s * 0.92, hy + door_side * s * 0.55)], fill=ACC, width=4)
-        lf, df = F("Bold", 24), F("Medium", 22)
-        lines = wrap(d, lab, lf, bay_w * s - 16)
-        yy = top + 10
-        for ln in lines:
-            d.text((x + bay_w * s / 2, yy), ln, font=lf, fill=INK, anchor="ma", stroke_width=3, stroke_fill="#E2E2E2")
-            yy += 28
         ls = f"{ftin_m(c['length'][0])}–{ftin_m(c['length'][1])}" if ftin_m(c['length'][0]) != ftin_m(c['length'][1]) else ftin_m(c['length'][0])
         ws = f"{ftin_m(c['width'][0])}–{ftin_m(c['width'][1])}"
-        d.text((x + bay_w * s / 2, bottom - 46), f"≈ {ls} long", font=df, fill=INK, anchor="mm", stroke_width=3, stroke_fill="#E2E2E2")
-        d.text((x + bay_w * s / 2, bottom - 20), f"× {ws} wide", font=df, fill=INK, anchor="mm", stroke_width=3, stroke_fill="#E2E2E2")
+        labels.append((x + bay_w * s / 2, bay_w * s - 8, [lab, f"≈ {ls} long", f"× {ws} wide"]))
         x += bay_w * s
+    bike_x0 = x
     for _ in range(2):
         bx = (x, bottom - bike_d * s, x + bike_w * s, bottom)
         d.rectangle(bx, fill="#E8F0DC")
         dashed_rect(d, bx, INK, 3, 10, 7)
         bike_top(d, (x + 8, bx[1] + 10, x + bike_w * s - 8, bottom - 10))
         x += bike_w * s
-    d.text((left + 3 * bay_w * s + bike_w * s, bottom - bike_d * s - 30), f"Bike {bike_w}'×{bike_d}' each",
-           font=F("SemiBold", 22), fill=INK, anchor="mm")
+    labels.append(((bike_x0 + x) / 2, x - bike_x0 + 40, ["Bikes", f"{bike_w}'×{bike_d}'", "each"]))
     dim_h(d, left, left + bay_w * s, top - 30, f"{bay_w}'", font=F("SemiBold", 26))
     dim_v(img, d, left - 30, top, bottom, f"{bay_d}'", font=F("SemiBold", 26))
     d = ImageDraw.Draw(img)
     road(d, left - 10, left + total_ft * s + 10, bottom + 10, 40, f"ROAD · CAR GATE {data['gate_clear_ft'][0]}–{data['gate_clear_ft'][1]} FT CLEAR")
+    # label row under the road: class name, then length and width, one column per bay
+    ly0 = bottom + 60
+    df = F("Medium", 22)
+    for cx, maxw, (nm, l1, l2) in labels:
+        size = 22
+        while tw(d, nm, F("Bold", size)) > maxw + 40 and size > 18:  # neighbours' names are short
+            size -= 1
+        d.text((cx, ly0), nm, font=F("Bold", size), fill=INK, anchor="mt")
+        for k, t in enumerate((l1, l2)):
+            assert tw(d, t, df) <= maxw, t
+            d.text((cx, ly0 + 28 + k * 26), t, font=df, fill=INK, anchor="mt")
     # legend for the door zones
-    ly = bottom + 66
+    ly = ly0 + 92
     d.rectangle([72, ly, 104, ly + 24], fill="#F0B48E", outline=INK, width=1)
     d.text((114, ly + 12), "Door zone: ~2'6\" driver's side + ~1'6\" other side", font=F("Medium", 24), fill=INK, anchor="lm")
 
-    # rules strip
-    y = ly + 46
-    d.rounded_rectangle([56, y, W - 56, y + 150], 16, fill=WHITE, outline=HATCH, width=2)
+    # rules strip (box height from the measured wrapped bullets)
+    y = ly + 40
     bf = F("Regular", 25)
-    yy = bullet(d, 84, y + 16, "Rule of thumb: car width + ~2'6\" + ~1'6\" ≈ 10 ft wide bay", bf, W - 168, lh=31)
-    yy = bullet(d, 84, yy + 6, f"Commonly cited minimum bay: {mn[0]} m × {mn[1]:g} m (≈ 8'2\"×16'5\") · practical covered bay with walls: {bay_w}'×{bay_d}'", bf, W - 168, lh=31)
-    assert yy <= y + 146, yy
+    b1 = "Rule of thumb: car width + ~2'6\" + ~1'6\" ≈ 10 ft wide bay"
+    b2 = f"Commonly cited minimum bay: {mn[0]} m × {mn[1]:g} m (≈ 8'2\"×16'5\") · practical covered bay with walls: {bay_w}'×{bay_d}'"
+    nl = len(wrap(d, b1, bf, W - 168 - 26)) + len(wrap(d, b2, bf, W - 168 - 26))
+    y_end = y + 14 + nl * 31 + 6 + 14
+    d.rounded_rectangle([56, y, W - 56, y_end], 16, fill=WHITE, outline=HATCH, width=2)
+    yy = bullet(d, 84, y + 14, b1, bf, W - 168, lh=31)
+    yy = bullet(d, 84, yy + 6, b2, bf, W - 168, lh=31)
+    assert yy <= y_end - 8, (yy, y_end)
     # cost card
-    y0 = y + 164
+    y0 = y_end + 12
+    assert 1236 - y0 >= 200, y0
     d.rounded_rectangle([56, y0, W - 56, 1236], 20, fill=WHITE, outline=HATCH, width=2)
     d.text((84, y0 + 16), f"A {bay_w}'×{bay_d}' covered bay = {cost['area_sqft']} sq ft of your ground floor", font=F("Bold", 28), fill=INK)
     d.text((84, y0 + 54), f"≈ ₹{lo:.1f}–{hi:.1f} lakh", font=F("ExtraBold", 60), fill=ACC)
@@ -1026,7 +1047,7 @@ def v3_post03(posts):
     title(d, "Which stair fits your plan?", "Space each type needs", size=58)
     d.text((72, 206), f"About 10–11 ft floor to floor · all four drawn to the same scale (for {data['footprints_drawn_for_ft']} ft)", font=F("Medium", 26), fill=MUTED)
     s = 22
-    cells = [(56, 262, 532, 694), (548, 262, W - 56, 694), (56, 708, 532, 1060), (548, 708, W - 56, 1060)]
+    cells = [(56, 262, 532, 668), (548, 262, W - 56, 668), (56, 680, 532, 1060), (548, 680, W - 56, 1060)]
     for c in cells:
         d.rounded_rectangle(c, 18, fill=WHITE, outline=HATCH, width=2)
     hf, sf, nf = F("ExtraBold", 32), F("SemiBold", 24), F("Regular", 22)
@@ -1038,30 +1059,45 @@ def v3_post03(posts):
         d.text((c[0] + 24, c[1] + 60), size, font=sf, fill=ACC)
         text_block(d, (c[0] + 24, c[3] - 64), note, nf, MUTED, c[2] - c[0] - 48, 27)
 
-    # Straight: 3'6" x 14'2" run + 3' landing at the foot, laid horizontally
+    # Straight: 8 treads + 3'6" mid landing + 8 treads (9 risers per flight, 18 total) = 16'10"
     c = cells[0]
-    head(c, "Straight", "≈ 3'6\" × 14' run + 3' landing", "Simplest to build · longest footprint")
-    L_land = 3
-    tot = run_in / 12 + L_land
+    head(c, "Straight", "≈ 3'6\" × 17' incl. mid landing", "Simplest to build · longest footprint")
+    per = 8
+    assert 2 * (per + 1) == risers <= 2 * 15  # each flight stays within the per-flight riser cap
+    fl_ft = per * tread / 12
+    L_land = fw  # landing as deep as the stair is wide
+    tot = 2 * fl_ft + L_land
+    assert abs(tot * 12 - 202) < 0.01  # 16'10"
     x0 = (c[0] + c[2]) / 2 - tot * s / 2
-    y0 = c[1] + 120 + 40
-    lx1 = x0 + L_land * s
-    d.rectangle([x0, y0, lx1, y0 + fw * s], fill=LAND, outline=INK, width=3)
-    d.rectangle([lx1, y0, lx1 + run_in / 12 * s, y0 + fw * s], fill=FILL, outline=INK, width=3)
-    stair_treads(d, lx1, y0, lx1 + run_in / 12 * s, y0 + fw * s, treads, "x")
-    up_arrow(d, [(lx1 + 10, y0 + fw * s / 2), (lx1 + run_in / 12 * s - 12, y0 + fw * s / 2)])
-    d.text((x0 + L_land * s / 2, y0 + fw * s / 2), "land.", font=F("Medium", 18), fill=INK, anchor="mm")
-    dim_h(d, lx1, lx1 + run_in / 12 * s, y0 + fw * s + 34, "14'2\" (17 treads × 10\")", font=F("SemiBold", 22), bg=WHITE)
-    dim_h(d, x0, lx1, y0 - 26, "3'", font=F("SemiBold", 20), bg=WHITE)
-    d.text((x0 + tot * s + 6, y0 + fw * s / 2), "3'6\"", font=F("SemiBold", 20), fill=INK, anchor="lm")
+    y0 = c[1] + 152
+    xa, xb = x0 + fl_ft * s, x0 + (fl_ft + L_land) * s
+    x1 = x0 + tot * s
+    d.rectangle([x0, y0, xa, y0 + fw * s], fill=FILL, outline=INK, width=3)
+    stair_treads(d, x0, y0, xa, y0 + fw * s, per, "x")
+    d.rectangle([xa, y0, xb, y0 + fw * s], fill=LAND, outline=INK, width=3)
+    d.rectangle([xb, y0, x1, y0 + fw * s], fill=FILL, outline=INK, width=3)
+    stair_treads(d, xb, y0, x1, y0 + fw * s, per, "x")
+    up_arrow(d, [(x0 + 10, y0 + fw * s * 0.72), (x1 - 12, y0 + fw * s * 0.72)])
+    d.text(((xa + xb) / 2, y0 + fw * s * 0.32), "landing", font=F("Medium", 18), fill=INK, anchor="mm")
+    df = F("SemiBold", 20)
+    dim_h(d, x0, xa, y0 - 24, "6'8\"", font=df, bg=WHITE)
+    dim_h(d, xa, xb, y0 - 24, "3'6\"", font=df, bg=WHITE)
+    dim_h(d, xb, x1, y0 - 24, "6'8\"", font=df, bg=WHITE)
+    dim_h(d, x0, x1, y0 + fw * s + 30, "16'10\" overall", font=F("SemiBold", 22), bg=WHITE)
+    d.text(((x0 + x1) / 2, y0 + fw * s + 66), "8 treads + landing + 8 treads · 9 risers each", font=F("Medium", 21), fill=INK, anchor="mm")
+    assert y0 + fw * s + 66 + 14 < c[3] - 64
+    d.text((x1 + 6, y0 + fw * s / 2), "3'6\"", font=F("SemiBold", 20), fill=INK, anchor="lm")
+    assert x1 + 6 + 40 < c[2] - 6
 
     # L-shaped: 8 treads + 3'6" landing + 8 treads, 10'2" each leg (about 10' x 10')
     c = cells[1]
-    head(c, "L-shaped", "≈ 10' × 10' corner", "One mid landing · the space under the corner works as storage")
+    head(c, "L-shaped", "≈ 10' × 10' corner", "")
+    text_block(d, (c[0] + 24, c[3] - 42), "Mid landing · storage under upper flight", nf, MUTED, c[2] - c[0] - 48, 27)
+    assert tw(d, "Mid landing · storage under upper flight", nf) <= c[2] - c[0] - 48
     leg = 8 * tread / 12
     side = leg + fw
     ox = c[0] + 70
-    oy = c[1] + 108
+    oy = c[1] + 98
     bot = oy + side * s
     # flight 1 along the bottom (left -> right), landing bottom-right, flight 2 up the right side
     d.rectangle([ox, bot - fw * s, ox + leg * s, bot], fill=FILL, outline=INK, width=3)
@@ -1072,12 +1108,13 @@ def v3_post03(posts):
     up_arrow(d, [(ox + 10, bot - fw * s / 2), (ox + (leg + fw / 2) * s, bot - fw * s / 2), (ox + (leg + fw / 2) * s, oy + 12)])
     d.rectangle([ox, oy, ox + leg * s, bot - fw * s], fill="#E6E0F0")
     dashed_rect(d, (ox, oy, ox + leg * s, bot - fw * s), MUTED, 2, 8, 6)
-    d.text((ox + leg * s / 2, oy + leg * s / 2), "store /", font=F("Medium", 20), fill=MUTED, anchor="mm")
-    d.text((ox + leg * s / 2, oy + leg * s / 2 + 24), "open", font=F("Medium", 20), fill=MUTED, anchor="mm")
+    d.text((ox + leg * s / 2, oy + leg * s / 2 - 12), "open", font=F("Medium", 20), fill=MUTED, anchor="mm")
+    d.text((ox + leg * s / 2, oy + leg * s / 2 + 12), "floor", font=F("Medium", 20), fill=MUTED, anchor="mm")
     d.text((ox + side * s + 14, oy + 30), "8 treads", font=nf, fill=INK)
     d.text((ox + side * s + 14, bot - fw * s + 4), "landing", font=nf, fill=INK)
     d.text((ox + side * s + 14, bot - fw * s + 30), "3'6\"×3'6\"", font=nf, fill=INK)
-    d.text((ox + side * s + 14, bot - 26), "8 treads", font=nf, fill=INK)
+    d.text((ox + leg * s / 2, bot + 6), "8 treads", font=nf, fill=INK, anchor="mt")
+    assert bot + 6 + 24 < c[3] - 42
 
     # Dog-leg: two 3'6" flights + 6" gap = 7'6" wide; 6'8" flights + 3'6" landing within 10'6"
     c = cells[2]
@@ -1085,7 +1122,7 @@ def v3_post03(posts):
     dw, dl = 7.5, 10.5
     fl = 8 * tread / 12
     ox = c[0] + 60
-    oy = c[1] + 102
+    oy = c[1] + 98
     # drawn sideways (length along x) to fit the cell; landing on the right
     d.rectangle([ox, oy, ox + dl * s, oy + dw * s], outline=INK, width=2)
     lxp = ox + (dl - fw) * s
@@ -1097,7 +1134,9 @@ def v3_post03(posts):
     stair_treads(d, fx0, oy, lxp, oy + fw * s, 8, "x")
     up_arrow(d, [(fx0 + 10, oy + (dw - fw / 2) * s), (lxp + fw / 2 * s, oy + (dw - fw / 2) * s),
                  (lxp + fw / 2 * s, oy + fw / 2 * s), (fx0 + 14, oy + fw / 2 * s)])
-    dim_h(d, ox, ox + dl * s, oy + dw * s + 26, "10'6\"", font=F("SemiBold", 20), bg=WHITE)
+    dim_y = oy + dw * s + 20
+    assert dim_y + 15 + 10 <= c[3] - 64, (dim_y, c[3] - 64)  # dimension clears the caption
+    dim_h(d, ox, ox + dl * s, dim_y, "10'6\"", font=F("SemiBold", 20), bg=WHITE)
     d.text((ox + dl * s + 12, oy + dw * s / 2), "7'6\"", font=F("SemiBold", 20), fill=INK, anchor="lm")
 
     # Spiral: 5'-6' diameter (drawn at 6')
@@ -1117,19 +1156,24 @@ def v3_post03(posts):
     text_block(d, (cx + R + 24, cy + 6), "check your authority accepts it as the main stair", nf, INK, c[2] - (cx + R + 24) - 18, 26)
 
     # rules strip
-    y = 1074
+    y = 1072
     d.rounded_rectangle([56, y, W - 56, 1238], 16, fill=WHITE, outline=ACC, width=2)
     d.text((84, y + 14), "Rules commonly cited (NBC-style; bye-laws vary)", font=F("Bold", 25), fill=INK)
     rf = F("Regular", 23)
     wm = rules["width_min_m"]
     items = [f"Riser ≤ {rules['riser_max_cm']} cm (≈7.5\")", f"Tread ≥ {rules['tread_min_cm']} cm (≈10\")",
              f"Headroom ≥ {rules['headroom_min_m'][0]}–{rules['headroom_min_m'][1]} m (≈6'11\"–7'3\")",
-             f"Width ≈ 3'–3'3\" min ({wm[0]}–{wm[1]:.1f} m), 3'6\"–4' comfortable"]
-    for k, it in enumerate(items):
-        cx_ = 88 if k % 2 == 0 else 520
-        bullet(d, cx_, y + 52 + (k // 2) * 34, it, rf, 470 if k % 2 == 0 else 500, lh=30)
-    d.text((88, y + 126), "10'6\"–11' floor to floor: 19–20 risers, add ~10\"–1'8\" to a straight run", font=F("Medium", 22), fill=MUTED)
-    footer_fit(d, "Drawn for 10 ft floor to floor (e.g. 9'6\" ceiling + slab; 18 risers of ≈6.7\", 10\" treads). Your bye-laws and structural engineer decide the final design.")
+             f"Width ≥ {wm[0]}–{wm[1]:.1f} m (3'–3'3\"); 3'6\"–4' comfy",
+             "Max ~12–15 risers per flight (varies by bye-law)"]
+    row_y = y + 52
+    for k in range(0, len(items), 2):
+        ends = []
+        for j, it in enumerate(items[k:k + 2]):
+            solo = len(items[k:k + 2]) == 1
+            ends.append(bullet(d, 88 if j == 0 else 520, row_y, it, rf, (W - 56 - 88 - 16) if solo else (428 if j == 0 else 500), lh=30))
+        row_y = max(ends) + 4
+    assert row_y <= 1238 - 6, row_y
+    footer_fit(d, "Drawn for 10 ft floor to floor (9'6\" ceiling + slab: 18 risers ≈6.7\", 10\" treads). 10'6\"–11' needs 19–20 risers: ~10\"–1'8\" more run. Bye-laws and your engineer decide.")
     return img
 
 
@@ -1151,14 +1195,19 @@ def v3_post05(posts):
     d = ImageDraw.Draw(img)
     title(d, "20x50 north facing.", "Long and narrow, still 2BHK + 2 toilets.", size=54)
     d.text((72, 200), data["header"].title().replace("Bhk", "BHK").replace("X", "x") + " of 14 · 1000 sq ft plot", font=F("Medium", 26), fill=MUTED)
-    s = 18.4
-    left, bottom = 128, 1150
+    left, bottom = 128, 1160
+    sub_bottom = 200 + 32  # subtitle baseline area (26 px font incl. descenders)
+    top_min = sub_bottom + 12 + 34 + 21  # dim line sits 34 px above the plot, label box is +-21 px
+    s = (bottom - top_min) / pd
     g = draw_plan(img, data, left, bottom, s, label_max=24, leader_x=left + pw * s + 40, leader_min=19,
-                  outline=data["highlight"], alias={"Common Toilet": "Common Toilet", "Attached Toilet": "Attached Toilet"})
+                  outline=data["highlight"], alias={"Common Toilet": "Common Toilet", "Attached Toilet": "Attached Toilet"},
+                  leader_via_front=True, narrow_ft=6, narrow_drop=2)
     d = ImageDraw.Draw(img)
-    compass(d, left + pw * s + 110, 330, data["facing"])
-    # right column
     x0, x1 = 640, W - 56
+    ccx = (left + pw * s + x0) / 2  # centred in the gap so E/W letters clear the plan and the card
+    assert ccx - 38 - 30 > left + pw * s and ccx + 38 + 30 < x0, ccx
+    compass(d, ccx, 330, data["facing"])
+    # right column
     y = 262
     d.rounded_rectangle([x0, y, x1, y + 98], 14, fill=WHITE, outline=ACC, width=2)
     d.text((x0 + 18, y + 14), f"Buildable ≈ {bw_}'×{bd_}'", font=F("Bold", 28), fill=INK)
@@ -1231,9 +1280,10 @@ def v3_post09(posts):
     d = ImageDraw.Draw(img)
     title(d, "North facing plot?", "Here's where the Vastu zones land.", size=56)
     d.text((72, 200), "Road at the bottom = north · drawn over Plan 11 (35x50 north 3BHK)", font=F("Medium", 25), fill=MUTED)
-    s = 15.6
-    left, bottom = 112, 1026
     pw, pd = data["plot_w_ft"], data["plot_d_ft"]
+    left, bottom = 112, 1040
+    top_min = 200 + 31 + 12 + 34 + 21  # subtitle bottom + 12 px gap + dimension band
+    s = (bottom - top_min) / pd
     sb = data["setbacks_ft"]
     b = (sb["sides"], sb["front"], pw - sb["sides"], pd - sb["rear"])
     # north facing: front-left = NE (i0,j0), front-right = NW (i2,j0), back-left = SE (i0,j2), back-right = SW (i2,j2)
@@ -1291,11 +1341,12 @@ def v3_post09(posts):
     d.text((P(b[2], 0)[0] - 4, P(0, 1.5)[1]), "front-right", font=F("SemiBold", 18), fill=INK, anchor="rm", stroke_width=4, stroke_fill="#EEEAE0")
     d.text((P(b[0], 0)[0] + 4, P(0, pd - 1)[1]), "back-left", font=F("SemiBold", 18), fill=INK, anchor="lm", stroke_width=4, stroke_fill="#EEEAE0")
     d.text((P(b[2], 0)[0] - 4, P(0, pd - 1)[1]), "back-right", font=F("SemiBold", 18), fill=INK, anchor="rm", stroke_width=4, stroke_fill="#EEEAE0")
-    compass(d, g["right"] + 80, g["top"] + 60, "North")
 
     # east facing inset (labels only)
     ix0, iy0, iw = 744, 262, 280
-    d.rounded_rectangle([ix0 - 14, iy0 - 10, W - 40, iy0 + 470], 16, fill=WHITE, outline=HATCH, width=2)
+    legend_h = 42 + 3 * 27
+    card_bot = iy0 + 84 + iw + legend_h + 16
+    d.rounded_rectangle([ix0 - 14, iy0 - 10, W - 40, card_bot], 16, fill=WHITE, outline=HATCH, width=2)
     d.text((ix0, iy0 + 4), "For reference:", font=F("SemiBold", 22), fill=MUTED)
     d.text((ix0, iy0 + 32), "EAST facing", font=F("ExtraBold", 28), fill=INK)
     gs = iw / 3
@@ -1319,13 +1370,18 @@ def v3_post09(posts):
         code, use = [t.strip() for t in ef_[k].split(":", 1)]
         d.text((ix0, yy), f"{code} = {lab}", font=F("SemiBold", 21), fill=INK)
         yy += 27
+    assert yy + 4 <= card_bot - 8, (yy, card_bot)
+    # compass for the main (north facing) plan, in free space below the inset
+    ccx, ccy = (ix0 - 14 + W - 40) / 2, card_bot + 40 + 38 + 30
+    d.text((ccx, card_bot + 30), "Main plan", font=F("SemiBold", 21), fill=MUTED, anchor="mm")
+    compass(d, ccx, ccy + 10, "North")
     # what moves strip
-    y = 1088
+    y = 1096
     d.rounded_rectangle([56, y, W - 56, 1238], 16, fill=WHITE, outline=ACC, width=2)
     d.text((84, y + 14), "What moves vs east facing", font=F("Bold", 28), fill=INK)
     bf = F("Regular", 25)
-    bullet(d, 88, y + 58, "Kitchen: usually from the front (SE) to the back-left (SE)", bf, W - 176, lh=30)
-    bullet(d, 88, y + 98, "Master bedroom: swaps from back-left to back-right (SW)", bf, W - 176, lh=30)
+    bullet(d, 88, y + 56, "Kitchen: usually from the front (SE) to the back-left (SE)", bf, W - 176, lh=30)
+    bullet(d, 88, y + 94, "Master bedroom: swaps from back-left to back-right (SW)", bf, W - 176, lh=30)
     footer_fit(d, "Vastu is a traditional convention, not an engineering or safety rule. Light, ventilation and bye-laws come first.")
     return img
 
@@ -1384,17 +1440,22 @@ def v3_post11(posts):
     for k in range(7):
         d.rectangle([stx + k * 18, gtop - 14 - (k + 1) * 16, stx + (k + 1) * 18, gtop - 14], outline=ACC, width=2)
     d.text((stx + 64, gtop - 14 - 132), "new stair", font=F("SemiBold", 20), fill=ACC, anchor="mm")
-    tx = sx0 + 30
+    # water tank: old spot on the ground-floor roof (ghost) -> new spot on the new roof
+    tx = 566
+    d.rectangle([tx, gtop - 14 - 40, tx + 90, gtop - 16], fill=(250, 238, 228))
+    dashed_rect(d, (tx, gtop - 14 - 40, tx + 90, gtop - 16), MUTED, 2, 6, 5)
+    d.text((tx + 45, gtop - 14 - 20), "old", font=F("Medium", 18), fill=MUTED, anchor="mm")
     d.rectangle([tx, ftop - 46, tx + 90, ftop - 6], fill=WHITE, outline=INK, width=2)
     d.text((tx + 45, ftop - 26), "tank", font=F("SemiBold", 19), fill=INK, anchor="mm")
-    d.line([(tx + 100, ftop - 26), (tx + 180, ftop - 26)], fill=INK, width=2)
-    arrow_head(d, (tx + 30, gtop - 30), (-0.2, 1), INK, 12)
-    dashed_line(d, (tx + 45, ftop - 6), (tx + 34, gtop - 30), INK, 2, 6, 5)
-    d.text((tx + 190, ftop - 26), "tank moves up to the new roof", font=F("Medium", 20), fill=INK, anchor="lm")
-    # check label for foundation
-    d.text((sx1 + 14, gl + 30), "designed", font=F("SemiBold", 20), fill=INK, anchor="lm")
-    d.text((sx1 + 14, gl + 54), "for G+1?", font=F("SemiBold", 20), fill=ACC, anchor="lm")
-    d.line([(sx1 - 20 + 36, gl + 32), (sx1 + 10, gl + 40)], fill=INK, width=2)
+    dashed_line(d, (tx + 45, gtop - 14 - 44), (tx + 45, ftop + 8), INK, 2, 6, 5)
+    arrow_head(d, (tx + 45, ftop - 2), (0, -1), INK, 12)
+    d.text((tx - 14, ftop - 26), "tank moves up to the new roof", font=F("Medium", 20), fill=INK, anchor="rm")
+    # check label for foundation: callout in clear space right of the house, leader to the footing
+    fx = sx1 - 20 + 34
+    d.text((sx1 + 22, gl - 74), "designed", font=F("SemiBold", 20), fill=INK, anchor="lm")
+    d.text((sx1 + 22, gl - 50), "for G+1?", font=F("SemiBold", 20), fill=ACC, anchor="lm")
+    d.line([(sx1 + 40, gl - 36), (fx - 6, gl + 22)], fill=INK, width=2)
+    d.ellipse([fx - 11, gl + 25, fx - 3, gl + 33], fill=ACC)
     # three columns
     y = gl + 66
     cols = [("Can cost less per sq ft", ["No foundation", "No plinth", "Ground-floor roof becomes your floor"], "#E8F0DC"),
@@ -1424,8 +1485,8 @@ def v3_post13(posts):
     data = json.loads(p["data"])
     assert abs(data["habitable_clear_min_m"] * M2FT - 9.02) < 0.01
     assert abs(data["parapet_m"][0] * M2FT - 3.28) < 0.01
-    ffl = data["floor_to_ceiling_ft"] + data["slab_in"][1] / 12
-    assert data["floor_to_floor_ft"][0] <= ffl + 0.01
+    ffl_ft = data["floor_to_ceiling_ft"] + data["slab_in"][1] / 12
+    assert data["floor_to_floor_ft"][0] <= ffl_ft + 0.01
     img = canvas(13)
     d = ImageDraw.Draw(img)
     title(d, "Every height in your house,", "in one drawing", size=58)
@@ -1442,11 +1503,12 @@ def v3_post13(posts):
     ceil_y = ffl - ceil_ * s
     roof = ceil_y - slab * s
     ptop = roof - par * s
-    wx0, wx1 = 100, 470  # building body
-    # ground + road
-    d.rectangle([56, gl, wx1 + 60, gl + 30], fill="#C8C1B2")
-    d.rectangle([wx1 + 60, gl - 6, 640, gl + 30], fill=ROAD)
-    d.text((wx1 + 60 + 50, gl + 12), "ROAD", font=F("SemiBold", 18), fill=WHITE, anchor="mm")
+    wx0, wx1 = 72, 484  # building body
+    # ground + road (road tag kept left of the label column)
+    lx = 616
+    d.rectangle([56, gl, wx1 + 10, gl + 30], fill="#C8C1B2")
+    d.rectangle([wx1 + 10, gl - 6, lx - 14, gl + 30], fill=ROAD)
+    d.text(((wx1 + 10 + lx - 14) / 2, gl + 12), "ROAD", font=F("SemiBold", 18), fill=WHITE, anchor="mm")
     # plinth (hatched)
     hatch_band(img, (wx0, ffl, wx1, gl), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
@@ -1455,29 +1517,34 @@ def v3_post13(posts):
     # room interior
     d.rectangle([wx0, ceil_y, wx1, ffl], fill="#F3E3C8", outline=INK, width=4)
     # slab + parapet
-    d.rectangle([wx0 - 20, roof, wx1 + 20, ceil_y], fill="#8C97A3", outline=INK, width=2)
+    d.rectangle([wx0 - 16, roof, wx1 + 16, ceil_y], fill="#8C97A3", outline=INK, width=2)
     d.rectangle([wx0 - 6, ptop, wx0 + 18, roof], fill="#D8D2C4", outline=INK, width=2)
     d.rectangle([wx1 - 18, ptop, wx1 + 6, roof], fill="#D8D2C4", outline=INK, width=2)
     d.text(((wx0 + wx1) / 2, (ptop + roof) / 2), "terrace", font=F("Medium", 22), fill=MUTED, anchor="mm")
-    # door at left, window at right
-    dx0 = wx0 + 40
-    d.rectangle([dx0, ffl - lintel * s, dx0 + 3.5 * s, ffl], fill=WHITE, outline=INK, width=3)
-    d.rectangle([dx0 - 10, ffl - lintel * s - 0.5 * s, dx0 + 3.5 * s + 10, ffl - lintel * s], fill="#B9B1A0", outline=INK, width=2)
-    d.text((dx0 + 1.75 * s, ffl - lintel * s / 2), "door", font=F("Medium", 22), fill=INK, anchor="mm")
-    wx_ = wx1 - 40 - 4 * s
-    d.rectangle([wx_, ffl - lintel * s, wx_ + 4 * s, ffl - sill * s], fill="#C9D3DD", outline=INK, width=3)
-    d.line([(wx_ + 2 * s, ffl - lintel * s), (wx_ + 2 * s, ffl - sill * s)], fill=INK, width=2)
-    d.rectangle([wx_ - 10, ffl - lintel * s - 0.5 * s, wx_ + 4 * s + 10, ffl - lintel * s], fill="#B9B1A0", outline=INK, width=2)
-    d.text((wx_ + 2 * s, ffl - lintel * s - 0.25 * s), "lintel", font=F("SemiBold", 18), fill=INK, anchor="mm")
-    d.text((wx_ + 2 * s, ffl - (lintel + sill) * s / 2), "window", font=F("Medium", 20), fill=INK, anchor="mm")
-    # inner dims for openings
+    # door (3 ft) at left, window (3'6") at right, separate openings sharing the 7 ft lintel line
+    dw_, ww_ = 3 * s, 3.5 * s
+    dx0 = wx0 + 56
+    wx_ = wx1 - 28 - ww_
+    assert wx_ - (dx0 + dw_) >= 18, "door and window must not overlap"
+    lint_y = ffl - lintel * s
+    d.rectangle([dx0, lint_y, dx0 + dw_, ffl], fill=WHITE, outline=INK, width=3)
+    d.rectangle([dx0 - 8, lint_y - 0.5 * s, dx0 + dw_ + 8, lint_y], fill="#B9B1A0", outline=INK, width=2)
+    d.text((dx0 + dw_ / 2, ffl - lintel * s / 2), "door", font=F("Medium", 22), fill=INK, anchor="mm")
+    d.rectangle([wx_, lint_y, wx_ + ww_, ffl - sill * s], fill="#C9D3DD", outline=INK, width=3)
+    d.line([(wx_ + ww_ / 2, lint_y), (wx_ + ww_ / 2, ffl - sill * s)], fill=INK, width=2)
+    d.rectangle([wx_ - 8, lint_y - 0.5 * s, wx_ + ww_ + 8, lint_y], fill="#B9B1A0", outline=INK, width=2)
+    d.text((wx_ + ww_ / 2, lint_y - 0.25 * s), "lintel", font=F("SemiBold", 18), fill=INK, anchor="mm")
+    d.text((dx0 + dw_ / 2, lint_y - 0.25 * s), "lintel", font=F("SemiBold", 18), fill=INK, anchor="mm")
+    d.text((wx_ + ww_ * 0.25, ffl - (lintel + sill) * s / 2), "window", font=F("Medium", 19), fill=INK, anchor="mm",
+           stroke_width=3, stroke_fill="#C9D3DD")
+    # inner dims for openings: 7 ft beside the door, 3 ft sill under the window
     small = F("SemiBold", 20)
-    dim_v(img, d, dx0 + 3.5 * s + 22, ffl - lintel * s, ffl, "7 ft", font=small, bg="#F3E3C8")
+    dim_v(img, d, dx0 - 28, lint_y, ffl, "7 ft", font=small, bg="#F3E3C8")
     d = ImageDraw.Draw(img)
-    dim_v(img, d, wx_ - 22, ffl - sill * s, ffl, "3 ft", font=small, bg="#F3E3C8")
+    dim_v(img, d, wx_ + ww_ / 2, ffl - sill * s, ffl, "3 ft", font=small, bg="#F3E3C8")
     d = ImageDraw.Draw(img)
     # outer dimension chain on the right
-    cx = 520
+    cx = 530
     chain = [(ptop, roof, "parapet"), (roof, ceil_y, None), (ceil_y, ffl, "ceiling"), (ffl, gl, "plinth")]
     for y0, y1, _ in chain:
         if y1 - y0 > 40:
@@ -1488,12 +1555,11 @@ def v3_post13(posts):
             d.line([(cx - 14, yy), (cx + 14, yy)], fill=INK, width=2)
             dashed_line(d, (wx1 + 22, yy), (cx - 16, yy), MUTED, 1, 5, 5)
     # floor to floor bracket
-    bx = 580
+    bx = 586
     d.line([(bx, ceil_y - slab * s), (bx, ffl)], fill=ACC, width=3)
     for yy in (roof, ffl):
         d.line([(bx - 10, yy), (bx + 10, yy)], fill=ACC, width=3)
-    # labels column
-    lx = 612
+    # labels column (lx set above)
     hf, vf, nf = F("Bold", 25), F("ExtraBold", 28), F("Regular", 21)
 
     def lab(yc, head, val, note, col=INK):
@@ -1505,11 +1571,17 @@ def v3_post13(posts):
     lab((ptop + roof) / 2 - 8, "Parapet", "≈ 3'3\"–3'6\" (1.0–1.07 m)", "≥ 1 m is commonly cited for safety")
     d.text((lx, roof + 4), f"Slab ≈ {data['slab_in'][0]}–{data['slab_in'][1]}\"", font=F("Bold", 23), fill=INK)
     lab(ceil_y + 100, "Floor to ceiling", "≈ 10 ft", "habitable rooms ≥ 2.75 m (≈ 9 ft) clear")
-    d.text((lx, ceil_y + 214), "Floor to floor ≈ 10'6\"–11'", font=F("Bold", 24), fill=ACC)
-    d.text((lx, ceil_y + 250), "Door / lintel ≈ 7 ft (2.1 m)", font=F("SemiBold", 23), fill=INK)
-    d.text((lx, ceil_y + 282), "Window sill ≈ 2'6\"–3'", font=F("SemiBold", 23), fill=INK)
-    text_block(d, (lx, ceil_y + 314), "Window area ≥ 1/10 of floor area (some bye-laws ask 1/6)", F("Regular", 21), MUTED, W - 48 - lx, 25)
-    lab((ffl + gl) / 2 - 4, "Plinth", "≥ 1'6\" above ground", "many go 2–3 ft where the road keeps rising")
+    # 10 ft ceiling + 5-6" slab = 10'5"-10'6"; 11' only with floor finishes or a thicker slab
+    assert abs(ffl_ft - 10.5) < 0.01
+    d.text((lx, ceil_y + 204), "Floor to floor ≈ 10'6\"", font=F("Bold", 24), fill=ACC)
+    d.text((lx, ceil_y + 234), "(up to ~11' with finishes / thicker slab)", font=F("Regular", 21), fill=MUTED)
+    d.text((lx, ceil_y + 270), "Door / lintel ≈ 7 ft (2.1 m)", font=F("SemiBold", 23), fill=INK)
+    d.text((lx, ceil_y + 302), "Window sill ≈ 2'6\"–3'", font=F("SemiBold", 23), fill=INK)
+    wy = text_block(d, (lx, ceil_y + 334), "Window area ≥ 1/10 of floor area (some bye-laws ask 1/6)", F("Regular", 21), MUTED, W - 48 - lx, 25)
+    pl_head = (ffl + gl) / 2 - 4 - 34
+    assert wy + 10 <= pl_head, (wy, pl_head)
+    assert len(wrap(d, "many go 2–3 ft where roads keep rising", F("Regular", 21), W - 48 - lx)) == 1
+    lab((ffl + gl) / 2 - 4, "Plinth", "≥ 1'6\" above ground", "many go 2–3 ft where roads keep rising")
     # why the plinth matters
     y = 1124
     d.rounded_rectangle([56, y, W - 56, 1236], 16, fill=WHITE, outline=ACC, width=2)

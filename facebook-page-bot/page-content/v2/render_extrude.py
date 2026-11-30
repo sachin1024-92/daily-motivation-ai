@@ -34,11 +34,14 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, PC)
 from render_planbuild import validate_strict, rtype  # noqa: E402
 
-# PLAN_FILE=plan_v3.json renders week 2 into v3/housebuilder; default plan_v2.json -> v2/housebuilder (week 1).
+# PLAN_FILE / OUT_DIR env vars select the plan and output root; default plan_v2.json -> v2/housebuilder (week 1).
+# e.g. PLAN_FILE=.../plan_v3.json OUT_DIR=.../v3 renders week 2. OUT_DIR defaults to <page-content>/<plan version>.
 PLAN_FILE = os.environ.get("PLAN_FILE", "plan_v2.json")
-PLAN_PATH = os.path.join(PC, os.path.basename(PLAN_FILE))
+PLAN_PATH = PLAN_FILE if os.path.isabs(PLAN_FILE) else (
+    PLAN_FILE if os.path.exists(PLAN_FILE) and os.sep in PLAN_FILE else os.path.join(PC, os.path.basename(PLAN_FILE)))
 PLAN_VER = os.path.splitext(os.path.basename(PLAN_FILE))[0].replace("plan_", "")
-OUT = os.path.join(PC, PLAN_VER, "housebuilder")
+OUT_DIR = os.environ.get("OUT_DIR") or os.path.join(PC, PLAN_VER)
+OUT = os.path.join(os.path.abspath(OUT_DIR), "housebuilder")
 POST_N = 14
 SOURCE_N = 4  # week-1 default; overridden by the extrusion post's data.source_post
 W, H, FPS = 1080, 1920, 30
@@ -68,11 +71,21 @@ WALL_H, DOOR_H, PARAPET_H, LABEL_Z = 10.0, 7.0, 3.5, 11.0
 T_EXT, T_INT = 0.75, 0.42  # wall thickness (ft): 9 in exterior, 5 in interior
 ELEV_END, AZ_END, ORBIT = 30.0, 45.0, -15.0  # orbit swings toward the road-side facade
 # model area (px, final 1080x1920 frame): x 90-960, y 420-1250 per render_spec
-MX0, MX1, MY0, MY1 = 96, 954, 500, 1196
+MX0, MX1, MY0, MY1 = 96, 954, 500, 1150
 
 SHORT = {"Common Toilet": "Com. Toilet", "Attached Toilet": "Att. Toilet",
          "Master Bedroom": "Master Bed", "Wash Area": "Wash"}          # flat plan labels
 FLOAT = {"Attached Toilet": "Att. Toilet", "Master Bedroom": "Master Bed", "Wash Area": "Wash Area"}  # 3D cards
+TINY = {"Common Toilet": "Toilet", "Attached Toilet": "Toilet", "Toilet 2": "Toilet", "Master Bedroom": "Master",
+        "Car Parking": "Parking", "Bedroom 2": "Bed 2", "Bedroom 3": "Bed 3"}  # fallback when SHORT does not fit
+ABBR = {"Pooja": "Pj", "Utility": "Util", "Toilet 2": "WC", "Common Toilet": "WC", "Attached Toilet": "WC",
+        "Sit-out": "Sit", "Kitchen": "Kit"}  # last resort before dims-only
+# 3D cards only for the key rooms once a plan gets crowded (toilets, passage, utility, pooja... stay unlabelled)
+KEY_TYPES = ("bedroom", "living", "kitchen", "dining", "parking")
+MAX_CARDS_ALL = 11  # week-1 plan (11 rooms) keeps every card
+CARD_Y_MIN = 470   # final-frame px: cards stay below the caption band (y 334..450)
+COMPASS_BOX = (800, 455, 960, 610)  # final-frame px area kept clear of cards
+T_CARDS_OUT = (18.35, 18.85)  # cards fade out fully before the loop crossfade starts at 19.0
 
 
 def rgb(c):
@@ -189,6 +202,9 @@ class Model:
             b = self._inside(mx, my - e) if horiz else self._inside(mx - e, my)
             ext = a is None or b is None
             names = {a, b} - {None}
+            # car entry: the road edge of a parking bay (on the front setback line) is a clear opening, no wall
+            if ext and horiz and abs(my - self.sb["front"]) < 1e-9 and any(rtype(n) == "parking" for n in names):
+                return ext, "gap"
             open_ = ext and any(rtype(n) == "open" for n in names)
             return ext, open_
 
@@ -213,16 +229,19 @@ class Model:
             ty = [s[4] for s in segs if s[0] and abs(s[1] - v[1]) < 1e-9 and (abs(s[2] - v[0]) < 1e-9 or abs(s[3] - v[0]) < 1e-9)]
             px_ = max(tx) if tx else max(ty)
             py_ = max(ty) if ty else max(tx)
-            op = all(s[5] for s in segs if ((s[0] and abs(s[1] - v[1]) < 1e-9 and (abs(s[2] - v[0]) < 1e-9 or abs(s[3] - v[0]) < 1e-9))
+            op = all(s[5] is True for s in segs if ((s[0] and abs(s[1] - v[1]) < 1e-9 and (abs(s[2] - v[0]) < 1e-9 or abs(s[3] - v[0]) < 1e-9))
                                              or (not s[0] and abs(s[1] - v[0]) < 1e-9 and (abs(s[2] - v[1]) < 1e-9 or abs(s[3] - v[1]) < 1e-9))))
             post[v] = (px_, py_, op)
 
+        self.gaps = [(h, c, a, b) for h, c, a, b, _, op in segs if op == "gap"]
         boxes = []  # dict(x0,x1,y0,y1,kind) kind: wall | parapet | lintel | open
         for v, (px_, py_, op) in post.items():
             boxes.append(dict(x0=v[0] - px_ / 2, x1=v[0] + px_ / 2, y0=v[1] - py_ / 2, y1=v[1] + py_ / 2,
                               kind="parapet" if op else "wall"))
         doors = self.d["doors"]
         for horiz, c, a, b, t, op in segs:
+            if op == "gap":
+                continue  # parking car opening: nothing built between the corner posts
             va = (a, c) if horiz else (c, a)
             vb = (b, c) if horiz else (c, b)
             ia = a + post[va][0 if horiz else 1] / 2
@@ -297,8 +316,8 @@ def raw_bbox(model, az, el):
     for x in (0, model.Wp):
         for y in (-8.6 + 4.1 * clamp((90 - el) / 20), model.Dp):
             pts.append(c.p(x, y, 0))
-    for x in (1.5, 28.5):
-        for y in (2.5, 38.5):
+    for x in (1.5, model.Wp - 1.5):
+        for y in (2.5, model.Dp - 1.5):
             pts.append(c.p(x, y, WALL_H))
             pts.append(c.p(x, y, LABEL_Z + 2.2))
     xs, ys = [p[0] for p in pts], [p[1] for p in pts]
@@ -348,39 +367,61 @@ class Reel:
     # ---- labels
     def label_items(self):
         out = []
-        for n, x, y, w, h in self.m.rooms:
+        rooms = self.m.rooms
+        if len(rooms) > MAX_CARDS_ALL:
+            rooms = [r for r in rooms if rtype(r[0]) in KEY_TYPES]
+        for n, x, y, w, h in rooms:
             out.append((n, FLOAT.get(n, n), f"{ft(w)}×{ft(h)}", x + w / 2, y + h / 2))
         return out
 
     def _label_offsets(self):
-        """Extra height per label so the floating cards never overlap at any orbit angle."""
+        """Extra height per label so the floating cards never overlap at any orbit angle, stay below the
+        caption band (CARD_Y_MIN) and clear of the compass. Shrinks the cards until that layout exists."""
         items = self.label_items()
-        dz = {it[0]: 0.0 for it in items}
         im = Image.new("RGB", (10, 10))
         dr = ImageDraw.Draw(im)
-        for _ in range(40):
-            moved = False
-            for ti in (16, 17, 18, 19, 20 - 1e-3, 14):
-                c = self.camera(ti)
-                rects = {}
+        times = (14, 16, 17, 18, 18.9, 20 - 1e-3)
+        cams = [self.camera(ti) for ti in times]
+        cx0, cy0, cx1, cy1 = (v * SS for v in COMPASS_BOX)
+        best = None
+        for sc in (1.0, 0.92, 0.85, 0.78, 0.72, 0.66):
+            self.card_sc = sc
+            dz = {it[0]: 0.0 for it in items}
+            for _ in range(60):
+                moved = False
+                for c in cams:
+                    rects = {it[0]: self.label_rect(dr, c, it, dz[it[0]]) for it in items}
+                    names = [it[0] for it in items]
+                    # nearer labels (lower on screen) keep their height, farther ones go up
+                    for i, a in enumerate(names):
+                        for b in names[i + 1:]:
+                            ra, rb = rects[a], rects[b]
+                            if ra[0] < rb[2] + 6 * SS and rb[0] < ra[2] + 6 * SS and ra[1] < rb[3] + 4 * SS and rb[1] < ra[3] + 4 * SS:
+                                up = a if ra[1] < rb[1] else b
+                                dz[up] += 0.25
+                                rects[up] = self.label_rect(dr, c, [it for it in items if it[0] == up][0], dz[up])
+                                moved = True
+                if not moved:
+                    break
+            bad = 0
+            for c in cams:
                 for it in items:
-                    rects[it[0]] = self.label_rect(dr, c, it, dz[it[0]])
-                names = [it[0] for it in items]
-                # nearer labels (smaller depth) keep their height, farther ones go up
-                for i, a in enumerate(names):
-                    for b in names[i + 1:]:
-                        ra, rb = rects[a], rects[b]
-                        if ra[0] < rb[2] + 6 * SS and rb[0] < ra[2] + 6 * SS and ra[1] < rb[3] + 4 * SS and rb[1] < ra[3] + 4 * SS:
-                            up = a if ra[1] < rb[1] else b
-                            dz[up] += 0.5
-                            rects[up] = self.label_rect(dr, c, [it for it in items if it[0] == up][0], dz[up])
-                            moved = True
-            if not moved:
+                    r = self.label_rect(dr, c, it, dz[it[0]], 1.0)
+                    if r[1] < CARD_Y_MIN * SS:
+                        bad += 1
+                    if r[0] < cx1 and cx0 < r[2] and r[1] < cy1 and cy0 < r[3]:
+                        bad += 1
+            if best is None or bad < best[0]:
+                best = (bad, sc, dz)
+            if bad == 0 and not moved:
                 break
-        return dz
+        self.card_sc = best[1]
+        self.card_bad = best[0]
+        return best[2]
 
     def label_rect(self, dr, c, it, dz, scale=1.0):
         _, name, dims, x, y = it
+        scale *= getattr(self, "card_sc", 1.0)
         fn, fd = font(SB, 23 * SS * scale), font(MED, 19 * SS * scale)
         wn = dr.textbbox((0, 0), name, font=fn)[2]
         wd = dr.textbbox((0, 0), dims, font=fd)[2]
@@ -415,6 +456,14 @@ class Reel:
         # room floors
         for n, x, y, w, h in m.rooms:
             dr.polygon(poly([(x, y), (x + w, y), (x + w, y + h), (x, y + h)]), fill=rgb(FILLS[rtype(n)]))
+        # parking car opening: dashed edge on the road side (matches the flat plan in the source post)
+        for horiz, cc, a, b in getattr(m, "gaps", []):
+            L = b - a
+            nd = max(1, int(L / 1.0))
+            for i in range(nd):
+                f0, f1 = a + L * i / nd, a + L * (i + 0.5) / nd
+                p0, p1 = ((f0, cc), (f1, cc)) if horiz else ((cc, f0), (cc, f1))
+                dr.line([c.p(*p0), c.p(*p1)], fill=INK, width=int(4 * SS))
 
     def draw_walls(self, dr, c, hgt):
         boxes = []
@@ -490,23 +539,39 @@ class Reel:
             dr.polygon(top, fill=TOP)
 
     def draw_flat_labels(self, dr, c, alpha_img, a):
-        """Plan labels in the top-down phase (name + dims)."""
+        """Plan labels in the top-down phase (name + dims). A label is drawn only if it fits inside its room:
+        full/short name, then a tiny name, then dims only, else nothing (e.g. a 3 ft passage)."""
         if a <= 0:
             return
+        col, dcol = mix(PLOT, INK, a), mix(PLOT, MUTED, a)
         for n, x, y, w, h in self.m.rooms:
             cx, cy = c.p(x + w / 2, y + h / 2)
-            bw = w * c.s * 0.85
-            name = SHORT.get(n, n)
-            size = 26
-            while size > 15 and dr.textbbox((0, 0), name, font=font(SB, size * SS))[2] > bw:
-                size -= 1
+            bw = w * c.s * 0.8
+            bh = h * c.s * 0.8
             dims = f"{ft(w)}×{ft(h)}"
-            ds = min(21, size)
-            while ds > 14 and dr.textbbox((0, 0), dims, font=font(MED, ds * SS))[2] > bw:
-                ds -= 1
-            col = mix(PLOT, INK, a)
-            dr.text((cx, cy - 2 * SS), name, font=font(SB, size * SS), fill=col, anchor="ms")
-            dr.text((cx, cy + 4 * SS), dims, font=font(MED, ds * SS), fill=mix(PLOT, MUTED, a), anchor="mt")
+
+            def fit(text, fpath, hi, lo):
+                for sz in range(hi, lo - 1, -1):
+                    bb = dr.textbbox((0, 0), text, font=font(fpath, sz * SS))
+                    if bb[2] - bb[0] <= bw:
+                        return sz
+                return None
+
+            ds = fit(dims, MED, 21, 13)
+            name_sz, name = None, None
+            for cand in dict.fromkeys((SHORT.get(n, n), TINY.get(n, SHORT.get(n, n)), ABBR.get(n, TINY.get(n, n)))):
+                name_sz = fit(cand, SB, 26, 15)
+                if name_sz:
+                    name = cand
+                    break
+            if name and ds and bh >= (name_sz + min(ds, name_sz) + 10) * SS:
+                ds = min(ds, name_sz)
+                dr.text((cx, cy - 2 * SS), name, font=font(SB, name_sz * SS), fill=col, anchor="ms")
+                dr.text((cx, cy + 4 * SS), dims, font=font(MED, ds * SS), fill=dcol, anchor="mt")
+            elif name and bh >= (name_sz + 6) * SS:
+                dr.text((cx, cy), name, font=font(SB, name_sz * SS), fill=col, anchor="mm")
+            elif ds and bh >= (ds + 6) * SS:
+                dr.text((cx, cy), dims, font=font(MED, ds * SS), fill=dcol, anchor="mm")
 
     def draw_dims(self, dr, c, a):
         if a <= 0:
@@ -530,8 +595,9 @@ class Reel:
         lab = lab.rotate(90, expand=True)
         self._paste_on = (lab, (int(q0[0] - 20 * SS - lab.width / 2), int((q0[1] + q1[1]) / 2 - lab.height / 2)))
 
-    def draw_compass(self, dr, c):
+    def draw_compass(self, dr, c, K=SS):
         """Compass rose that turns with the camera. North = road side (bottom of the plan)."""
+        SS = K  # noqa: N806  (drawn at supersampled or final scale)
         ox, oy, r = 880 * SS, 530 * SS, 34 * SS
         dr.ellipse([ox - r, oy - r, ox + r, oy + r], outline=INK, width=2 * SS, fill=BG)
         dirs = {"N": (0, -1), "S": (0, 1), "E": (-1, 0), "W": (1, 0)}  # world directions for a north-facing plot
@@ -562,10 +628,14 @@ class Reel:
             p = clamp((t - t0) / 0.3)
             if p <= 0:
                 continue
+            p_out = 1 - clamp((t - T_CARDS_OUT[0]) / (T_CARDS_OUT[1] - T_CARDS_OUT[0]))
+            if p_out <= 0:
+                continue
             sc = 0.8 + 0.2 * ease_out_back(p)
             dz = self.label_dz[it[0]]
             x0, y0, x1, y1 = self.label_rect(dr, c, it, dz, sc)
-            al = int(255 * clamp(p * 1.6))
+            al = int(255 * clamp(p * 1.6) * p_out)
+            ts = sc * self.card_sc
             fp = c.p(it[3], it[4], 0)
             tp = ((x0 + x1) / 2, y1)
             dr.line([fp, tp], fill=ACCENT + (al,), width=2 * SS)
@@ -573,8 +643,8 @@ class Reel:
             dr.rounded_rectangle([x0, y0, x1, y1], radius=8 * SS, fill=(255, 255, 255, int(al * 0.94)),
                                  outline=INK + (al,), width=2 * SS)
             cx = (x0 + x1) / 2
-            dr.text((cx, y0 + 7 * SS * sc), it[1], font=font(SB, 23 * SS * sc), fill=INK + (al,), anchor="mt")
-            dr.text((cx, y0 + 33 * SS * sc), it[2], font=font(MED, 19 * SS * sc), fill=MUTED + (al,), anchor="mt")
+            dr.text((cx, y0 + 7 * SS * ts), it[1], font=font(SB, 23 * SS * ts), fill=INK + (al,), anchor="mt")
+            dr.text((cx, y0 + 33 * SS * ts), it[2], font=font(MED, 19 * SS * ts), fill=MUTED + (al,), anchor="mt")
 
     def captions(self, t):
         """List of (text, colour, alpha) caption lines for the title zone at time t."""
@@ -618,7 +688,10 @@ class Reel:
             pdata = {}
         header = pdata.get("header") or "PLAN 2 IN 3D  ·  30x40 NORTH FACING 2BHK"
         dr.text((72 * k, 284 * k), header, font=font(BOLD, 28 * k), fill=ACCENT)
-        dr.text((72 * k, 1214 * k), "Indicative plan, not a construction drawing · setbacks vary by city",
+        # on_screen_text[1]: plot summary line (e.g. "35x50 north facing · 3BHK + parking"), shown throughout
+        if len(self.txt) > 1 and self.txt[1].strip():
+            dr.text((72 * k, 1200 * k), self.txt[1], font=font(SB, 34 * k), fill=INK)
+        dr.text((72 * k, 1166 * k), "Indicative plan, not a construction drawing · setbacks vary by city",
                 font=font(REG, 22 * k), fill=MUTED)
 
     def draw_captions(self, dr, t, k, mult=1.0):
@@ -640,19 +713,20 @@ class Reel:
             if a > 0:
                 dr.text((72 * k, (334 + i * (size + 8)) * k), ln, font=f, fill=mix(BG, col, a))
 
-    def base_frame(self, t, text=True):
+    def base_frame(self, t, text=True, compass=True, labels=True):
         img = Image.new("RGB", (W * SS, H * SS), BG)
         dr = ImageDraw.Draw(img)
         c = self.camera(t)
         self._paste_on = None
         self.draw_ground(dr, c, t)
         self.draw_walls(dr, c, self.wall_h(t))
-        flat_a = 1 - clamp((t - 2.0) / 0.8)
+        flat_a = (1 - clamp((t - 2.0) / 0.8)) if labels else 0.0
         self.draw_flat_labels(dr, c, None, flat_a)
         self.draw_dims(dr, c, flat_a)
         if self._paste_on:
             img.paste(self._paste_on[0], self._paste_on[1], self._paste_on[0])
-        self.draw_compass(dr, c)
+        if compass:
+            self.draw_compass(dr, c)
         self.draw_float_labels(img, c, t)
         dr = ImageDraw.Draw(img)
         self.draw_static_text(dr, SS)
@@ -665,15 +739,27 @@ class Reel:
         if t < 19.0:
             return self.base_frame(t)
         # loop: picture crossfades to frame 1; captions hand over sequentially (no doubled text)
+        # cards are already faded out (T_CARDS_OUT); one compass, turning from the orbit angle back to north-up
+        # plan labels/dims of frame 1 only come in once the 3D picture has mostly gone (no doubled label layers)
         if self.first is None:
-            self.first = self.base_frame(0.0, text=False)
+            self.first = self.base_frame(0.0, text=False, compass=False)
+            self.first_bare = self.base_frame(0.0, text=False, compass=False, labels=False)
         k = ease((t - 19.0) / (T_TOTAL - 1 / FPS - 19.0))
-        img = Image.blend(self.base_frame(t, text=False), self.first, k)
+        img = Image.blend(self.base_frame(t, text=False, compass=False), self.first_bare, k)
+        j = clamp((k - 0.7) / 0.3)
+        if j > 0:
+            img = Image.blend(img, self.first, j)
         dr = ImageDraw.Draw(img)
-        if k < 0.5:
-            self.draw_captions(dr, 18.99, 1, 1 - 2 * k)
-        else:
-            self.draw_captions(dr, 0.0, 1, 2 * k - 1)
+        ca, c0 = self.camera(t), self.camera(0.0)
+        az = math.degrees(ca.a) + (math.degrees(c0.a) - math.degrees(ca.a)) * k
+        el = math.degrees(ca.el) + (math.degrees(c0.el) - math.degrees(ca.el)) * k
+        self.draw_compass(dr, Cam(az, el, 1, 0, 0, 0, 0), K=1)
+        # closing text is fully gone by 19.35 s; the hook starts at 19.5 s (never two text layers at once)
+        tt = t - 19.0
+        if tt < 0.35:
+            self.draw_captions(dr, 18.99, 1, 1 - tt / 0.35)
+        elif tt >= 0.5:
+            self.draw_captions(dr, 0.0, 1, clamp((tt - 0.5) / 0.4))
         return img
 
     # ---- audio
@@ -797,7 +883,7 @@ if __name__ == "__main__":
         r = Reel()
         dst = sys.argv[sys.argv.index("--stills") + 1] if len(sys.argv) > sys.argv.index("--stills") + 1 else "_extrude_check"
         os.makedirs(dst, exist_ok=True)
-        for t in (0.2, 3.5, 8.0, 12.4, 14.9, 16.0, 17.5, 18.9, 19.5):
+        for t in (0.0, 0.2, 1.5, 3.5, 8.0, 12.4, 13.5, 14.9, 15.5, 16.0, 17.5, 18.5, 18.9, 19.2, 19.4, 19.6, 19.95):
             r.frame(int(t * FPS)).save(os.path.join(dst, f"t{t:05.2f}.png"))
         print("stills ->", dst)
     else:

@@ -141,7 +141,7 @@ def add_grain(img, i):
     return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
 
 
-STAGE_COL = {"BEFORE": RED, "FIX": AMBER, "AFTER": GREEN}
+STAGE_COL = {"BEFORE": RED, "FIX": AMBER, "AFTER": GREEN, "TIP": AMBER}
 
 
 def draw_header(d, t, hook, hook_end, labels):
@@ -816,6 +816,716 @@ def render_click(out):
     encode(frame, SECS, finish(x, SECS), out, "post11")
 
 
+# ============================================================ week-2 helpers
+def build_schedule(hook, stages, rule, min_secs=None):
+    """Label timing from the plan text: every label holds >= 0.3 s per word.
+
+    stages: [(stage, pill, text, extra_secs)].  Returns
+    (hook_end, labels, rule_t, secs) where the rule card stays fully readable for
+    >= 0.3 s/word before the loop fade (LOOP_OUT + LOOP_XF) starts."""
+    t = max(2.6, 0.3 * len(hook.split()))
+    hook_end, labels = t, []
+    for i, (stage, pill, s, extra) in enumerate(stages):
+        d = max(2.4, 0.3 * len(s.split())) + 0.25 + extra
+        if min_secs:
+            d = max(d, min_secs[i])
+        labels.append((t, t + d, stage, pill, s))
+        t += d
+    secs = t + 0.35 + max(2.4, 0.3 * len(rule.split())) + LOOP_OUT + LOOP_XF
+    return hook_end, labels, t, round(secs * FPS) / FPS
+
+
+def stage_t(labels, i):
+    return labels[i][0], labels[i][1]
+
+
+def dashed(d, p0, p1, col, width=2, dash=10, gap=8):
+    (x0, y0), (x1, y1) = p0, p1
+    L = math.hypot(x1 - x0, y1 - y0)
+    k = 0.0
+    while k < L:
+        k2 = min(L, k + dash)
+        d.line([(x0 + (x1 - x0) * k / L, y0 + (y1 - y0) * k / L),
+                (x0 + (x1 - x0) * k2 / L, y0 + (y1 - y0) * k2 / L)], fill=col, width=width)
+        k += dash + gap
+
+
+def dim_line(d, xa, xb, y, col, label, f, above=True):
+    d.line([(xa, y), (xb, y)], fill=col, width=2)
+    for xx in (xa, xb):
+        d.line([(xx, y - 9), (xx, y + 9)], fill=col, width=2)
+    text(d, ((xa + xb) / 2, y - 22 if above else y + 22), label, f, col, "mm")
+
+
+def diamond(d, x, y, r, col, outline=DARK):
+    d.polygon([(x, y - r), (x + r, y), (x, y + r), (x - r, y)], fill=col, outline=outline)
+
+
+# ======================================================= W2 POST 1: speed ramp
+def speed_fn(kx, ky, m_ease):
+    """Speed (%) at timeline frame(s) f.  Between keyframes the value is linear
+    (m_ease=0) or a smoothstep ease-in/out (m_ease=1, the usual bezier ease)."""
+    kx, ky = np.asarray(kx, float), np.asarray(ky, float)
+
+    def f(fr):
+        fr = np.asarray(fr, float)
+        i = np.clip(np.searchsorted(kx, fr, side="right") - 1, 0, len(kx) - 2)
+        x0, x1, y0, y1 = kx[i], kx[i + 1], ky[i], ky[i + 1]
+        u = np.clip((fr - x0) / np.maximum(x1 - x0, 1e-6), 0, 1)
+        u = (1 - m_ease) * u + m_ease * u * u * (3 - 2 * u)
+        return y0 + (y1 - y0) * u
+    return f
+
+
+def render_speedramp(out, post, data):
+    hook, l_bef, l_fix, l_act, l_slow, rule = post["on_screen_text"]
+    kb = np.array(data["before"]["keyframes"], float)
+    ka = np.array(data["after"]["keyframes"], float)
+    e_lo, e_hi = data["ease_frames"]
+    sm = data["slowmo_note"]
+    NFR = float(max(kb[-1, 0], ka[-1, 0]))            # 90 timeline frames (3 s)
+    HOOK_END, labels, RULE_T, SECS = build_schedule(hook, [
+        ("BEFORE", "BEFORE: A SPEED CLIFF", l_bef, 0.4),
+        ("FIX", "FIX 1: EASE THE KEYFRAMES", l_fix, 0.6),
+        ("AFTER", "AFTER: FAST ON THE ACTION", l_act, 0.4),
+        ("TIP", "TIP: SLOW-MO", l_slow, 0.0)], rule)
+    (b0, b1), (f0, f1), (a0, a1), (s0, s1) = [stage_t(labels, i) for i in range(4)]
+    M0, M1 = f0 + 0.5, f0 + 1.7                       # keyframe morph window
+    SWEEP = NFR / FPS                                  # play the 90 frames in real time
+    # BEFORE sweep (the cliff) and AFTER sweep (eased, on the action); the FIX
+    # stage shows only the keyframe morph and the ramp lengths.
+    SWEEPS = [(b0 + 0.4, False), (a0 + 0.4, True)]
+
+    def morph(t):
+        return ease((t - M0) / (M1 - M0))
+
+    def state(t):
+        m = morph(t)
+        kx = kb[:, 0] + (ka[:, 0] - kb[:, 0]) * m
+        ky = kb[:, 1] + (ka[:, 1] - kb[:, 1]) * m
+        return m, kx, ky, speed_fn(kx, ky, m)
+
+    FINE = np.linspace(0, NFR, 1801)
+
+    def positions(sp):
+        v = sp(FINE) / 100.0                            # source frames per timeline frame
+        cum = np.concatenate([[0], np.cumsum((v[1:] + v[:-1]) / 2 * np.diff(FINE))])
+        return cum
+    SRC_TOTAL = float(positions(speed_fn(ka[:, 0], ka[:, 1], 1))[-1])   # ~180 source frames
+    ACT = (SRC_TOTAL / 3, 2 * SRC_TOTAL / 3)          # the "swing" happens mid-clip
+
+    def hop(p):
+        p = np.asarray(p, float)
+        u = np.clip((p - ACT[0]) / (ACT[1] - ACT[0]), 0, 1)
+        return 62 * np.sin(np.pi * u)
+
+    def p_at(t):
+        for st, _ in SWEEPS:
+            if st <= t <= st + SWEEP:
+                return (t - st) / SWEEP * NFR
+            if st + SWEEP < t < st + SWEEP + 0.5:
+                return NFR
+        return None
+
+    GX0, GX1, GT, GB = 200, 940, 616, 860
+    AXR = 526          # axis-label row, clear of the ramp brackets (562..584) and playhead (594+)
+    VMAX = 450.0
+
+    def GX(fr):
+        return GX0 + fr / NFR * (GX1 - GX0)
+
+    def GY(v):
+        return GB - v / VMAX * (GB - GT)
+
+    TX0, TX1, TY = 140, 940, 1062
+
+    def TX(p):
+        return TX0 + p / SRC_TOTAL * (TX1 - TX0)
+
+    fj24 = font("jb-Regular", 24)
+
+    def frame(t):
+        img = make_bg()
+        d = ImageDraw.Draw(img)
+        draw_header(d, t, hook, HOOK_END, labels)
+        m, kx, ky, sp = state(t)
+        col = mix(RED, GREEN, m)
+        # ---- speed graph
+        text(d, (90, AXR), "speed", fj24, MUTED, "lm")
+        a_dim = (ease((t - M1) / 0.4) if t >= M1 else 0.0) * (1 - (ease((t - a0 - 0.1) / 0.4) if t >= a0 else 0.0))
+        text(d, (GX1, AXR), "timeline frames @ 30 fps", fj24, fade(MUTED, 1 - a_dim), "rm")
+        for v in (100, 200, 300, 400):
+            d.line([(GX0, GY(v)), (GX1, GY(v))], fill=hexc("#1A1D28"), width=1)
+            text(d, (GX0 - 14, GY(v)), f"{v}%", fj24, MUTED, "rm")
+        d.line([(GX0, GB), (GX1, GB)], fill=BORDER, width=2)
+        for fr in range(0, int(NFR) + 1, 15):
+            d.line([(GX(fr), GB), (GX(fr), GB + 8)], fill=BORDER, width=2)
+            text(d, (GX(fr), GB + 26), str(fr), fj24, MUTED, "mm")
+        # action band (AFTER stage): the 400% stretch sits on the swing
+        aa = ease((t - a0 - 0.1) / 0.4) if t >= a0 else 0.0
+        ys = sp(FINE)
+        pts = [(GX(fr), GY(v)) for fr, v in zip(FINE, ys)]
+        d.polygon(pts + [(GX1, GB), (GX0, GB)], fill=mix(BG, col, 0.14))
+        if aa > 0:
+            fx0, fx1 = ka[2, 0], ka[3, 0]
+            d.rectangle([GX(fx0), GY(400) + 4, GX(fx1), GB - 1],
+                        fill=fade(mix(BG, AMBER, 0.22), aa, mix(BG, col, 0.14)))
+            text(d, ((GX(fx0) + GX(fx1)) / 2, GY(230)), "the action", font("jb-Bold", 26),
+                 fade(AMBER, aa, mix(BG, col, 0.14)), "mm")
+        d.line(pts, fill=col, width=5, joint="curve")
+        for x_, y_ in zip(kx, ky):
+            diamond(d, GX(x_), GY(y_), 10, TXT)
+        # BEFORE: the cliffs in red
+        # gone completely before the curve starts to bend (no ghost under the morph)
+        ab = ((ease((t - b0 - 1.3) / 0.3) if t >= b0 else 0.0)
+              * (1 - (ease((t - M0 + 0.45) / 0.4) if t >= M0 - 0.45 else 0.0)))
+        if ab > 0:
+            for i in (1, 3):
+                xc = GX((kb[i, 0] + kb[i + 1, 0]) / 2)
+                d.line([(xc, GY(kb[i, 1]) - 4), (xc, GY(kb[i + 1, 1]) + 4)], fill=fade(RED, ab), width=9)
+            # sits left of the frame-30/31 rise, clear of both cliffs
+            xr = GX((kb[1, 0] + kb[2, 0]) / 2) - 18
+            fb26 = font("jb-Bold", 26)
+            text(d, (xr, GY(350)), "1 frame:", fb26, fade(RED, ab), "rm")
+            text(d, (xr, GY(250)), "100% → 400%", fb26, fade(RED, ab), "rm")
+        # FIX: ramp length in frames, computed from the after keyframes
+        af = ease((t - M1) / 0.4) if t >= M1 else 0.0
+        if af > 0 and aa < 1:
+            c = fade(AMBER, af * (1 - aa))
+            for i in (1, 3):
+                n_ = int(round(ka[i + 1, 0] - ka[i, 0]))
+                dim_line(d, GX(ka[i, 0]), GX(ka[i + 1, 0]), GT - 32, c, f"{n_} frames",
+                         font("jb-Bold", 24))
+        # ---- filmstrip with the moving dot (one ghost every 3 timeline frames)
+        a_slow = ease((t - s0 - 0.1) / 0.4) if t >= s0 else 0.0
+        a_strip = 1 - a_slow
+        text(d, (90, 922), "the clip: the dot's path, one ghost every 3 frames" if a_slow < 0.5
+             else "timeline frames at 50% speed (each box = 1 frame shown)", fj24, MUTED, "lm")
+        d.rounded_rectangle([90, 946, 990, 1112], 16, fill=hexc("#151823"), outline=BORDER, width=2)
+        for xx in range(110, 980, 44):
+            for yy in (956, 1092):
+                d.rounded_rectangle([xx, yy, xx + 22, yy + 12], 3, fill=BG)
+        if a_strip > 0:
+            pos = positions(sp)
+            d.line([(TX0, TY), (TX1, TY)], fill=fade(BORDER, a_strip), width=2)
+            if aa > 0:
+                xa0, xa1 = TX(ACT[0]), TX(ACT[1])
+                d.line([(xa0, TY + 22), (xa1, TY + 22)], fill=fade(AMBER, aa * a_strip), width=4)
+            for fr in range(0, int(NFR) + 1, 3):
+                p = float(np.interp(fr, FINE, pos))
+                x_, y_ = TX(p), TY - float(hop(p))
+                d.ellipse([x_ - 6, y_ - 6, x_ + 6, y_ + 6], fill=fade(mix(MUTED, col, 0.4), a_strip))
+            ph = p_at(t)
+            if ph is not None:
+                p = float(np.interp(ph, FINE, pos))
+                x_, y_ = TX(p), TY - float(hop(p))
+                d.ellipse([x_ - 17, y_ - 17, x_ + 17, y_ + 17], fill=fade(TXT, a_strip),
+                          outline=fade(col, a_strip), width=5)
+        if a_slow > 0:
+            fj = font("jb-Medium", 26)
+            for row, (fps_src, okc) in enumerate(((sm["timeline_fps"], RED), (sm["shoot_fps"], GREEN))):
+                y = 1000 + row * 64
+                text(d, (110, y), f"{fps_src} fps clip", fj, fade(TXT, a_slow), "lm")
+                for k in range(9):
+                    # source frame shown at timeline frame k
+                    src = int(k * sm["clean_slow_pct"] / 100 * fps_src / sm["timeline_fps"]) + 1
+                    prev = (int((k - 1) * sm["clean_slow_pct"] / 100 * fps_src / sm["timeline_fps"]) + 1
+                            if k else 0)
+                    x = 380 + k * 64
+                    rep = src == prev
+                    cc = RED if rep else okc
+                    d.rounded_rectangle([x, y - 24, x + 54, y + 24], 8,
+                                        fill=fade(mix(BG, cc, 0.28 if not rep else 0.5), a_slow),
+                                        outline=fade(cc, a_slow), width=2)
+                    text(d, (x + 27, y), str(src), fj, fade(TXT, a_slow), "mm")
+        # ---- playhead on the graph
+        ph = p_at(t)
+        if ph is not None and a_slow < 1:
+            playhead(d, GX(ph), GT - 4, GB)
+        # ---- status
+        if b0 <= t < b1:
+            status(d, 1160, False, "the speed snaps in one frame: a glitch", ab)
+        elif f0 <= t < f1:
+            status(d, 1160, True, f"the speed curves over {int(ka[2, 0] - ka[1, 0])} frames "
+                                  f"(aim {e_lo}–{e_hi})", af)
+        elif a0 <= t < a1:
+            status(d, 1160, True, "fast on the swing, eased in and out",
+                   ease((t - a0 - 1.2) / 0.3))
+        elif s0 <= t < s1:
+            k = ease((t - s0 - 1.0) / 0.3)
+            status(d, 1160, True, f"{sm['shoot_fps']} fps at {sm['clean_slow_pct']}%: "
+                                  "no repeated frames", k)
+        if t >= RULE_T:
+            _boxes.clear()
+            img = rule_card(img, t, RULE_T, rule)
+        return img
+
+    x = pad(SECS, 21)
+    for tp in (HOOK_END, f0, a0, s0):
+        place(x, pop(-27), tp)
+    for st, eased in SWEEPS:          # a soft whoosh follows the fast stretch of each sweep
+        place(x, whoosh(-34, 1.0 if eased else 0.5, 5), st + (0.8 if eased else 1.0))
+    place(x, whoosh(), RULE_T - 0.2)
+    encode(frame, SECS, finish(x, SECS), out, "w2-speedramp")
+
+
+# ===================================================== W2 POST 7: correct/grade
+def grade_scene(w=200, h=260):
+    yy, xx = np.mgrid[0:h, 0:w]
+    u, v = xx / (w - 1), yy / (h - 1)
+    rgb = np.empty((h, w, 3))
+    rgb[:] = (0.84 - 0.12 * np.clip(v / 0.62, 0, 1))[..., None]          # white wall
+    floor = v >= 0.62
+    rgb[floor] = (0.11 - 0.10 * (v[floor] - 0.62) / 0.38)[:, None]        # deep shadows
+    win = (u > 0.08) & (u < 0.42) & (v > 0.07) & (v < 0.36)
+    rgb[win] = 0.985                                                      # bright window
+    rgb[win & (np.abs(u - 0.25) < 0.012)] = 0.70
+    card = (u > 0.56) & (u < 0.88) & (v > 0.30) & (v < 0.48)
+    rgb[card] = 0.45                                                      # grey card
+    skin = ((u - 0.36) / 0.15) ** 2 + ((v - 0.78) / 0.11) ** 2 < 1
+    rgb[skin] = (0.70, 0.52, 0.42)                                        # skin tone patch
+    rgb += np.random.default_rng(4).normal(0, 0.008, rgb.shape)
+    # keep the scene in 0..1 so the black / white points map exactly onto it
+    rgb = np.clip(rgb, 0.0, 1.0)
+    return rgb, {"card": card, "win": win, "skin": skin}
+
+
+def render_grade(out, post, data):
+    hook, l_bef, l_s1, l_s2, l_s3, rule = post["on_screen_text"]
+    B, C = data["before"], data["after_correct"]
+    HOOK_END, labels, RULE_T, SECS = build_schedule(hook, [
+        ("BEFORE", "BEFORE: A LOOK ON A BAD BASE", l_bef, 0.0),
+        ("FIX", "STEP 1: CORRECT", l_s1, 0.3),
+        ("FIX", "STEP 2: BALANCE", l_s2, 0.3),
+        ("AFTER", "AFTER: STEP 3, GRADE", l_s3, 0.3)], rule)
+    (b0, b1), (c0, c1), (w0, w1), (g0, g1) = [stage_t(labels, i) for i in range(4)]
+    scene, masks = grade_scene()
+    sh, sw = scene.shape[:2]
+    L = scene.mean(axis=2)
+    gain_b, gain_c = np.array(B["rgb_gain"], float), np.array(C["rgb_gain"], float)
+
+    def params(t):
+        k1 = ease((t - c0 - 0.8) / 1.6)        # levels
+        k2 = ease((t - w0 - 0.8) / 1.6)        # balance
+        k3 = ease((t - g0 - 0.8) / 1.6)        # grade back on
+        bp = B["black_point"] + (C["black_point"] - B["black_point"]) * k1
+        wp = B["white_point"] + (C["white_point"] - B["white_point"]) * k1
+        gain = gain_b + (gain_c - gain_b) * k2
+        look = (1 - k1) if t < g0 else k3      # the look sat on the bad base; off while correcting
+        return bp, wp, gain, look, k1, k2, k3
+
+    def render(bp, wp, gain, look):
+        pct = (bp + (wp - bp) * scene) * gain
+        # look: warmer highlights (+R/-B small), slightly cooler shadows (+B small)
+        hi, lo = L ** 2, (1 - L) ** 2
+        pct[..., 0] += look * 4.0 * hi
+        pct[..., 2] += look * (-3.0 * hi + 4.0 * lo)
+        return np.clip(pct, 0, 100)
+
+    PX0, PY0 = 90, 604                 # test frame, displayed 2x (400 x 520)
+    WX0, WX1, WY0, WY1 = 520, 990, 604, 834
+    QX0, QX1, QY0, QY1 = 520, 990, 912, 1102
+
+    def scope_img(vals, cols, h_px, w_px, tint):
+        """vals: (h, w) percentages 0-100 -> waveform raster from the real pixels."""
+        bins = np.clip(np.round(vals).astype(int), 0, 100)
+        idx = (100 - bins) * cols + np.arange(cols)[None, :]
+        cnt = np.bincount(idx.ravel(), minlength=101 * cols).reshape(101, cols)
+        inten = np.clip(cnt / 5.0, 0, 1) ** 0.55
+        a = (inten[..., None] * np.array(tint, float)[None, None, :]).astype(np.uint8)
+        return Image.fromarray(a).resize((w_px, h_px), Image.BILINEAR)
+
+    fj22 = font("jb-Medium", 22)
+    fj24 = font("jb-Regular", 24)
+
+    def scope_frame(d, x0, y0, x1, y1):
+        d.rounded_rectangle([x0, y0, x1, y1], 12, fill=hexc("#0A0C12"), outline=BORDER, width=2)
+
+    def lvl_y(v, y0, y1):
+        return y1 - 10 - v / 100 * (y1 - y0 - 20)
+
+    def frame(t):
+        img = make_bg()
+        d = ImageDraw.Draw(img)
+        draw_header(d, t, hook, HOOK_END, labels)
+        bp, wp, gain, look, k1, k2, k3 = params(t)
+        pct = render(bp, wp, gain, look)
+        # luma clipping is judged on the signal before the 8-bit clip: a pixel whose
+        # luma would fall outside 0..100 is lost.  Single-channel overflow (the blue
+        # gain pushing B past 100) is reported separately on the parade.
+        raw = (bp + (wp - bp) * scene) * gain
+        Yraw = 0.2126 * raw[..., 0] + 0.7152 * raw[..., 1] + 0.0722 * raw[..., 2]
+        disp = (pct / 100 * 255).round().astype(np.uint8)
+        # what the scopes read is the rendered 8-bit frame itself
+        dv = disp.astype(float) / 255 * 100
+        Y = 0.2126 * dv[..., 0] + 0.7152 * dv[..., 1] + 0.0722 * dv[..., 2]
+        # ---- test frame
+        text(d, (PX0, 584), "test frame", fj24, MUTED, "lm")
+        img.paste(Image.fromarray(disp).resize((sw * 2, sh * 2), Image.NEAREST), (PX0, PY0))
+        d.rectangle([PX0 - 2, PY0 - 2, PX0 + sw * 2 + 1, PY0 + sh * 2 + 1], outline=BORDER, width=2)
+        for s, (fx, fy) in (("window", (0.25, 0.40)), ("white wall", (0.72, 0.16)),
+                            ("grey card", (0.72, 0.53)), ("skin", (0.36, 0.62)),
+                            ("shadows", (0.78, 0.86))):
+            cx, cy = PX0 + fx * sw * 2, PY0 + fy * sh * 2
+            tw = d.textlength(s, font=fj22)
+            d.rounded_rectangle([cx - tw / 2 - 8, cy - 15, cx + tw / 2 + 8, cy + 15], 8,
+                                fill=hexc("#11131B"))
+            text(d, (cx, cy), s, fj22, TXT, "mm")
+        a_card = env_in_out(t, w0 + 0.3, w1, 0.3, 0.3)
+        if a_card > 0:
+            ys_, xs_ = np.where(masks["card"])
+            d.rectangle([PX0 + xs_.min() * 2 - 5, PY0 + ys_.min() * 2 - 5,
+                         PX0 + xs_.max() * 2 + 7, PY0 + ys_.max() * 2 + 7],
+                        outline=fade(AMBER, a_card), width=4)
+        # ---- luma waveform
+        text(d, (WX0, 584), "luma waveform", fj24, MUTED, "lm")
+        text(d, (956, 584), "0–100", fj24, MUTED, "rm")
+        scope_frame(d, WX0, WY0, WX1, WY1)
+        WP0 = WX0 + 58                      # plot area; the 0/50/100 scale sits in the gutter
+        for v in (0, 50, 100):
+            d.line([(WP0, lvl_y(v, WY0, WY1)), (WX1 - 4, lvl_y(v, WY0, WY1))],
+                   fill=hexc("#232838"), width=1)
+        wimg = scope_img(Y, sw, WY1 - WY0 - 20 + 1, WX1 - WP0 - 12, (210, 255, 220))
+        img.paste(wimg, (WP0 + 4, WY0 + 10), Image.fromarray(np.asarray(wimg.convert("L"))))
+        for v in (0, 50, 100):
+            text(d, (WX0 + 48, lvl_y(v, WY0, WY1)), str(v), font("jb-Regular", 20), MUTED, "rm")
+        clip_frac = float(np.mean((Yraw <= 0) | (Yraw >= 100)))
+        b_clip = float(np.mean((raw[..., 2] <= 0) | (raw[..., 2] >= 100)))
+        lo, hi = float(Y.min()), float(Y.max())
+        bad = clip_frac > 0.005
+        if bad and t >= b0 + 0.6:
+            for v in (0, 100):
+                d.line([(WP0, lvl_y(v, WY0, WY1)), (WX1 - 4, lvl_y(v, WY0, WY1))], fill=RED, width=3)
+        text(d, (WX0, 862), f"luma {lo:.0f}–{hi:.0f}", fj24, TXT, "lm")
+        text(d, (956, 862), f"clipped {max(clip_frac * 100, 1):.0f}%" if bad else "not clipped",
+             font("jb-Bold", 24), RED if bad else GREEN, "rm")
+        # ---- RGB parade
+        text(d, (QX0, 892), "RGB parade", fj24, MUTED, "lm")
+        if b_clip > 0.005 and t >= b0 + 0.6:
+            text(d, (956, 892), "B clips" if bad else "B over 100: step 2",
+                 font("jb-Bold", 24), RED if bad else AMBER, "rm")
+        scope_frame(d, QX0, QY0, QX1, QY1)
+        sub_w = (QX1 - QX0 - 24 - 16) // 3
+        tints = ((255, 110, 110), (110, 255, 140), (120, 160, 255))
+        card = masks["card"]
+        cvals = [float(dv[..., c][card].mean()) for c in range(3)]
+        for c in range(3):
+            sx = QX0 + 12 + c * (sub_w + 8)
+            for v in (0, 50, 100):
+                d.line([(sx, lvl_y(v, QY0, QY1)), (sx + sub_w, lvl_y(v, QY0, QY1))],
+                       fill=hexc("#232838"), width=1)
+            pim = scope_img(dv[..., c], sw, QY1 - QY0 - 20 + 1, sub_w, tints[c])
+            img.paste(pim, (sx, QY0 + 10), Image.fromarray(np.asarray(pim.convert("L"))))
+            if a_card > 0:
+                cu = np.where(card.any(axis=0))[0]
+                yy = lvl_y(cvals[c], QY0, QY1)
+                d.line([(sx + cu.min() / sw * sub_w, yy), (sx + cu.max() / sw * sub_w, yy)],
+                       fill=fade(AMBER, a_card, under=hexc("#0A0C12")), width=4)
+        if a_card > 0:
+            dashed(d, (QX0 + 8, lvl_y(cvals[1], QY0, QY1)), (QX1 - 8, lvl_y(cvals[1], QY0, QY1)),
+                   fade(AMBER, a_card * 0.7, under=hexc("#0A0C12")), 2)
+        if t >= b0 + 0.6 and k2 < 0.5:
+            sx = QX0 + 12 + 2 * (sub_w + 8)
+            d.rounded_rectangle([sx - 3, QY0 + 4, sx + sub_w + 3, QY1 - 4], 8,
+                                outline=fade(RED, 1 - 2 * k2), width=3)
+        # grey card readout, read from the rendered frame
+        text(d, (QX0, 1128), "grey card", fj24, MUTED, "lm")
+        fb = font("jb-Bold", 24)
+        x = QX0 + 150
+        for c, nm in enumerate("RGB"):
+            s = f"{nm} {cvals[c]:.0f}"
+            text(d, (x, 1128), s, fb, mix(TXT, tints[c], 0.6), "lm")
+            x += d.textlength(s, font=fb) + 22
+        # ---- status
+        if b0 <= t < b1:
+            status(d, 1170, False, "crushed, clipped and blue", ease((t - b0 - 1.0) / 0.3))
+        elif c0 <= t < c1:
+            status(d, 1170, True, f"black point {C['black_point']}, white point {C['white_point']}",
+                   ease((t - c0 - 2.6) / 0.3))
+        elif w0 <= t < w1:
+            status(d, 1170, True, "grey card R = G = B: no cast", ease((t - w0 - 2.6) / 0.3))
+        elif g0 <= t < g1:
+            status(d, 1170, True, "now the look sits on a clean base", ease((t - g0 - 2.6) / 0.3))
+        if t >= RULE_T:
+            _boxes.clear()
+            img = rule_card(img, t, RULE_T, rule)
+        return img
+
+    x = pad(SECS, 31)
+    for tp in (HOOK_END, c0, w0, g0):
+        place(x, pop(-27), tp)
+    for tp in (c0 + 2.6, w0 + 2.6, g0 + 2.6):
+        place(x, pop(-31), tp)
+    place(x, whoosh(), RULE_T - 0.2)
+    encode(frame, SECS, finish(x, SECS), out, "w2-grade")
+
+
+# ======================================================== W2 POST 11: ducking
+def synth_voice(secs, spans, seed=5, rms_db=-21.0):
+    """Speech-like syllables: a glottal harmonic series shaped by vowel formants.
+    No recorded speech; purely synthetic tone bursts."""
+    n = int(secs * SR)
+    x = np.zeros(n)
+    rng = np.random.default_rng(seed)
+    vowels = [(730, 1090, 2440), (530, 1840, 2480), (270, 2290, 3010),
+              (570, 840, 2410), (440, 1020, 2240), (660, 1720, 2410)]
+    for a, b in spans:
+        s = a
+        while s < b - 0.08:
+            dur = min(rng.uniform(0.13, 0.27), b - s)
+            m = int(dur * SR)
+            tt = np.arange(m) / SR
+            f0 = rng.uniform(125, 165) * (1 + 0.08 * (tt / dur - 0.5) * rng.choice([-1, 1]))
+            ph = 2 * np.pi * np.cumsum(f0) / SR
+            F = vowels[rng.integers(len(vowels))]
+            syl = np.zeros(m)
+            for k in range(1, 28):
+                fk = k * f0.mean()
+                if fk > 4000:
+                    break
+                g = sum(1.0 / (1 + ((fk - Fi) / (60 + 0.06 * Fi)) ** 2) for Fi in F) / k ** 0.3
+                syl += g * np.sin(k * ph + rng.uniform(0, 6.28))
+            env = np.sin(np.pi * np.clip(tt / dur, 0, 1)) ** 1.2
+            i = int(s * SR)
+            x[i:i + m] += syl * env
+            s += dur + (rng.uniform(0.18, 0.3) if rng.random() < 0.18 else rng.uniform(0.03, 0.07))
+    on = np.zeros(n, bool)
+    for a, b in spans:
+        on[int(a * SR):int(b * SR)] = True
+    return x / np.sqrt(np.mean(x[on] ** 2)) * 10 ** (rms_db / 20)
+
+
+def synth_music(secs, seed=9, rms_db=-21.0):
+    """Original pad + plucked arpeggio on the same two chords as pad()."""
+    n = int(secs * SR)
+    tt = np.arange(n) / SR
+    x = pad(secs, seed, -26.0) * 1.0
+    arps = [(440.0, 523.25, 659.25, 523.25), (349.23, 440.0, 523.25, 440.0)]
+    k = 0
+    t0 = 0.0
+    while t0 < secs:
+        ch = arps[int(t0 // 2.0) % 2]
+        hz = ch[k % 4]
+        i = int(t0 * SR)
+        m = min(n - i, int(0.45 * SR))
+        u = tt[:m]
+        x[i:i + m] += (np.sin(2 * np.pi * hz * u) + 0.3 * np.sin(4 * np.pi * hz * u)) * \
+            np.exp(-u / 0.16) * 0.09
+        k += 1
+        t0 += 0.25
+    return x / np.sqrt(np.mean(x ** 2)) * 10 ** (rms_db / 20)
+
+
+def render_duck(out, post, data):
+    hook, l_bef, l_fix, l_fade, l_after, rule = post["on_screen_text"]
+    tl = data["timeline"]
+    spans = [tuple(s) for s in tl["A1_voice"]]
+    TMAX = float(tl["A2_music"][1])
+    DUCK = float(data["shown_duck_db"])
+    FD, FU = float(data["fade_down_s"]), float(data["fade_up_s"])
+    rng_db = data["duck_db"]
+    HOOK_END, labels, RULE_T, SECS = build_schedule(hook, [
+        ("BEFORE", "BEFORE: MUSIC AT ONE LEVEL", l_bef, 0.0),
+        ("FIX", "FIX 1: DUCK THE MUSIC", l_fix, 0.0),
+        ("FIX", "FIX 2: FADE AROUND THE WORDS", l_fade, 0.0),
+        ("AFTER", "AFTER: VOICE ON TOP", l_after, 0.0)], rule,
+        min_secs=(4.35, 3.25, 3.25, 4.95))      # BEFORE / AFTER hold one full demo play
+    (b0, b1), (f0, f1), (d0, d1), (a0, a1) = [stage_t(labels, i) for i in range(4)]
+    EX0 = spans[0][0] - FD - 0.15                 # excerpt played: around the first line
+    EX1 = spans[0][1] + FU + 0.2
+    PLAYS = [(b0 + 0.15, False), (a0 + 0.15, True)]
+    PLAY_LEN = EX1 - EX0
+
+    voice = synth_voice(TMAX, spans)
+    music = synth_music(TMAX)
+
+    def state(t):
+        k1 = ease((t - f0 - 0.5) / 1.0)            # depth 0 -> DUCK
+        k2 = ease((t - d0 - 0.5) / 1.0)            # ramps 0.02 s -> FD / FU
+        return k1, k2
+
+    def keyframes(k1, k2):
+        pts = [(0.0, 0.0)]
+        dn, up = 0.02 + (FD - 0.02) * k2, 0.02 + (FU - 0.02) * k2
+        for a, b in spans:
+            pts += [(a - dn, 0.0), (a, DUCK * k1), (b, DUCK * k1), (b + up, 0.0)]
+        pts.append((TMAX, 0.0))
+        return pts
+
+    def gain_db(s, kf):
+        xs, ys = zip(*kf)
+        return np.interp(s, xs, ys)
+
+    def peaks(sig, s0, s1, ncol):
+        edges = np.linspace(s0, s1, ncol + 1)
+        idx = (edges * SR).astype(int)
+        return np.array([np.max(np.abs(sig[idx[i]:max(idx[i + 1], idx[i] + 1)]))
+                         for i in range(ncol)]), (edges[:-1] + edges[1:]) / 2
+
+    X0, X1 = 170, 940
+
+    def X(s):
+        return X0 + s / TMAX * (X1 - X0)
+    NCOL = (X1 - X0) // 4
+    vpk, cs = peaks(voice, 0, TMAX, NCOL)
+    mpk, _ = peaks(music, 0, TMAX, NCOL)
+    ZX0, ZX1, ZY0, ZY1 = 90, 990, 866, 1130
+    zx0, zx1 = ZX0 + 30, ZX1 - 30
+
+    def ZX(s):
+        return zx0 + (s - EX0) / (EX1 - EX0) * (zx1 - zx0)
+    ZCOL = (zx1 - zx0) // 4
+    ZPB = ZY1 - 64                 # plot bottom; below it a label row the playhead never enters
+    ZLR = ZY1 - 34                 # label row centre
+    zvp, zcs = peaks(voice, EX0, EX1, ZCOL)
+    zmp, _ = peaks(music, EX0, EX1, ZCOL)
+    LANE_V, LANE_M = (640, 710), (730, 800)
+    YEL = hexc("#FFE45C")
+    PK = max(vpk.max(), mpk.max())
+
+    def lane_db_y(db):
+        y0, y1 = LANE_M
+        return y0 + 9 + (-db / 15.0) * (y1 - y0 - 18)
+
+    def zoom_db_y(db):
+        return ZY0 + 78 + (-db / 15.0) * (ZPB - ZY0 - 92)
+
+    def play_pos(t):
+        for st, fx in PLAYS:
+            if st <= t <= st + PLAY_LEN:
+                return EX0 + (t - st), fx
+        return None, None
+
+    fj24 = font("jb-Regular", 24)
+    fl = font("SemiBold", 26)
+
+    def frame(t):
+        img = make_bg()
+        d = ImageDraw.Draw(img)
+        draw_header(d, t, hook, HOOK_END, labels)
+        k1, k2 = state(t)
+        kf = keyframes(k1, k2)
+        g = 10 ** (gain_db(cs, kf) / 20)
+        # ruler
+        for s in range(0, int(TMAX) + 1):
+            d.line([(X(s), 614), (X(s), 626 if s % 2 == 0 else 620)], fill=BORDER, width=2)
+            if s % 2 == 0:
+                text(d, (X(s), 592), str(s), fj24, MUTED, "mm")
+        text(d, (90, 592), "sec", fj24, MUTED, "lm")
+        for nm, (y0, y1) in (("A1", LANE_V), ("A2", LANE_M)):
+            d.rounded_rectangle([X0 - 6, y0 - 4, X1 + 6, y1 + 4], 12, fill=hexc("#151823"))
+            text(d, (90, (y0 + y1) / 2), nm, font("jb-Regular", 28), MUTED, "lm")
+        # voice clips (A1) and music clip (A2) with waveforms from the real signals
+        for a, b in spans:
+            d.rounded_rectangle([X(a) + 1, LANE_V[0], X(b) - 1, LANE_V[1]], 10, fill=AA)
+        d.rounded_rectangle([X(0) + 2, LANE_M[0], X(TMAX) - 2, LANE_M[1]], 10, fill=AB)
+        for i, s in enumerate(cs):
+            x = X0 + 2 + i * 4
+            if any(a + 0.04 < s < b - 0.04 for a, b in spans) and not (
+                    spans[0][0] <= s < spans[0][0] + 1.4):
+                h_ = vpk[i] / PK * 30
+                mv = (LANE_V[0] + LANE_V[1]) / 2
+                d.line([(x, mv - h_), (x, mv + h_)], fill=mix(AA, DARK, 0.5), width=2)
+            if 1.4 < s < TMAX - 0.05:
+                h_ = mpk[i] * g[i] / PK * 30
+                mm_ = (LANE_M[0] + LANE_M[1]) / 2
+                d.line([(x, mm_ - h_), (x, mm_ + h_)], fill=mix(AB, DARK, 0.5), width=2)
+        text(d, (X(spans[0][0]) + 12, (LANE_V[0] + LANE_V[1]) / 2), "voice", fl, DARK, "lm")
+        text(d, (X(0) + 14, (LANE_M[0] + LANE_M[1]) / 2), "music", fl, DARK, "lm")
+        # BEFORE: words covered
+        ab = env_in_out(t, b0 + 0.8, f0 + 0.5, 0.3, 0.3)
+        if ab > 0:
+            for a, b in spans:
+                d.rectangle([X(a), LANE_M[0] - 2, X(b), LANE_M[1] + 2], outline=fade(RED, ab), width=3)
+        # volume line (rubber band) on A2
+        line = [(X(s_), lane_db_y(float(gain_db(s_, kf)))) for s_ in np.linspace(0, TMAX, 400)]
+        d.line(line, fill=DARK, width=7)
+        d.line(line, fill=YEL, width=3)
+        if k1 > 0:
+            for s_, db in kf[1:-1]:
+                diamond(d, X(s_), lane_db_y(db), 7, YEL)
+        # ---- zoom panel
+        d.rounded_rectangle([ZX0, ZY0, ZX1, ZY1], 22, fill=PANEL, outline=BORDER, width=2)
+        text(d, (ZX0 + 24, ZY0 + 30), f"zoom: {EX0:.1f}–{EX1:.1f} s", font("jb-Medium", 24), MUTED, "lm")
+        zg = 10 ** (gain_db(zcs, kf) / 20)
+        zmid = (ZY0 + 60 + ZPB) / 2
+        a_, b_ = spans[0]
+        d.rectangle([ZX(a_), ZY0 + 56, ZX(b_), ZPB], fill=mix(PANEL, AA, 0.10))
+        d.line([(ZX0 + 20, ZPB + 3), (ZX1 - 20, ZPB + 3)], fill=BORDER, width=1)
+        for i, s in enumerate(zcs):
+            x = zx0 + 2 + i * 4
+            hm = zmp[i] * zg[i] / PK * 64
+            d.line([(x, zmid - hm), (x, zmid + hm)], fill=mix(AB, PANEL, 0.35), width=2)
+            if a_ + 0.01 < s < b_ - 0.01:
+                hv = zvp[i] / PK * 64
+                d.line([(x, zmid - hv), (x, zmid + hv)], fill=mix(AA, PANEL, 0.15), width=2)
+        zl = [(ZX(s_), zoom_db_y(float(gain_db(s_, kf)))) for s_ in np.linspace(EX0, EX1, 300)]
+        d.line(zl, fill=DARK, width=8)
+        d.line(zl, fill=YEL, width=4)
+        if k1 > 0:
+            for s_, db in kf:
+                if EX0 <= s_ <= EX1:
+                    diamond(d, ZX(s_), zoom_db_y(db), 9, YEL)
+        fz = font("jb-Bold", 24)
+        text(d, (ZX(EX0) + 6, zoom_db_y(0) - 20), "0 dB", fz, YEL, "lm")
+        a_lbl = ease((t - f0 - 1.5) / 0.3) if t >= f0 else 0.0
+        if a_lbl > 0:
+            # depth label in the label row under the plot, tied to the line by a leader
+            cx = (ZX(a_) + ZX(b_)) / 2
+            dashed(d, (cx, zoom_db_y(DUCK * k1) + 8), (cx, ZLR - 18), fade(YEL, a_lbl * 0.8, PANEL), 2, 6, 6)
+            text(d, (cx, ZLR), f"{DUCK:.0f} dB (range {rng_db[0]} to {rng_db[1]})", fz,
+                 fade(YEL, a_lbl, PANEL), "mm")
+        a_dim = ease((t - d0 - 1.5) / 0.3) if t >= d0 else 0.0
+        if a_dim > 0:
+            c = fade(TXT, a_dim, PANEL)
+            yv = ZY0 + 62
+            for xa, xb, lb in ((ZX(a_ - FD), ZX(a_), f"{FD:g} s"), (ZX(b_), ZX(b_ + FU), f"{FU:g} s")):
+                d.line([(xa, ZLR - 12), (xb, ZLR - 12)], fill=c, width=2)
+                for xx in (xa, xb):
+                    d.line([(xx, ZLR - 19), (xx, ZLR - 5)], fill=c, width=2)
+                text(d, ((xa + xb) / 2, ZLR + 14), lb, fz, c, "mm")
+            text(d, (ZX(a_) + 8, yv + 10), "first word", font("jb-Regular", 22), fade(AA, a_dim, PANEL), "lm")
+            text(d, (ZX(b_) - 8, yv + 10), "last word", font("jb-Regular", 22), fade(AA, a_dim, PANEL), "rm")
+        # ---- playheads
+        s_ph, fx = play_pos(t)
+        if s_ph is not None:
+            playhead(d, X(s_ph), LANE_V[0] - 8, LANE_M[1] + 8)
+            playhead(d, ZX(s_ph), ZY0 + 104, ZPB)     # below the title / first-last-word row
+        # ---- status
+        if b0 <= t < b1:
+            status(d, 1170, False, "you hear: words buried in the music",
+                   ease((t - b0 - 1.0) / 0.3))
+        elif f0 <= t < f1:
+            status(d, 1170, True, f"music {DUCK:.0f} dB under the voice", a_lbl)
+        elif d0 <= t < d1:
+            status(d, 1170, True, f"down {FD:g} s early, up {FU:g} s late", a_dim)
+        elif a0 <= t < a1:
+            status(d, 1170, True, "you hear: the voice on top", ease((t - a0 - 0.9) / 0.3))
+        if t >= RULE_T:
+            _boxes.clear()
+            img = rule_card(img, t, RULE_T, rule)
+        return img
+
+    # ---- audio: the excerpt under the playhead is the exact timeline audio
+    n = int(SECS * SR)
+    bed = pad(SECS, 13) * duck_curve(n, [(st - 0.15, st + PLAY_LEN + 0.15) for st, _ in PLAYS], -20)
+    x = bed
+    i0, i1 = int(EX0 * SR), int(EX0 * SR) + int(PLAY_LEN * SR)
+    st_ = np.arange(i0, i1) / SR
+    k_full = keyframes(1.0, 1.0)
+    for st, fx in PLAYS:
+        mg = 10 ** (gain_db(st_, k_full) / 20) if fx else 1.0
+        clip = voice[i0:i1] + music[i0:i1] * mg
+        m = int(0.03 * SR)
+        clip[:m] *= np.linspace(0, 1, m)
+        clip[-m:] *= np.linspace(1, 0, m)
+        place(x, clip, st)
+    for tp in (f0, d0):                 # no pops on top of the two demo plays
+        place(x, pop(-27), tp)
+    place(x, whoosh(), RULE_T - 0.2)
+    encode(frame, SECS, finish(x, SECS), out, "w2-duck")
+
+
 # ------------------------------------------------------------------ driver
 CAPTION_OVERRIDES = {   # week-1 (plan_v2.json) only
     7: ("The 180-degree shutter rule, plus the reason your clips flicker under tube lights "
@@ -835,8 +1545,39 @@ def manifest(n, caption):
         f.write("\n")
 
 
+# Week-2 on-screen lines condensed to ~10-12 words so each tip reel stays within
+# the plan's 18-24 s (labels hold 0.3 s/word).  Keyed by the exact plan text, so a
+# plan that already carries short lines (or any other week) is used unchanged.
+SHORT_LINES = {
+    "before: speed jumps from 100% to 400% in one frame. the speed graph is a cliff":
+        "before: the speed jumps 100% to 400% in one frame",
+    "fix: drag the keyframes apart and ease them, so the speed curves up over ~8–12 frames":
+        "fix: pull the keyframes apart, ease the ramp over 8–12 frames",
+    "put the fast part on the action (the swing, the turn, the jump), not on the still bits":
+        "put the fast part on the action, not on the still bits",
+    "going slow too? shoot at 60 fps so 50% on a 30 fps timeline stays smooth":
+        "going slow? shoot 60 fps for a smooth 50% on 30 fps",
+    "before: a look on top of a bad base. the waveform is crushed at the bottom and the blue channel sits high":
+        "before: a look on a bad base. blacks crushed, blue sits high",
+    "step 1, correct: lift the blacks just above 0 and keep the highlights below 100. nothing clipped":
+        "step 1: lift blacks above 0, highlights below 100. luma not clipped",
+    "step 2, balance: line up the RGB parade on something white or grey. the colour cast is gone":
+        "step 2: line up R, G and B on the grey card",
+    "step 3, grade: now add the look, warmer highlights, slightly cooler shadows, by eye":
+        "step 3: now add the look by eye. warm highs, cool shadows",
+    "can't hear the voice over your music? turn your sound on.":
+        "can't hear the voice over your music? sound on.",
+    "before: the music sits at the same level all the way through and covers the words":
+        "before: the music stays at one level and covers the words",
+    "fade it down ~0.3 s before the first word and back up ~0.5 s after the last":
+        "fade down ~0.3 s before the words, up ~0.5 s after",
+}
+
+
 def pick_renderer(post):
     """Choose the drawing function from the post's data keys (plan-agnostic)."""
+    if not IS_V2:
+        post = dict(post, on_screen_text=[SHORT_LINES.get(s, s) for s in post["on_screen_text"]])
     data = json.loads(post["data"]) if isinstance(post["data"], str) else post["data"]
     if "j_cut" in data:
         return lambda out: render_jl(out)

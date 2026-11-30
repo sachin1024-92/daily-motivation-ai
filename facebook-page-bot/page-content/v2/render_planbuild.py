@@ -35,7 +35,8 @@ PLAN_FILE = os.environ.get("PLAN_FILE", "plan_v2.json")
 PLAN_PATH = os.path.join(PC, os.path.basename(PLAN_FILE))
 PLAN_VER = os.path.splitext(os.path.basename(PLAN_FILE))[0].replace("plan_", "")  # "v2", "v3", ...
 WEEK1 = PLAN_VER == "v2"  # the per-post HEADERS / CAPTION_FIXES / TEXT_FIXES below are week-1 only
-OUT = os.path.join(PC, PLAN_VER, "housebuilder")
+# OUT_DIR overrides the output root (default page-content/<plan version>, i.e. v2/ for plan_v2.json).
+OUT = os.path.join(os.environ.get("OUT_DIR") or os.path.join(PC, PLAN_VER), "housebuilder")
 W, H, FPS = 1080, 1920, 30
 
 FONT_DIR = "/usr/share/fonts/opentype/inter/"
@@ -82,6 +83,22 @@ CAPTION_FIXES = {
     # the passage does not reach the kitchen/dining/foyer/parking, so "every room" was inaccurate
     8: [("one 4 ft passage reaches every room", "one 4 ft passage links the living room, all 3 bedrooms and the common bath")],
 }
+# week 1: posts whose published caption has the Vastu sentence before the cost sentence
+VASTU_NOTE_EARLY = {10}
+# caption edits for later weeks, keyed by plan version
+CAPTION_FIXES_BY_VER = {
+    "v3": {
+        # wardrobe + store sit at the rear behind the bedrooms, so dropping them can't enlarge the front living room
+        2: [("Would you give up the wardrobe and store for a bigger living room?",
+             "Would you give up the wardrobe and store for bigger bedrooms, or keep the storage?")],
+    },
+}
+# short in-plan names for rooms too small for their full name (the table always carries the full name)
+ABBR = {"Wardrobe": "Wdr", "Store": "Str", "Pooja": "Pj", "Utility": "Utl", "Utility / Store": "Utl",
+        "Wash Area": "Wash", "Toilet 2": "WC", "Attached Toilet": "WC", "Common Toilet": "WC",
+        "Passage": "Psg", "Passage 2": "Psg", "Foyer": "Fyr", "Staircase": "Stair", "Sit-out": "S/O",
+        "Bedroom 2": "Bed 2", "Bedroom 3": "Bed 3", "Master Bedroom": "Master", "Guest Bedroom": "Guest",
+        "Car Parking": "Car", "Study": "Std", "Living + Dining": "L+D"}
 # on-screen text edits (index into on_screen_text)
 TEXT_FIXES = {
     10: {0: "Only 16 ft wide inside. A compact 2BHK. Watch.",
@@ -217,6 +234,14 @@ def validate_strict(d):
                 st.append(z)
     errs += [f"{n} not reachable from the road" for n in rooms if n not in seen]
     return errs
+
+
+def inner_toilets(d):
+    """Toilets with no edge on the buildable boundary (no outside wall for a window)."""
+    sb, Wp, Dp = d["setbacks_ft"], d["plot_w_ft"], d["plot_d_ft"]
+    return [n for n, x, y, w, h in d["rooms"] if rtype(n) == "toilet" and not (
+        abs(x - sb["sides"]) < EPS or abs(x + w - (Wp - sb["sides"])) < EPS
+        or abs(y - sb["front"]) < EPS or abs(y + h - (Dp - sb["rear"])) < EPS)]
 
 
 # --------------------------------------------------------------------------- geometry
@@ -412,6 +437,7 @@ class Reel:
         self._bg()
         self.dummy = ImageDraw.Draw(Image.new("RGB", (8, 8)))
         self._label_cache = {}
+        self._no_leader = set()
         self._leaders = self._layout_leaders()
         if self.variant:
             self.before_plan = self._before_plan()
@@ -463,6 +489,12 @@ class Reel:
         foot += " Varies by city. Setbacks/FAR per local bye-laws."
         if vastu:
             foot += " Vastu = convention."
+        self.inner_toilets = inner_toilets(self.d)
+        if self.inner_toilets:
+            foot += " Inner toilets need a ventilation duct."
+        self.ground_only = bool(self.d.get("first_floor_note"))
+        if self.ground_only:
+            foot += " Ground floor only; first floor not shown or costed."
         self.foot = foot
         # sanity: cost range must equal area x rate
         assert abs(A * RATE[0] / 1e5 - lo) < 0.06 and abs(A * RATE[1] / 1e5 - hi_) < 0.06, (A, lo, hi_)
@@ -498,7 +530,8 @@ class Reel:
         (kind "n" = name, "d" = dims), or None.  Dims are never smaller than DIM_MIN px: when name +
         dims can't fit, the label falls back to the name alone (the closing table carries the dims).
         """
-        key = (name, int(wpx), int(hpx), names_only)
+        abbr_ok = names_only or name in self._no_leader  # full-size plan: a leader line beats an abbreviation
+        key = (name, int(wpx), int(hpx), names_only, abbr_ok)
         if key in self._label_cache:
             return self._label_cache[key]
         res = None
@@ -506,6 +539,16 @@ class Reel:
             res = self._fit(name, dims, wpx, hpx)
         if res is None:
             res = self._fit(name, None, wpx, hpx)
+        if res is None and abbr_ok and name in ABBR:  # e.g. a 4x4 wardrobe: "Wdr" (smaller floor in the shrunk table-phase plan)
+            ab, floor = ABBR[name], (12 if names_only else 16)
+            for size in range(26, floor - 1, -1):
+                nf = font(SB, size)
+                if tw(self.dummy, ab, nf) <= 0.86 * wpx and size * 1.2 <= 0.86 * hpx:
+                    res = [(ab, nf, "n")]
+                    break
+                if hpx > 1.4 * wpx and tw(self.dummy, ab, nf) <= 0.86 * hpx and size * 1.3 <= 0.86 * wpx:
+                    res = ("rot", ab, nf)  # narrow passage: rotated
+                    break
         self._label_cache[key] = res
         return res
 
@@ -582,6 +625,7 @@ class Reel:
             pref = "L" if x + w / 2 < Wp / 2 else "R"
             sides = [s_ for s_ in (pref, "R" if pref == "L" else "L") if self._leader_clear(r, s_)]
             if not sides:
+                self._no_leader.add(n)  # no clear path out: fall back to an in-room abbreviation
                 continue
             side = sides[0]
             cx, cy = xf.P(x + w / 2, y + h / 2)
@@ -723,7 +767,9 @@ class Reel:
         if compass_alpha > 0:
             cs = self.d["compass_on_screen"]
             r = 38
-            cx, cy = x1 + 82, y0 + 64
+            f = font(BOLD, 22)
+            lw_r = tw(d, cs["right"], f)
+            cx, cy = min(x1 + 82, SAFE_X1 - (r + 17) - lw_r / 2 - 2), y0 + 64  # right letter stays inside x<=960
             c = lerpc(BG, INK, compass_alpha)
             ca = lerpc(BG, ACCENT, compass_alpha)
             d.ellipse([cx - r, cy - r, cx + r, cy + r], outline=c, width=2)
@@ -998,15 +1044,25 @@ class Reel:
             d.text((72, ys), self.sum1, font=font(BOLD, 36), fill=lerpc(BG, INK, k2))
             d.text((72, ys + 48), self.sum2, font=font(EXB, 58), fill=lerpc(BG, ACCENT, k2))
             f2 = font(SB, 26)
-            sub = "construction only"
-            d.text((72 + tw(d, self.sum2, font(EXB, 58)) + 18, ys + 78), sub, font=f2, fill=lerpc(BG, MUTED, k2))
+            sx = 72 + tw(d, self.sum2, font(EXB, 58)) + 18
+            if self.ground_only:  # duplex: the estimate covers the drawn ground floor only
+                d.text((sx, ys + 50), "ground floor only", font=f2, fill=lerpc(BG, ACCENT, k2))
+            d.text((sx, ys + 78), "construction only", font=f2, fill=lerpc(BG, MUTED, k2))
         k3 = ease_io((u - 1.8) / 0.4)
         if k3 > 0:
-            ff = font(REG, 23)
-            yy = max(self.small.bottom + 60, y) + 28 + 128
-            for ln in wrap(d, self.foot, ff, SAFE_X1 - SAFE_X0):
+            y0 = max(self.small.bottom + 60, y) + 28 + 128
+            size = 23
+            while True:
+                ff = font(REG, size)
+                lines = wrap(d, self.foot, ff, SAFE_X1 - SAFE_X0)
+                lh = round(size * 1.26)
+                if y0 + len(lines) * lh <= SAFE_Y1 or size <= 20:
+                    break
+                size -= 1
+            yy = y0
+            for ln in lines:
                 d.text((72, yy), ln, font=ff, fill=lerpc(BG, MUTED, k3))
-                yy += 29
+                yy += lh
             self.foot_bottom = yy
 
     # ---------------------------------------------------------------- full frame
@@ -1092,7 +1148,11 @@ class Reel:
         img = self._grain(img, t)
         if tl >= 22.5:
             a = clamp((tl - 22.5) / 0.5)
-            img = Image.blend(img, self.first_frame, a)
+            blank = self._grain(self.bgimg.copy(), t)
+            if a < 0.5:
+                img = Image.blend(img, blank, ease_io(a / 0.5))
+            else:
+                img = Image.blend(blank, self.first_frame, ease_io((a - 0.5) / 0.5))
         return img
 
     def _room_caption(self, d, tl, t):
@@ -1198,15 +1258,25 @@ class Reel:
 # --------------------------------------------------------------------------- captions + main
 def final_caption(n, post):
     cap = post["caption"]
-    for old, new in (CAPTION_FIXES.get(n, []) if WEEK1 else []):
+    fixes = CAPTION_FIXES if WEEK1 else CAPTION_FIXES_BY_VER.get(PLAN_VER, {})
+    for old, new in fixes.get(n, []):
         assert old in cap, (n, old)
         cap = cap.replace(old, new)
     body, tags = cap.rsplit("\n\n", 1)
-    vastu = "vastu" in post["title"].lower()
+    # same test as Reel._captions: Vastu in the title or in any on-screen line
+    vastu = "vastu" in post["title"].lower() or any("vastu" in t.lower() for t in post["on_screen_text"])
+    vs = "Vastu placements are shown as a convention."
+    early = WEEK1 and n in VASTU_NOTE_EARLY
     note = ("Indicative plan, not a construction drawing: setbacks and FAR vary by city, so check local bye-laws. "
-            "The cost on the last frame is a construction-only range (₹1,800–2,800/sq ft, 2026).")
-    if vastu:
-        note += " Vastu placements are shown as a convention."
+            + (vs + " " if vastu and early else "")
+            + "The cost on the last frame is a construction-only range (₹1,800–2,800/sq ft, 2026).")
+    if vastu and not early:
+        note += " " + vs
+    d = json.loads(post["data"])
+    if d.get("first_floor_note"):
+        note = note.replace("construction-only range", "construction-only range for the ground floor only")
+    if not WEEK1 and inner_toilets(d):  # week 1 captions stay byte-identical to the committed manifests
+        note += " Toilets without an outside wall need a ventilation duct."
     return f"{body}\n\n{note}\n\n{tags}"
 
 
