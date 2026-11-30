@@ -1,11 +1,19 @@
-"""4KEdits: ANIMATED TIP REELS (posts 1, 7, 11) from plan_v2.json pages[1].
+"""4KEdits: ANIMATED TIP REELS (posts 1, 7, 11) from a plan file's pages[1].
 
-    python3 render_4k_tips.py          # all three
+    python3 render_4k_tips.py          # every tip post in the plan
     python3 render_4k_tips.py 7        # only some posts
+    PLAN_FILE=../plan_v3.json OUT_DIR=../v3 python3 render_4k_tips.py   # week 2
+
+The drawing function is picked from each post's data keys.
+Week 1 (plan_v2.json, default -> v2/4kedits/):
 
   1  J-cut vs L-cut shown on a drawn timeline
   7  shutter rule (180 deg) and indoor flicker under 50 Hz mains
  11  the click at a hard audio cut, fixed by a short crossfade
+Week 2 (plan_v3.json):
+  1  speed ramps: the speed-graph cliff vs eased keyframes, plus 60 fps for slow-mo
+  7  correct first, then grade: test frame + luma waveform + RGB parade (computed)
+ 11  ducking music under a (synthesised) voice with a keyframed volume line
 
 Structure per render_spec: hook (diagram already visible) -> BEFORE (red) ->
 FIX step by step -> AFTER (green check) -> one-line rule card -> crossfade loop.
@@ -28,8 +36,12 @@ from PIL import Image, ImageDraw, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PC = os.path.dirname(HERE)
-OUT = os.path.join(HERE, "4kedits")
-PLAN = os.path.join(PC, "plan_v2.json")
+REPO = os.path.dirname(os.path.dirname(PC))
+# PLAN_FILE / OUT_DIR let the same renderer produce later weeks; defaults keep
+# the week-1 behaviour (plan_v2.json -> v2/4kedits/).
+PLAN = os.path.abspath(os.environ.get("PLAN_FILE") or os.path.join(PC, "plan_v2.json"))
+OUT_ROOT = os.path.abspath(os.environ.get("OUT_DIR") or HERE)
+OUT = os.path.join(OUT_ROOT, "4kedits")
 W, H, FPS, SR = 1080, 1920, 30, 48000
 SAFE_X0, SAFE_X1, SAFE_Y0, SAFE_Y1 = 72, 960, 270, 1250
 
@@ -285,6 +297,9 @@ def write_wav(path, x):
         w.writeframes(st.tobytes())
 
 
+LOOP_OUT, LOOP_XF = 0.3, 0.4
+
+
 def encode(frame_fn, secs, audio, out, tag):
     nframes = int(round(secs * FPS))
     with tempfile.TemporaryDirectory() as td:
@@ -302,12 +317,17 @@ def encode(frame_fn, secs, audio, out, tag):
         for i in range(nframes):
             img = frame_fn(i / FPS)
             check_safe(f"{tag} t={i / FPS:.2f}")
-            img = add_grain(img, i)
             if i == 0:
-                first = img
+                first = add_grain(img, i)
             rem = (nframes - 1 - i) / FPS
-            if rem < 0.4:
-                img = Image.blend(img, first, 1 - rem / 0.4)
+            # Loop: first fade the closing card (and everything under it) out to the
+            # plain background, THEN fade the hook frame in, so no two text layers
+            # are ever on screen together in the final ~0.7 s.
+            if LOOP_XF <= rem < LOOP_XF + LOOP_OUT:
+                img = Image.blend(img, make_bg(), ease((LOOP_XF + LOOP_OUT - rem) / LOOP_OUT))
+            img = add_grain(img, i) if i else first
+            if rem < LOOP_XF:
+                img = Image.blend(add_grain(make_bg(), i), first, ease(1 - rem / LOOP_XF))
             p.stdin.write(img.tobytes())
         p.stdin.close()
         if p.wait():
@@ -797,31 +817,54 @@ def render_click(out):
 
 
 # ------------------------------------------------------------------ driver
-CAPTION_OVERRIDES = {
+CAPTION_OVERRIDES = {   # week-1 (plan_v2.json) only
     7: ("The 180-degree shutter rule, plus the reason your clips flicker under tube lights "
         "in India (50 Hz mains, so many lamps pulse 100 times a second). Not every light "
         "flickers, but cheap tube lights and LEDs often do.\n\nwhat fps do you shoot at most?"
         "\n\n#videoediting #filmmakingtips #cinematography"),
 }
+IS_V2 = os.path.basename(PLAN) == "plan_v2.json"
 
 
 def manifest(n, caption):
     nn = f"{n:02d}"
+    rel = os.path.relpath(os.path.join(OUT, f"{nn}.mp4"), REPO)
     with open(os.path.join(OUT, f"{nn}.json"), "w") as f:
-        json.dump({"page": "4kedits", "n": n, "type": "reel",
-                   "file": f"facebook-page-bot/page-content/v2/4kedits/{nn}.mp4",
+        json.dump({"page": "4kedits", "n": n, "type": "reel", "file": rel,
                    "caption": caption}, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+
+
+def pick_renderer(post):
+    """Choose the drawing function from the post's data keys (plan-agnostic)."""
+    data = json.loads(post["data"]) if isinstance(post["data"], str) else post["data"]
+    if "j_cut" in data:
+        return lambda out: render_jl(out)
+    if "mains_hz_india" in data:
+        return lambda out: render_shutter(out)
+    if "crossfade_frames" in data:
+        return lambda out: render_click(out)
+    if "keyframes" in data.get("before", {}):
+        return lambda out: render_speedramp(out, post, data)
+    if "after_correct" in data:
+        return lambda out: render_grade(out, post, data)
+    if "duck_db" in data:
+        return lambda out: render_duck(out, post, data)
+    raise SystemExit(f"no renderer for tip post: {post['title']}")
 
 
 def main(which):
     os.makedirs(OUT, exist_ok=True)
     posts = json.load(open(PLAN))["pages"][1]["posts"]
-    fns = {1: render_jl, 7: render_shutter, 11: render_click}
+    if not which:
+        which = [i + 1 for i, p in enumerate(posts) if p["format"] == "ANIMATED TIP REEL"]
     for n in which:
-        fns[n](os.path.join(OUT, f"{n:02d}.mp4"))
-        manifest(n, CAPTION_OVERRIDES.get(n, posts[n - 1]["caption"]))
+        post = posts[n - 1]
+        pick_renderer(post)(os.path.join(OUT, f"{n:02d}.mp4"))
+        cap = CAPTION_OVERRIDES.get(n) if IS_V2 else None
+        manifest(n, cap or post["caption"])
         print("done", n, flush=True)
 
 
 if __name__ == "__main__":
-    main([int(a) for a in sys.argv[1:]] or [1, 7, 11])
+    main([int(a) for a in sys.argv[1:]])

@@ -48,7 +48,7 @@
      "title": "Car parking inside the plot: the sizes that actually fit",
      "on_screen_text": [
       "Title: Planning a car bay? Measure the car, then add the doors.",
-      "Diagram (to scale, top view): hatchback ≈ 12'–13' × 5'6\" · compact SUV (sub-4 m) ≈ 13' × 5'11\" · mid-size SUV ≈ 14'6\"–15'6\" × 6'–6'3\"",
+      "Diagram (to scale, top view): hatchback ≈ 12'–13' × 5'6\" · compact SUV (sub-4 m) ≈ 13' × 5'9\"–5'11\" · mid-size SUV ≈ 14'6\"–15'6\" × 6'–6'3\"",
       "Bay rule of thumb: car width + ~2'6\" for the driver's door + ~1'6\" on the other side ≈ 10 ft wide",
       "Commonly cited minimum bay: 2.5 m × 5 m (≈ 8'2\" × 16'5\"). Practical covered bay with walls: 10' × 18'",
       "Two-wheeler: about 3' × 7' per bike · gate: 10–12 ft clear for a car",
@@ -93,11 +93,11 @@
       "L-shaped: ≈ 10' × 10' corner, one mid landing · the space under the corner works as storage",
       "Dog-leg (U): ≈ 7'6\" × 10'6\" · two flights side by side · the most compact main stair in Indian homes",
       "Spiral: ≈ 5'–6' diameter · fine for terrace access, hard for elders and furniture; check if your authority accepts it as the main stair",
-      "Rules strip (commonly cited): riser ≤ 19 cm (≈7.5\") · tread ≥ 25 cm (≈10\") · headroom ≥ 2.1–2.2 m (≈6'11\"–7'3\") · width 3 ft minimum, 3'6\"–4' comfortable",
-      "Footer: Sizes drawn for 10 ft floor to floor (18 risers of ≈6.7\", 10\" treads); at 11 ft it takes ~20 risers, so add ~1'8\" to a straight run. Your bye-laws and structural engineer decide the final design."
+      "Rules strip (commonly cited): riser ≤ 19 cm (≈7.5\") · tread ≥ 25 cm (≈10\") · headroom ≥ 2.1–2.2 m (≈6'11\"–7'3\") · width ≈ 3–3'3\" minimum (0.9–1.0 m, varies by bye-law), 3'6\"–4' comfortable",
+      "Footer: Sizes drawn for 10 ft floor to floor (e.g. 9'6\" ceiling + slab; 18 risers of ≈6.7\", 10\" treads). With a 10 ft ceiling (≈10'6\"–11' floor to floor) it takes ~19–20 risers, so add ~10\"–1'8\" to a straight run. Your bye-laws and structural engineer decide the final design."
      ],
      "caption": "A stair can take anywhere from a 6 ft circle to a 17–19 ft strip of your floor plan. Here's what each type needs for a typical 10–11 ft floor-to-floor height.\n\nStraight, L-shaped, dog-leg or spiral: which one does your house have, and would you choose it again?\n\n#staircasedesign #houseplan #homeconstruction",
-     "data": "{\"floor_to_floor_ft\": [10, 11], \"footprints_drawn_for_ft\": 10, \"risers\": [18, 20], \"riser_in\": [6.67, 6.6], \"extra_for_11ft\": \"2 more risers/treads: about 1'8\\\" longer straight run, about 10\\\" longer per dog-leg flight\", \"tread_in\": 10, \"flight_width_ft\": 3.5, \"types\": [[\"Straight\", \"3'6\\\" x 14' run + 3' landing\", \"17 treads x 10 in = 14'2\\\"\"], [\"L-shaped\", \"about 10' x 10' corner\", \"8 treads + 3'6\\\" landing + 8 treads\"], [\"Dog-leg\", \"about 7'6\\\" x 10'6\\\"\", \"2 x (8 treads = 6'8\\\") + 3'6\\\" landing; 2 flights of 3'6\\\" + small gap\"], [\"Spiral\", \"5'-6' diameter\", \"secondary use; steep narrow inner treads\"]], \"rules_commonly_cited\": {\"riser_max_cm\": 19, \"tread_min_cm\": 25, \"headroom_min_m\": [2.1, 2.2], \"width_min_ft\": 3, \"width_comfortable_ft\": [3.5, 4]}, \"confidence\": \"NBC-style residential figures as commonly reproduced; local bye-laws vary\"}"
+     "data": "{\"floor_to_floor_ft\": [10, 11], \"footprints_drawn_for_ft\": 10, \"risers\": [18, 19, 20], \"riser_in\": [6.67, 6.63, 6.6], \"tread_in\": 10, \"flight_width_ft\": 3.5, \"types\": [[\"Straight\", \"3'6\\\" x 14' run + 3' landing\", \"17 treads x 10 in = 14'2\\\"\"], [\"L-shaped\", \"about 10' x 10' corner\", \"8 treads + 3'6\\\" landing + 8 treads\"], [\"Dog-leg\", \"about 7'6\\\" x 10'6\\\"\", \"2 x (8 treads = 6'8\\\") + 3'6\\\" landing; 2 flights of 3'6\\\" + small gap\"], [\"Spiral\", \"5'-6' diameter\", \"secondary use; steep narrow inner treads\"]], \"rules_commonly_cited\": {\"riser_max_cm\": 19, \"tread_min_cm\": 25, \"headroom_min_m\": [2.1, 2.2], \"width_min_ft\": [3, 3.25], \"width_min_m\": [0.9, 1.0], \"width_min_note\": \"varies by bye-law; NBC 2016 gives 1.0 m for residential, lower allowed for some low-rise row houses\", \"width_comfortable_ft\": [3.5, 4]}, \"confidence\": \"NBC-style residential figures as commonly reproduced; local bye-laws vary\", \"footprints_drawn_for_note\": \"10 ft floor to floor, e.g. 9'6\\\" ceiling + slab; a 10 ft ceiling + 5-6 in slab gives 10'6\\\"-11' (see post 13)\", \"extra_for_10_5_to_11ft\": \"1-2 more risers/treads: about 10 in to 1'8\\\" longer straight run, about 5-10 in longer per dog-leg flight\"}"
     },
     {
      "format": "PLAN-BUILD REEL",
@@ -375,7 +375,7 @@
       "free space · 0 bytes",
       "end text: delete renders_old? (you might need it.)"
      ],
-     "caption": "you will not delete renders_old. you might need it. you have never opened it.\n\nwhat's the oldest project still sitting on your drive?\n\n#editorlife #videoeditor #relatable",
+     "caption": "you will not delete renders_old. you might need it. you have never opened it.\n\nwhat's the oldest project still sitting on your drive?\n\n#editorlife #videoeditor #videoeditorproblems",
      "data": "{\"variant\": \"file-list\", \"panel_path\": \"~/drive\", \"headline\": [\"you need 3 GB to export\", \"the final. your 4 TB drive:\"], \"headline_tokens\": [\"3 GB\", \"4 TB\"], \"right_column_label\": \"size\", \"row_interval_s\": 1.2, \"punchline_row_index\": 5, \"clock_sequence\": [\"used 0.8 TB\", \"used 1.6 TB\", \"used 2.9 TB\", \"used 3.4 TB\", \"used 4.0 TB\", \"used 4.0 TB\"], \"header_readout_note\": \"clock_sequence holds the header readout (used space) instead of a time\", \"check\": \"812 + 788 + 1300 + 496 + 604 = 4000 GB\", \"end_text\": [\"delete renders_old?\", \"(you might need it.)\"]}"
     },
     {
@@ -435,7 +435,7 @@
       "i promised the edit by friday. it's friday, 11:52 pm, and i'm still choosing a font.",
       "i've tried 46 fonts. i'm going back to the first one."
      ],
-     "caption": "the first font was right. it's always the first font.\n\ndo you keep a go-to font list, or start the search from zero every project?\n\n#editorlife #videoeditor #latenight",
+     "caption": "the first font was right. it's always the first font.\n\ndo you keep a go-to font list, or start the search from zero every project?\n\n#editorlife #videoeditor #postproduction",
      "data": "{\"bg_accent\": \"#14213D\", \"accent_tokens\": [\"11:52 pm\", \"46 fonts\"], \"voice\": \"i-confessional\"}"
     },
     {
@@ -481,7 +481,7 @@
       "i hit the render at 2 am, set 3 alarms and told myself i'd only nap for 20 minutes.",
       "i woke up at 9 am. it stopped at 2%."
      ],
-     "caption": "3 alarms. 0 heard. 1 render at 2%.\n\nhow long did your worst failed render sit there before you noticed?\n\n#editorlife #videoediting #latenight",
+     "caption": "3 alarms. 0 heard. 1 render at 2%.\n\nhow long did your worst failed render sit there before you noticed?\n\n#editorlife #videoediting #videoeditorproblems",
      "data": "{\"bg_accent\": \"#0F3A3F\", \"accent_tokens\": [\"2 am\", \"20 minutes\", \"3 alarms\", \"9 am\", \"2%\"], \"voice\": \"i-confessional\"}"
     },
     {
@@ -498,7 +498,7 @@
       "i spent 3 hours syncing 40 clips to the audio by hand, one clap at a time.",
       "then i found the auto-sync button. it took 4 seconds."
      ],
-     "caption": "3 hours by hand. 4 seconds by button. at least the claps lined up perfectly.\n\nwhat's a feature you found way too late?\n\n#editorlife #videoediting #latenight",
+     "caption": "3 hours by hand. 4 seconds by button. at least the claps lined up perfectly.\n\nwhat's a feature you found way too late?\n\n#editorlife #videoediting #postproduction",
      "data": "{\"bg_accent\": \"#3D1620\", \"accent_tokens\": [\"3 hours\", \"40 clips\", \"4 seconds\"], \"voice\": \"i-confessional\"}"
     }
    ]
