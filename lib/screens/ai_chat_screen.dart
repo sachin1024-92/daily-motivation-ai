@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:momentum/services/coach_service.dart';
 
 class AIChatScreen extends StatefulWidget {

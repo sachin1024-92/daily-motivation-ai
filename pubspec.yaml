@@ -6,19 +6,22 @@ publish_to: 'none'
 version: 1.0.0+1
 
 environment:
-  sdk: '>=3.3.0 <4.0.0'
+  sdk: ^3.14.0
 
 dependencies:
   flutter:
     sdk: flutter
-  flutter_riverpod: ^2.5.1
+  material_ui: ^1.11.1
+  flutter_riverpod: ^2.6.1
   shared_preferences: ^2.2.3
-  intl: ^0.19.0
+  intl: ^0.20.3
   http: ^1.2.1
-  cupertino_icons: ^1.0.6
-  flutter_local_notifications: ^17.2.4
-  timezone: ^0.9.4
-  flutter_timezone: ^3.0.1
+  cupertino_icons: ^2.0.0
+  flutter_local_notifications: ^22.3.3
+  timezone: ^0.11.2
+  flutter_timezone: ^5.1.1
+  package_info_plus: ^10.2.2
+  url_launcher: ^6.3.3
 
   # Firebase (uncomment and configure when ready)
   # firebase_core: ^3.2.0
@@ -28,7 +31,7 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  flutter_lints: ^4.0.0
+  flutter_lints: ^6.0.0
 
 flutter:
   uses-material-design: true

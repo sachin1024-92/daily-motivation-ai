@@ -1,8 +1,11 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:momentum/config/brand.dart';
 import 'package:momentum/main.dart';
+import 'package:momentum/providers/app_info_provider.dart';
 import 'package:momentum/providers/reminders_provider.dart';
 import 'package:momentum/screens/settings_screen.dart';
 import 'package:momentum/services/reminder_planner.dart';
@@ -20,12 +23,14 @@ void main() {
     WidgetTester tester,
     FakeReminderScheduler scheduler, {
     Map<String, Object> saved = const {},
+    List<Override> overrides = const [],
   }) async {
     SharedPreferences.setMockInitialValues(saved);
     await tester.pumpWidget(ProviderScope(
       overrides: [
         reminderSchedulerProvider.overrideWithValue(scheduler),
         reminderClockProvider.overrideWithValue(() => now),
+        ...overrides,
       ],
       child: const MomentumApp(),
     ));
@@ -263,5 +268,81 @@ void main() {
         ThemeMode.dark);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getBool('isDarkMode'), isTrue);
+  });
+
+  group('About', () {
+    late List<Uri> opened;
+    late bool browserOpens;
+
+    setUp(() {
+      opened = [];
+      browserOpens = true;
+      PackageInfo.setMockInitialValues(
+        appName: Brand.appName,
+        packageName: Brand.applicationId,
+        version: '1.2.3',
+        buildNumber: '45',
+        buildSignature: '',
+      );
+    });
+
+    /// Opens Settings with links recorded instead of opened, and scrolls
+    /// down to the About section.
+    Future<void> openAbout(WidgetTester tester) async {
+      await openSettings(tester, FakeReminderScheduler(), overrides: [
+        linkOpenerProvider.overrideWithValue((url) async {
+          opened.add(url);
+          return browserOpens;
+        }),
+      ]);
+      await tester.scrollUntilVisible(
+        find.text('Terms of use'),
+        100,
+        scrollable: find.descendant(
+            of: find.byType(SettingsScreen),
+            matching: find.byType(Scrollable)),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('shows the app name, version and policy links',
+        (tester) async {
+      await openAbout(tester);
+
+      expect(find.text('About'), findsOneWidget);
+      expect(find.widgetWithText(ListTile, Brand.appName), findsOneWidget);
+      expect(find.text('Version 1.2.3 (45)'), findsOneWidget);
+      expect(find.widgetWithText(ListTile, 'Privacy policy'), findsOneWidget);
+      expect(find.widgetWithText(ListTile, 'Terms of use'), findsOneWidget);
+      expect(opened, isEmpty);
+    });
+
+    testWidgets('privacy policy and terms open the website pages',
+        (tester) async {
+      await openAbout(tester);
+
+      await tester.tap(find.text('Privacy policy'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Terms of use'));
+      await tester.pumpAndSettle();
+
+      expect(opened, [
+        Uri.parse('https://sachin1024-92.github.io/momentum/privacy.html'),
+        Uri.parse('https://sachin1024-92.github.io/momentum/terms.html'),
+      ]);
+      expect(find.byType(SnackBar), findsNothing);
+    });
+
+    testWidgets('says where the page is when no browser opens it',
+        (tester) async {
+      browserOpens = false;
+      await openAbout(tester);
+
+      await tester.tap(find.text('Privacy policy'));
+      await tester.pumpAndSettle();
+
+      expect(opened, [Uri.parse(Brand.privacyUrl)]);
+      expect(find.text(linkFailedMessage(Brand.privacyUrl)), findsOneWidget);
+    });
   });
 }

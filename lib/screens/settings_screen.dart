@@ -1,16 +1,23 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:momentum/config/brand.dart';
 import 'package:momentum/models/reminder_settings.dart';
+import 'package:momentum/providers/app_info_provider.dart';
 import 'package:momentum/providers/reminder_settings_provider.dart';
 import 'package:momentum/providers/reminders_provider.dart';
 import 'package:momentum/providers/theme_provider.dart';
 import 'package:momentum/services/reminder_planner.dart';
 
 const permissionDeniedMessage =
-    'Notifications are blocked for Momentum. To get reminders, allow '
-    "them in your phone's Settings > Apps > Momentum > Notifications.";
+    'Notifications are blocked for ${Brand.appName}. To get reminders, allow '
+    "them in your phone's Settings > Apps > ${Brand.appName} > "
+    'Notifications.';
 const remindersUnavailableMessage =
     "Reminders aren't available on this device.";
+
+/// Shown when no app on the phone could open a policy page.
+String linkFailedMessage(String url) =>
+    "Couldn't open a browser. The page is at $url";
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -68,6 +75,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Widget build(BuildContext context) {
     final settings = ref.watch(reminderSettingsProvider);
     final themeMode = ref.watch(themeProvider);
+    final version = ref.watch(appVersionProvider).valueOrNull;
     final warning = _warning(settings);
 
     return Scaffold(
@@ -126,9 +134,40 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             value: themeMode == ThemeMode.dark,
             onChanged: (_) => ref.read(themeProvider.notifier).toggleTheme(),
           ),
+          const Divider(),
+          const _SectionHeader('About'),
+          ListTile(
+            leading: const Icon(Icons.info_outline),
+            title: const Text(Brand.appName),
+            // Left out until known, and where the platform cannot tell.
+            subtitle: version == null ? null : Text('Version $version'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.privacy_tip_outlined),
+            title: const Text('Privacy policy'),
+            trailing: const Icon(Icons.open_in_new),
+            onTap: () => _openLink(Brand.privacyUrl),
+          ),
+          ListTile(
+            leading: const Icon(Icons.description_outlined),
+            title: const Text('Terms of use'),
+            trailing: const Icon(Icons.open_in_new),
+            onTap: () => _openLink(Brand.termsUrl),
+          ),
         ],
       ),
     );
+  }
+
+  Future<void> _openLink(String url) async {
+    final messenger = ScaffoldMessenger.of(context);
+    bool opened;
+    try {
+      opened = await ref.read(linkOpenerProvider)(Uri.parse(url));
+    } catch (_) {
+      opened = false;
+    }
+    if (!opened) _showMessage(messenger, linkFailedMessage(url));
   }
 
   String _formatTime(BuildContext context, int hour, int minute) {

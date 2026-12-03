@@ -1,32 +1,108 @@
 # Publishing Momentum on Google Play
 
-What is done, and what is left. Items marked **you** need the account owner in person: they involve passwords, identity checks, payments or legal agreements.
+What is done in this repo, and what is left. Items marked **(you)** need the
+account owner: they involve payments, identity checks, passwords or legal
+agreements.
 
 ## Done in this repo
 
-- App runs offline (quotes, habits with real daily streaks, focus timer, chat with built-in responses)
-- CI builds a test APK on every push
+- Android project for `app.momentumcoach`, built with Flutter 3.50.1:
+  compileSdk and targetSdk 36, minSdk 24.
+- Release signing from `android/key.properties` (git-ignored). Without that
+  file, release builds fall back to the debug key: fine for testing, but they
+  can't be uploaded to Play.
+- CI builds a test APK on every push. When the four signing secrets below are
+  set, it also builds a signed App Bundle (`.aab`) for Play.
+- A privacy policy and terms, in English and Hindi, in [`website/`](../website).
+
+## Google Play rules that apply now
+
+- **Target API level.** Since 31 August 2026, new apps and updates must
+  target Android 16 (API 36). This app does
+  ([Google's help page](https://support.google.com/googleplay/android-developer/answer/11926878)).
+- **Play Billing.** New apps and updates that sell anything must use Play
+  Billing Library 8 or newer
+  ([deprecation schedule](https://developer.android.com/google/play/billing/play-developer-apis-deprecations)).
+  The app has no purchases yet. When Momentum Pro is added, use an
+  `in_app_purchase` version built on Billing 8+.
+- **Closed testing (you).** Personal developer accounts created after
+  13 November 2023 must run a closed test with at least 12 testers for 14 days
+  before they can apply for production. This is the longest step, so start it
+  early.
 
 ## Before the first upload
 
-1. **Play Console developer account (you).** Sign in at play.google.com/console with the Google account you publish from, pay the one-time USD 25 fee, and complete identity verification.
-2. **Testing requirement (you).** Personal developer accounts created after 13 Nov 2023 must run a closed test with at least 12 testers for 14 days before they can apply for production access. Plan for this; it is the longest step.
-3. **Commit the Android project.** Run `flutter create . --platforms=android --org app.momentumcoach --project-name momentum` once and commit the `android/` folder. The application ID (`app.momentumcoach`) is permanent after the first upload, so choose it deliberately.
-4. **Upload key (you).** Create a keystore with `keytool`, keep it and its passwords out of the repo, and store them as GitHub secrets so CI can sign an App Bundle (`flutter build appbundle`).
-5. **App icon and name.** Replace the default Flutter icon; set the label in `AndroidManifest.xml`.
-6. **Privacy policy URL.** Required for every app. This app stores habits on the device only; if live AI chat is enabled, messages are sent to xAI and the policy must say so.
-7. **Store listing.** Title, short and full description, at least 2 phone screenshots, a 512×512 icon and a 1024×500 feature graphic.
-8. **Console forms (you).** Data safety, content rating, target audience, ads declaration.
+1. **Play Console account (you).** Sign in at play.google.com/console, pay the
+   one-time USD 25 fee and complete identity verification.
+2. **Upload key (you).** Create it once and keep it, and its passwords, out of
+   the repo:
 
-## Earning from it
+   ```bash
+   keytool -genkeypair -v -keystore upload-keystore.jks -alias upload \
+     -keyalg RSA -keysize 2048 -validity 10000
+   base64 -w0 upload-keystore.jks > upload-keystore.b64   # macOS: base64 -i upload-keystore.jks
+   ```
 
-There is no monetization code in the app yet. Realistic options, in order of effort:
+   In GitHub, open **Settings → Secrets and variables → Actions** and add:
+   `ANDROID_KEYSTORE_BASE64` (the contents of the `.b64` file),
+   `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` (`upload`) and
+   `ANDROID_KEY_PASSWORD`. The next CI run attaches a signed `.aab`. Turn on
+   Play App Signing when you upload it. Back the keystore up somewhere safe:
+   if it's lost, you have to go through Google's upload-key reset.
+3. **App id.** `app.momentumcoach` becomes permanent with the first upload.
+4. **Privacy policy URL.** `https://sachin1024-92.github.io/momentum/privacy.html`
+   once the website is live (see "Website hosting" below). First replace the
+   placeholder support email marked `TODO(owner)` in `website/privacy.html`
+   and `website/terms.html`.
+5. **Store listing.** Title, short and full description (English and Hindi),
+   a 512×512 icon, a 1024×500 feature graphic and at least 2 phone
+   screenshots. The app still uses the default Flutter icon; replace it before
+   release.
+6. **Console forms (you).** Data safety, content rating, target audience, ads
+   declaration (no ads yet).
 
-- **Ads (AdMob).** Needs an AdMob account (you), the `google_mobile_ads` package, and the ads declaration in the console. Income is small until the app has steady daily users.
-- **One-time "Pro" unlock or subscription.** Needs a Play payments profile (you) and the `in_app_purchase` package. Something has to be worth paying for first, for example live AI coaching or unlimited habits.
+## Data safety answers (from the current code)
 
-A free app with a few hundred installs typically earns very little. Treat the first release as a way to learn the publishing process and get real users, not as income.
+- **Habits, reminder times and settings** stay on the device
+  (SharedPreferences). Nothing is collected by default.
+- **Coach chat.** Only when the app is built with `COACH_API_URL`, messages are
+  sent to the Momentum coach server, which forwards them to xAI to generate a
+  reply. The server doesn't store message contents. Cloud Run's automatic
+  request logs keep the client IP and user agent (30 days by default). The
+  server keeps IPs in memory only for rate limiting. Declare this as user
+  messages, shared with a service provider and processed ephemerally; data
+  encrypted in transit.
+- **Permissions:** `INTERNET`, `POST_NOTIFICATIONS` (asked only when a reminder
+  is switched on), `RECEIVE_BOOT_COMPLETED` (to restore reminders after a
+  restart) and `VIBRATE` (added by the notifications plugin). There is no
+  exact-alarm permission: reminders use inexact scheduling.
+- No account, no analytics, no ads, no purchases yet.
+
+## Website hosting
+
+GitHub Pages only publishes from a **private** repository on a paid GitHub
+plan. Options while the code repo stays private:
+
+- **Separate public repo for the site.** Copy `website/` into a public repo,
+  for example `momentum-site`, and use `.github/workflows/pages.yml` there.
+  The code stays private.
+- **User site.** Put it in a public `sachin1024-92.github.io` repo under
+  `momentum/`. As a bonus, `app-ads.txt` and `robots.txt` at that repo's root
+  are then read by AdMob and search engines, which a `/momentum/` project path
+  can't offer.
+- **Netlify or Cloudflare Pages** can deploy from a private repo on their free
+  tiers. Update the site's base URL (see `website/README.md`) if you use
+  their address.
+
+## Still missing
+
+App icon and store graphics, screenshots, the Hindi version of the app,
+Momentum Pro (Billing 8+, with server-side purchase checks) and ads (AdMob
+with the consent form). These are planned; see the README roadmap.
 
 ## Do not ship
 
-- A Grok API key compiled into the app. It can be extracted from the APK and used at your cost. Put a small server between the app and the API first.
+- An xAI or other AI-provider key inside the app. The app only knows the coach
+  server's URL. The key lives on the server (see `server/README.md`).
+- A release built without `key.properties`. It's signed with the debug key,
+  and Play rejects it.

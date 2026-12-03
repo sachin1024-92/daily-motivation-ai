@@ -1,0 +1,1 @@
+# TODO(owner): replace this comment with the line from your AdMob account (AdMob > Apps > View all apps > app-ads.txt), which looks like: google.com, pub-XXXXXXXXXXXXXXXX, DIRECT, f08c47fec0942fa0

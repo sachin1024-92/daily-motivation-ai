@@ -11,9 +11,15 @@ include: package:flutter_lints/flutter.yaml
 
 analyzer:
   exclude:
+    # Build output and the Android project (no Dart code); Flutter adds these.
+    - build/**
+    - android/**
     # The coach proxy is a separate Dart package with its own analysis
     # options and CI (.github/workflows/server-ci.yml).
     - server/**
+    # The static website and its Python generator; no Dart code.
+    - website/**
+    - tools/**
 
 linter:
   # The lint rules applied to this project can be customized in the

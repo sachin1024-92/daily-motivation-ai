@@ -1,5 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:momentum/config/brand.dart';
 import 'package:momentum/screens/home_screen.dart';
 import 'package:momentum/screens/habits_screen.dart';
 import 'package:momentum/screens/focus_screen.dart';
@@ -39,7 +40,7 @@ class MomentumApp extends ConsumerWidget {
     // Keeps scheduled reminders in step with settings and habits.
     ref.watch(reminderSyncProvider);
     return MaterialApp(
-      title: 'Momentum',
+      title: Brand.appName,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
         useMaterial3: true,

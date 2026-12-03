@@ -1,0 +1,7 @@
+# Momentum website
+# Note: crawlers only read robots.txt at the root of a host. On a GitHub Pages
+# project site (/momentum/) this file takes effect once the site has its own domain.
+User-agent: *
+Allow: /
+
+Sitemap: https://sachin1024-92.github.io/momentum/sitemap.xml

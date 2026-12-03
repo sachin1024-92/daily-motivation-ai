@@ -10,6 +10,9 @@ import 'package:momentum/services/reminder_planner.dart';
 /// Android) against fake platform channels.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  // In the app the plugin registrant does this; tests have to do it
+  // themselves since flutter_local_notifications 18.
+  AndroidFlutterLocalNotificationsPlugin.registerWith();
   const notifications =
       MethodChannel('dexterous.com/flutter/local_notifications');
   const timezone = MethodChannel('flutter_timezone');
@@ -66,9 +69,11 @@ void main() {
   /// (a wall-clock time) and timeZoneName using the phone's own zone rules.
   /// Only for UTC can those rules not differ from the app's bundled tz
   /// database, so anything else could fire at another moment than planned.
+  /// Since timezone 0.11.1, tz.UTC is named by its canonical IANA id,
+  /// Etc/UTC, which Android's ZoneId.of reads as the same rule-free zone.
   DateTime androidFireTime(MethodCall call) {
     final args = call.arguments as Map;
-    expect(args['timeZoneName'], 'UTC');
+    expect(args['timeZoneName'], 'Etc/UTC');
     final wallClock = args['scheduledDateTime'] as String;
     expect(wallClock, isNot(contains('Z')));
     return DateTime.parse('${wallClock}Z');

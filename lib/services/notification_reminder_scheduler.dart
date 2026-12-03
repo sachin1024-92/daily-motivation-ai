@@ -32,7 +32,7 @@ Future<void> configureLocalTimeZone() async {
   tz_data.initializeTimeZones();
   String? name;
   try {
-    name = await FlutterTimezone.getLocalTimezone();
+    name = (await FlutterTimezone.getLocalTimezone()).identifier;
   } catch (e) {
     debugPrint('Could not read the device time zone, using UTC: $e');
   }
@@ -80,11 +80,13 @@ class NotificationReminderScheduler implements ReminderScheduler {
     await configureLocalTimeZone();
     final plugin = FlutterLocalNotificationsPlugin();
     // No tap handler: tapping a reminder simply opens the app.
-    final ready = await plugin.initialize(const InitializationSettings(
-      android: AndroidInitializationSettings(androidReminderIcon),
-      iOS: _darwinSettings,
-      macOS: _darwinSettings,
-    ));
+    final ready = await plugin.initialize(
+      settings: const InitializationSettings(
+        android: AndroidInitializationSettings(androidReminderIcon),
+        iOS: _darwinSettings,
+        macOS: _darwinSettings,
+      ),
+    );
     if (ready != true) {
       throw StateError('The notifications plugin did not initialise');
     }
@@ -152,7 +154,7 @@ class NotificationReminderScheduler implements ReminderScheduler {
     final pending = await _plugin.pendingNotificationRequests();
     for (final request in pending) {
       if (isReminderPayload(request.payload) && !planned.contains(request.id)) {
-        await _plugin.cancel(request.id);
+        await _plugin.cancel(id: request.id);
       }
     }
 
@@ -163,14 +165,12 @@ class NotificationReminderScheduler implements ReminderScheduler {
       if (!reminder.when.isAfter(cutoff)) continue;
       // Same id replaces the earlier notification for that day and kind.
       await _plugin.zonedSchedule(
-        reminder.id,
-        reminder.title,
-        reminder.body,
-        _scheduleTime(reminder.when),
-        _detailsFor(reminder),
+        id: reminder.id,
+        title: reminder.title,
+        body: reminder.body,
+        scheduledDate: _scheduleTime(reminder.when),
+        notificationDetails: _detailsFor(reminder),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-        uiLocalNotificationDateInterpretation:
-            UILocalNotificationDateInterpretation.absoluteTime,
         payload: reminder.payload,
       );
     }

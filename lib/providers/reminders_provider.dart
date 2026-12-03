@@ -31,8 +31,8 @@ final reminderSyncProvider = Provider<ReminderSync>((ref) {
     readSettings: () => ref.read(reminderSettingsProvider),
     readHabits: () => ref.read(habitsProvider),
   );
-  ref.listen(reminderSettingsProvider, (_, __) => sync.resync());
-  ref.listen(habitsProvider, (_, __) => sync.resync());
+  ref.listen(reminderSettingsProvider, (_, _) => sync.resync());
+  ref.listen(habitsProvider, (_, _) => sync.resync());
   final lifecycle = AppLifecycleListener(onResume: sync.resync);
   ref.onDispose(() {
     lifecycle.dispose();

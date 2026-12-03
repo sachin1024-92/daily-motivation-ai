@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:momentum/models/quote.dart';
 import 'package:momentum/providers/theme_provider.dart';
@@ -87,14 +87,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
             Text('Quick Stats', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 12),
-            Row(
+            const Row(
               children: [
                 Expanded(
                   child: Card(
                     child: Padding(
-                      padding: const EdgeInsets.all(16),
+                      padding: EdgeInsets.all(16),
                       child: Column(
-                        children: const [
+                        children: [
                           Text('12', style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold)),
                           Text('Day Streak'),
                         ],
@@ -102,13 +102,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 12),
+                SizedBox(width: 12),
                 Expanded(
                   child: Card(
                     child: Padding(
-                      padding: const EdgeInsets.all(16),
-                    child: Column(
-                        children: const [
+                      padding: EdgeInsets.all(16),
+                      child: Column(
+                        children: [
                           Text('87%', style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold)),
                           Text('Habit Completion'),
                         ],
