@@ -47,8 +47,11 @@ class _AIChatScreenState extends ConsumerState<AIChatScreen> {
     if (text.isEmpty) return;
     final strings = coachStringsFor(AppLocalizations.of(context));
 
+    // What the label promised when the message was typed.
+    final keepOnPhone = _shown == CoachEngine.onDevice;
     setState(() {
-      _turns.add(ChatTurn(fromUser: true, text: text));
+      _turns.add(
+          ChatTurn(fromUser: true, text: text, onPhoneOnly: keepOnPhone));
       _isLoading = true;
     });
     _controller.clear();
@@ -57,8 +60,7 @@ class _AIChatScreenState extends ConsumerState<AIChatScreen> {
     final reply = await _router.reply(
       List.unmodifiable(_turns),
       strings: strings,
-      // What the label promised when the message was typed.
-      keepOnPhone: _shown == CoachEngine.onDevice,
+      keepOnPhone: keepOnPhone,
     );
 
     if (!mounted) return;
@@ -68,6 +70,7 @@ class _AIChatScreenState extends ConsumerState<AIChatScreen> {
         text: reply.text,
         // Only a model's own words go back to it as context.
         live: reply.isLive || reply.source == CoachReplySource.onDevice,
+        onPhoneOnly: keepOnPhone,
       ));
       _isLoading = false;
     });

@@ -134,6 +134,38 @@ void main() {
     expect(await router.engine(), CoachEngine.onDevice);
   });
 
+  test('an on-device chat is not sent as context once the live coach answers',
+      () async {
+    // Typed under "On-device AI", then Momentum Pro was bought.
+    final conversation = [
+      const ChatTurn(
+          fromUser: true, text: 'a private worry', onPhoneOnly: true),
+      const ChatTurn(
+          fromUser: false,
+          text: 'From the phone',
+          live: true,
+          onPhoneOnly: true),
+      const ChatTurn(fromUser: true, text: 'help me plan tomorrow'),
+    ];
+    final router = CoachRouter(
+        live: live(),
+        onDevice: FakeOnDeviceAi(answer: 'From the phone'),
+        isPro: () => true);
+
+    final reply = await router.reply(conversation);
+
+    expect(reply.source, CoachReplySource.live);
+    final sent = jsonDecode(requests.single.body) as Map<String, dynamic>;
+    expect(sent['messages'], [
+      {'role': 'user', 'content': 'help me plan tomorrow'},
+    ]);
+    // The phone's own model still sees its own conversation.
+    expect(
+        CoachRouter.onDevicePrompt(conversation),
+        'User: a private worry\nCoach: From the phone\n'
+        'User: help me plan tomorrow\nCoach:');
+  });
+
   test('free without a phone model gets a daily allowance of live replies',
       () async {
     final router = CoachRouter(live: live(), quota: FakeQuota(2));

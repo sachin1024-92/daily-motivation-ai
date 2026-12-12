@@ -5,10 +5,20 @@ import 'package:http/http.dart' as http;
 
 /// One message in the chat.
 class ChatTurn {
-  const ChatTurn({required this.fromUser, required this.text, this.live = false});
+  const ChatTurn({
+    required this.fromUser,
+    required this.text,
+    this.live = false,
+    this.onPhoneOnly = false,
+  });
 
   final bool fromUser;
   final String text;
+
+  /// True for what was typed, and answered, while the chat said "On-device
+  /// AI". Such a turn is never sent to the server, not even as context after
+  /// the chat has switched to the live coach.
+  final bool onPhoneOnly;
 
   /// True for a coach reply written by a model (the live coach or the
   /// on-device one), so built-in notes are not sent back as if the coach had
@@ -259,7 +269,8 @@ class CoachService {
   /// A message that was answered with the support message is left out, so
   /// it is not sent later as context either.
   List<Map<String, String>> buildMessages(List<ChatTurn> conversation) {
-    final usable = conversation.where(isContextTurn).toList();
+    final usable =
+        conversation.where((t) => isContextTurn(t) && !t.onPhoneOnly).toList();
     final recent = usable.length > maxTurns
         ? usable.sublist(usable.length - maxTurns)
         : usable;
