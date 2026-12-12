@@ -54,8 +54,12 @@ class _AIChatScreenState extends ConsumerState<AIChatScreen> {
     _controller.clear();
     _scrollToNewest();
 
-    final reply =
-        await _router.reply(List.unmodifiable(_turns), strings: strings);
+    final reply = await _router.reply(
+      List.unmodifiable(_turns),
+      strings: strings,
+      // What the label promised when the message was typed.
+      keepOnPhone: _shown == CoachEngine.onDevice,
+    );
 
     if (!mounted) return;
     setState(() {
@@ -90,6 +94,9 @@ class _AIChatScreenState extends ConsumerState<AIChatScreen> {
     super.dispose();
   }
 
+  /// The engine the label on screen names, as of the last build.
+  CoachEngine _shown = CoachEngine.offline;
+
   /// Who mainly answers, by the same rules as [CoachRouter.engine].
   CoachEngine _engine() {
     final hasModel =
@@ -103,7 +110,7 @@ class _AIChatScreenState extends ConsumerState<AIChatScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final (chipLabel, chipIcon) = switch (_engine()) {
+    final (chipLabel, chipIcon) = switch (_shown = _engine()) {
       CoachEngine.live => (l10n.chipLive, Icons.cloud_done_rounded),
       CoachEngine.onDevice => (l10n.chipOnDevice, Icons.smartphone_rounded),
       CoachEngine.offline => (l10n.chipOffline, Icons.cloud_off_rounded),

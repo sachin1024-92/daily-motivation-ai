@@ -145,12 +145,43 @@ void main() {
     expect(await quota.hasLeft(), isTrue);
   });
 
-  test('a phone model that gives no answer falls through', () async {
+  test('a phone model that gives no answer falls back to a built-in note',
+      () async {
     final model = FakeOnDeviceAi(answer: null);
     final router = CoachRouter(live: live(configured: false), onDevice: model);
     final reply = await router.reply(ask('hello'));
     expect(reply.source, CoachReplySource.offline);
     expect(reply.text, const CoachStrings().offlineGeneral);
+  });
+
+  test('what a free user types under "On-device AI" never reaches the server',
+      () async {
+    // The model fails, the live coach is set up and has allowance left.
+    final model = FakeOnDeviceAi(answer: null);
+    final quota = FakeQuota(5);
+    final router = CoachRouter(live: live(), onDevice: model, quota: quota);
+    expect(await router.engine(), CoachEngine.onDevice);
+
+    final reply = await router.reply(ask('hello'));
+
+    expect(reply.source, CoachReplySource.offline);
+    expect(requests, isEmpty);
+    expect(quota.left, 5);
+  });
+
+  test('a message typed under "On-device AI" stays on the phone even if the '
+      'model has gone or Pro has just been bought', () async {
+    final gone = FakeOnDeviceAi(current: OnDeviceAiStatus.downloading);
+    final free = CoachRouter(live: live(), onDevice: gone, quota: FakeQuota(5));
+    expect((await free.reply(ask('hello'), keepOnPhone: true)).source,
+        CoachReplySource.offline);
+
+    final model = FakeOnDeviceAi(answer: 'From the phone');
+    final pro = CoachRouter(live: live(), onDevice: model, isPro: () => true);
+    expect((await pro.reply(ask('hello'), keepOnPhone: true)).source,
+        CoachReplySource.onDevice);
+
+    expect(requests, isEmpty);
   });
 
   test('a model that still needs downloading is not used', () async {

@@ -27,8 +27,8 @@ BUILD HABITS THAT STICK
 
 FOCUS WITHOUT DISTRACTION
 • 15, 25 or 50 minute focus sessions
-• The countdown stays on your lock screen and status bar (Live Update on Android 16)
-• The timer keeps going if you leave the app or restart your phone
+• The countdown stays in your notifications while you use other apps
+• The timer keeps counting when you leave the app, and tells you when the session ends
 
 QUOTES YOU CAN TRUST
 • 85 quotes in English and Hindi
@@ -37,8 +37,9 @@ QUOTES YOU CAN TRUST
 
 AN AI COACH THAT RESPECTS YOUR PRIVACY
 • Ask for motivation, habit advice or focus tips
-• On phones with Google's built-in Gemini Nano, replies are written on your phone and your messages never leave it
-• On other phones the live coach is answered by an AI service (xAI's Grok) through our server; our server does not store your messages
+• On phones with Google's built-in Gemini Nano, the free coach writes its replies on your phone, and those messages never leave it
+• The live coach (on other phones, and with Momentum Pro) is answered by an AI service (xAI's Grok) through our server; our server does not store your messages
+• The chat always shows who is answering: Offline mode, On-device AI or Live coach
 • Not a therapist: if a message suggests you may be in danger, the app shows emergency and helpline numbers instead of an AI reply
 
 MADE FOR INDIA

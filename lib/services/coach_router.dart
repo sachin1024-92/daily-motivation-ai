@@ -81,6 +81,10 @@ const onDeviceSystemPrompt =
 /// 3. free: the phone's own model when it has one, otherwise the live coach
 ///    up to [freeLiveRepliesPerDay] a day;
 /// 4. otherwise a built-in note.
+///
+/// For a free user on a phone with its own model the chat says "On-device
+/// AI", and what is typed there is never sent to the server, not even when
+/// the model fails to answer.
 class CoachRouter {
   CoachRouter({
     required this.live,
@@ -103,17 +107,25 @@ class CoachRouter {
   static const onDeviceTurns = 4;
   static const onDeviceTurnChars = 500;
 
+  Future<bool> _hasModel() async =>
+      await onDevice.status() == OnDeviceAiStatus.available;
+
   Future<CoachEngine> engine() async {
-    final hasModel = await onDevice.status() == OnDeviceAiStatus.available;
+    final hasModel = await _hasModel();
     if (live.isLive && (isPro() || !hasModel)) return CoachEngine.live;
     if (hasModel) return CoachEngine.onDevice;
     return CoachEngine.offline;
   }
 
   /// Replies to the last user turn in [conversation]. Never throws.
+  ///
+  /// Pass [keepOnPhone] when the chat is showing "On-device AI". The message
+  /// is then answered on the phone or by a built-in note and never sent to
+  /// the server, whatever has changed since the screen was drawn.
   Future<CoachReply> reply(
     List<ChatTurn> conversation, {
     CoachStrings strings = const CoachStrings(),
+    bool keepOnPhone = false,
   }) async {
     final prompt = lastUserText(conversation);
     if (looksLikeCrisis(prompt)) {
@@ -121,14 +133,18 @@ class CoachRouter {
     }
 
     final pro = isPro();
-    if (pro && live.isLive) {
+    if (pro && live.isLive && !keepOnPhone) {
       final reply = await live.reply(conversation, strings: strings);
       if (reply.isLive) return reply;
       return await _onDeviceReply(conversation) ?? reply;
     }
 
-    final local = await _onDeviceReply(conversation);
-    if (local != null) return local;
+    if (keepOnPhone || await _hasModel()) {
+      // The chat shows "On-device AI" here, so the message stays on the
+      // phone: if the model gives no answer a built-in note stands in.
+      return await _onDeviceReply(conversation) ??
+          CoachReply(strings.offlineNote(prompt), CoachReplySource.offline);
+    }
 
     if (live.isLive) {
       if (await quota.hasLeft()) {
@@ -146,7 +162,7 @@ class CoachRouter {
   }
 
   Future<CoachReply?> _onDeviceReply(List<ChatTurn> conversation) async {
-    if (await onDevice.status() != OnDeviceAiStatus.available) return null;
+    if (!await _hasModel()) return null;
     final text = await onDevice.generate(
         system: onDeviceSystemPrompt, prompt: onDevicePrompt(conversation));
     return text == null ? null : CoachReply(text, CoachReplySource.onDevice);
