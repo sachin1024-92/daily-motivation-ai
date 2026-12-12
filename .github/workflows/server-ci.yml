@@ -2,12 +2,12 @@ name: Coach server CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, momentum]
     paths:
       - 'server/**'
       - '.github/workflows/server-ci.yml'
   pull_request:
-    branches: [main]
+    branches: [main, momentum]
     paths:
       - 'server/**'
       - '.github/workflows/server-ci.yml'
