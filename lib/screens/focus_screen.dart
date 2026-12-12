@@ -55,7 +55,6 @@ class _FocusScreenState extends ConsumerState<FocusScreen>
     await ref.read(focusProvider.notifier).start(FocusNotificationText(
           title: l10n.focusNotificationTitle,
           text: l10n.focusNotificationText,
-          shortText: l10n.focusNotificationShort,
           doneTitle: l10n.focusDoneTitle,
           doneText: l10n.focusDoneText,
         ));

@@ -257,11 +257,11 @@ FEATURES = [
      "Add the habits you care about and tick them off each day. Streaks count real consecutive days — miss one and it starts again.",
      "अपनी ज़रूरी आदतें जोड़िए और रोज़ टिक कीजिए। स्ट्रीक सिर्फ़ लगातार दिनों को गिनती है — एक दिन छूटा तो फिर से शुरू।"),
     ("timer", "Focus timer", "फ़ोकस टाइमर",
-     "A Pomodoro-style timer for 25-minute blocks of distraction-free study or work.",
-     "पोमोडोरो शैली का टाइमर — 25 मिनट के ब्लॉक में बिना भटके पढ़ाई या काम।"),
+     "A Pomodoro-style timer for 15, 25 or 50 minute blocks of distraction-free study or work. The countdown stays on your lock screen.",
+     "पोमोडोरो शैली का टाइमर — 15, 25 या 50 मिनट के ब्लॉक में बिना भटके पढ़ाई या काम। उलटी गिनती लॉक स्क्रीन पर दिखती रहती है।"),
     ("chat", "Motivation coach", "मोटिवेशन कोच",
-     "Chat with a supportive coach when you're stuck. Built-in replies work offline; Momentum Pro unlocks the live AI coach.",
-     "जब अटकें, हौसला देने वाले कोच से बात कीजिए। बिल्ट-इन जवाब बिना इंटरनेट के भी चलते हैं; Momentum Pro में लाइव AI कोच मिलता है।"),
+     "Chat with a supportive coach when you're stuck. Built-in replies work offline, a few live AI replies a day are free, and Momentum Pro makes them unlimited.",
+     "जब अटकें, हौसला देने वाले कोच से बात कीजिए। बिल्ट-इन जवाब बिना इंटरनेट के भी चलते हैं, रोज़ कुछ लाइव AI जवाब मुफ़्त हैं, और Momentum Pro में ये असीमित हैं।"),
     ("bell", "Gentle reminders", "हल्की-सी याद",
      "Optional: a morning quote, and an evening check-in that only appears if you still have habits left for the day.",
      "आपकी मर्ज़ी से: सुबह एक सुविचार, और शाम को एक याद — सिर्फ़ तब, जब दिन की कुछ आदतें बाकी हों।"),
@@ -272,8 +272,8 @@ FEATURES = [
 
 FAQ = [
     ("Is Momentum free?", "क्या Momentum मुफ़्त है?",
-     "Yes. The daily quote, habit tracker, focus timer, reminders and the coach's built-in replies are all free, with a small banner ad. Momentum Pro is an optional subscription through Google Play that removes ads and unlocks the live AI coach.",
-     "हाँ। रोज़ का सुविचार, हैबिट ट्रैकर, फ़ोकस टाइमर, रिमाइंडर और कोच के बिल्ट-इन जवाब — सब मुफ़्त हैं, साथ में एक छोटा बैनर विज्ञापन दिखता है। Momentum Pro, Google Play के ज़रिए एक वैकल्पिक सब्सक्रिप्शन है, जो विज्ञापन हटाता है और लाइव AI कोच खोलता है।"),
+     "Yes. The daily quote, habit tracker, focus timer, reminders and the coach's built-in replies are all free, with a small banner ad, and so are a few live AI coach replies each day. Momentum Pro is an optional subscription through Google Play that removes ads and makes the live AI coach unlimited.",
+     "हाँ। रोज़ का सुविचार, हैबिट ट्रैकर, फ़ोकस टाइमर, रिमाइंडर और कोच के बिल्ट-इन जवाब — सब मुफ़्त हैं, साथ में एक छोटा बैनर विज्ञापन दिखता है; रोज़ कुछ लाइव AI कोच जवाब भी मुफ़्त हैं। Momentum Pro, Google Play के ज़रिए एक वैकल्पिक सब्सक्रिप्शन है, जो विज्ञापन हटाता है और लाइव AI कोच को असीमित कर देता है।"),
     ("Do I need to create an account?", "क्या अकाउंट बनाना ज़रूरी है?",
      "No. There's no sign-up and no login. Your habits and settings are saved only on your phone.",
      "नहीं। न साइन-अप, न लॉगिन। आपकी आदतें और सेटिंग्स सिर्फ़ आपके फ़ोन में सेव होती हैं।"),
@@ -281,8 +281,8 @@ FAQ = [
      "It resets. Streaks in Momentum count real consecutive days, so a missed day starts the count again. Your habit stays in your list — tick it the next day to begin a new streak.",
      "स्ट्रीक फिर से शुरू हो जाती है। Momentum में स्ट्रीक सिर्फ़ लगातार दिनों को गिनती है, इसलिए एक दिन छूटने पर गिनती दोबारा शुरू होती है। आपकी आदत सूची में बनी रहती है — अगले दिन टिक कीजिए और नई स्ट्रीक शुरू।"),
     ("Does the coach work without internet?", "क्या कोच बिना इंटरनेट के चलता है?",
-     "Yes. The coach has built-in replies that work offline. With Momentum Pro you can also chat with the live AI coach, which needs an internet connection; those messages are sent to our server to generate a reply. See the {privacy} for details.",
-     "हाँ। कोच के बिल्ट-इन जवाब बिना इंटरनेट के चलते हैं। Momentum Pro के साथ आप लाइव AI कोच से भी बात कर सकते हैं, जिसके लिए इंटरनेट चाहिए; जवाब बनाने के लिए वे मैसेज हमारे सर्वर पर भेजे जाते हैं। ज़्यादा जानकारी के लिए {privacy_hi} देखें।"),
+     "Yes. The coach has built-in replies that work offline. On phones that have Google's on-device AI (Gemini Nano), the coach can also write replies on the phone itself, without sending your messages anywhere. The live AI coach needs an internet connection, and those messages are sent to our server to generate a reply; a few live replies a day are free, and Momentum Pro makes them unlimited. See the {privacy} for details.",
+     "हाँ। कोच के बिल्ट-इन जवाब बिना इंटरनेट के चलते हैं। जिन फ़ोन में Google का ऑन-डिवाइस AI (Gemini Nano) है, वहाँ कोच फ़ोन पर ही जवाब लिख सकता है और आपके मैसेज कहीं नहीं भेजे जाते। लाइव AI कोच के लिए इंटरनेट चाहिए, और जवाब बनाने के लिए वे मैसेज हमारे सर्वर पर भेजे जाते हैं; रोज़ कुछ लाइव जवाब मुफ़्त हैं और Momentum Pro में ये असीमित हैं। ज़्यादा जानकारी के लिए {privacy_hi} देखें।"),
     ("Will Momentum flood me with notifications?", "क्या Momentum बार-बार नोटिफ़िकेशन भेजेगा?",
      "No. Reminders are optional: a morning quote, and an evening check-in that only appears if you still have habits left that day. You can switch them on or off in the app.",
      "नहीं। रिमाइंडर आपकी मर्ज़ी पर हैं: सुबह एक सुविचार, और शाम को एक याद जो सिर्फ़ तब आती है जब उस दिन की कुछ आदतें बाकी हों। आप इन्हें ऐप में चालू या बंद कर सकते हैं।"),
@@ -338,11 +338,16 @@ def home_body(c):
     rows = [
         ("Daily quote", "रोज़ का सुविचार", yes, yes),
         ("Habit tracker with streaks", "स्ट्रीक के साथ हैबिट ट्रैकर", yes, yes),
-        ("25-minute focus timer", "25 मिनट का फ़ोकस टाइमर", yes, yes),
+        ("Focus timer (15, 25 or 50 minutes)", "फ़ोकस टाइमर (15, 25 या 50 मिनट)", yes, yes),
+        ("English &amp; Hindi", "हिन्दी और अंग्रेज़ी", yes, yes),
+        ("Home screen widget &amp; share cards", "होम स्क्रीन विजेट और शेयर कार्ड", yes, yes),
         ("Morning quote &amp; evening check-in reminders", "सुबह का सुविचार और शाम की याद", yes, yes),
         ("Light &amp; dark theme", "लाइट और डार्क थीम", yes, yes),
         ("Coach chat with built-in offline replies", "बिल्ट-इन ऑफ़लाइन जवाबों वाला कोच चैट", yes, yes),
-        ("Live AI coach", "लाइव AI कोच", no, yes),
+        ("On-device AI coach (phones with Gemini Nano)", "ऑन-डिवाइस AI कोच (Gemini Nano वाले फ़ोन)", yes, yes),
+        ("Live AI coach", "लाइव AI कोच",
+         f'<span class="small">{stack("A few replies a day", "रोज़ कुछ जवाब")}</span>',
+         f'<span class="small">{stack("Unlimited", "असीमित")}</span>'),
         ("Ads", "विज्ञापन", f'<span class="small">{stack("Small banner ad", "छोटा बैनर विज्ञापन")}</span>',
          f'<span class="small">{stack("No ads", "कोई विज्ञापन नहीं")}</span>'),
         ("Price", "कीमत", f'<span class="small">{stack("Free", "मुफ़्त")}</span>',
@@ -447,8 +452,8 @@ def home_body(c):
     <div class="section-head">
       <p class="eyebrow">{pair("Free vs Pro", "फ़्री बनाम Pro")}</p>
       {H(2, "Free to build habits. Pro if you want more.", "आदतें बनाना मुफ़्त। ज़्यादा चाहिए तो Pro।", id="pro-title")}
-      {P("Everything you need to build habits is free. Momentum Pro is for people who want an ad-free app and the live AI coach.",
-         "आदतें बनाने के लिए ज़रूरी सब कुछ मुफ़्त है। Momentum Pro उनके लिए है जो बिना विज्ञापन वाला ऐप और लाइव AI कोच चाहते हैं।", "lead")}
+      {P("Everything you need to build habits is free. Momentum Pro is for people who want an ad-free app and unlimited live AI coach replies.",
+         "आदतें बनाने के लिए ज़रूरी सब कुछ मुफ़्त है। Momentum Pro उनके लिए है जो बिना विज्ञापन वाला ऐप और लाइव AI कोच के असीमित जवाब चाहते हैं।", "lead")}
     </div>
     <div class="table-wrap">
       <table class="compare">
@@ -517,7 +522,7 @@ def home_jsonld():
                 "name": "Momentum",
                 "operatingSystem": "Android",
                 "applicationCategory": "LifestyleApplication",
-                "description": "Daily motivational quotes, a habit tracker with real day-by-day streaks, a 25-minute focus timer and a motivation coach chat. Free with a small banner ad; Momentum Pro removes ads and unlocks the live AI coach.",
+                "description": "Daily motivational quotes, a habit tracker with real day-by-day streaks, a 25-minute focus timer and a motivation coach chat. Free with a small banner ad; Momentum Pro removes ads and makes the live AI coach unlimited.",
                 "url": BASE,
                 "installUrl": PLAY,
                 "downloadUrl": PLAY,
@@ -527,7 +532,10 @@ def home_jsonld():
                     "Habit tracker with day-by-day streaks",
                     "25-minute focus (Pomodoro) timer",
                     "Motivation coach chat with built-in offline replies",
-                    "Live AI coach with Momentum Pro",
+                    "On-device AI coach on phones with Gemini Nano",
+                    "Live AI coach: a few replies a day free, unlimited with Momentum Pro",
+                    "English and Hindi",
+                    "Home screen widget",
                     "Optional morning quote and evening habit check-in reminders",
                     "Light and dark theme",
                     "No account needed; habits stored on the device",
@@ -755,32 +763,40 @@ PRIVACY_SECTIONS = [
      """<ul>
 <li>There is no account: you never sign up or log in.</li>
 <li>Your habits, streaks, settings and reminders are stored only on your phone.</li>
-<li>If you use the live AI coach (Momentum Pro), the chat messages you send go to the Momentum coach server and are passed to xAI (Grok) to write a reply. We don't keep them after the reply is generated.</li>
+<li>If you use the live AI coach, the chat messages you send go to the Momentum coach server and are passed to xAI (Grok) to write a reply. We don't keep them after the reply is generated.</li>
 <li>The free version shows ads from Google AdMob, which may use your device's advertising ID.</li>
 <li>Momentum Pro payments are handled by Google Play. We never see your card or bank details.</li>
 </ul>""",
      """<ul>
 <li>कोई अकाउंट नहीं है: आपको कभी साइन-अप या लॉगिन नहीं करना पड़ता।</li>
 <li>आपकी आदतें, स्ट्रीक, सेटिंग्स और रिमाइंडर सिर्फ़ आपके फ़ोन में सेव रहते हैं।</li>
-<li>अगर आप लाइव AI कोच (Momentum Pro) का उपयोग करते हैं, तो आपके भेजे गए चैट मैसेज Momentum कोच सर्वर पर जाते हैं और जवाब लिखने के लिए xAI (Grok) को भेजे जाते हैं। जवाब बनने के बाद हम उन्हें नहीं रखते।</li>
+<li>अगर आप लाइव AI कोच का उपयोग करते हैं, तो आपके भेजे गए चैट मैसेज Momentum कोच सर्वर पर जाते हैं और जवाब लिखने के लिए xAI (Grok) को भेजे जाते हैं। जवाब बनने के बाद हम उन्हें नहीं रखते।</li>
 <li>फ़्री वर्ज़न में Google AdMob के विज्ञापन दिखते हैं, जो आपके डिवाइस की विज्ञापन आईडी (advertising ID) का उपयोग कर सकते हैं।</li>
 <li>Momentum Pro का भुगतान Google Play संभालता है। हम आपके कार्ड या बैंक की जानकारी कभी नहीं देखते।</li>
 </ul>"""),
     ("on-device", "Information stored only on your device", "जानकारी जो सिर्फ़ आपके डिवाइस पर रहती है",
-     """<p>Momentum saves the following on your phone so the app can work: the habits you add and the days you complete them (used to calculate streaks), your settings such as light or dark theme, and your reminder preferences. This information is not sent to us or to anyone else, and we cannot see it.</p>
+     """<p>Momentum saves the following on your phone so the app can work: the habits you add and the days you complete them (used to calculate streaks), your settings such as language and light or dark theme, your reminder preferences, your focus timer and how many focus sessions you finished today, and how many free live coach replies you have used today. The home screen widget shows your habits and the day's quote from this same on-device data. This information is not sent to us or to anyone else, and we cannot see it.</p>
+<p>When you share a quote or a streak, the text or picture is handed to the app you choose in Android's share sheet; what happens next is up to that app.</p>
 <p>You can delete it at any time by clearing the app's storage in Android settings or by uninstalling the app. If Android's own backup is turned on for your Google account, Android may include app data in that backup; that backup is controlled by Google and your device settings, not by us.</p>""",
-     """<p>ऐप ठीक से चल सके, इसके लिए Momentum आपके फ़ोन पर ये चीज़ें सेव करता है: आपकी जोड़ी गई आदतें और जिन दिनों आपने उन्हें पूरा किया (स्ट्रीक गिनने के लिए), आपकी सेटिंग्स जैसे लाइट या डार्क थीम, और आपकी रिमाइंडर से जुड़ी पसंद। यह जानकारी न हमें भेजी जाती है, न किसी और को, और हम इसे देख नहीं सकते।</p>
+     """<p>ऐप ठीक से चल सके, इसके लिए Momentum आपके फ़ोन पर ये चीज़ें सेव करता है: आपकी जोड़ी गई आदतें और जिन दिनों आपने उन्हें पूरा किया (स्ट्रीक गिनने के लिए), आपकी सेटिंग्स जैसे भाषा और लाइट या डार्क थीम, आपकी रिमाइंडर से जुड़ी पसंद, आपका फ़ोकस टाइमर और आज पूरे हुए फ़ोकस सत्रों की गिनती, और आज आपने कितने मुफ़्त लाइव कोच जवाब इस्तेमाल किए। होम स्क्रीन विजेट आपकी आदतें और दिन का सुविचार इसी डिवाइस पर रखे डेटा से दिखाता है। यह जानकारी न हमें भेजी जाती है, न किसी और को, और हम इसे देख नहीं सकते।</p>
+<p>जब आप कोई सुविचार या स्ट्रीक शेयर करते हैं, तो वह टेक्स्ट या तस्वीर Android की शेयर शीट में आपके चुने हुए ऐप को दी जाती है; उसके बाद क्या होता है, यह उस ऐप पर निर्भर है।</p>
 <p>आप Android सेटिंग्स में ऐप का स्टोरेज साफ़ करके या ऐप अनइंस्टॉल करके इसे कभी भी मिटा सकते हैं। अगर आपके Google अकाउंट के लिए Android का अपना बैकअप चालू है, तो Android उस बैकअप में ऐप का डेटा शामिल कर सकता है; वह बैकअप Google और आपकी डिवाइस सेटिंग्स से नियंत्रित होता है, हमसे नहीं।</p>"""),
     ("reminders", "Reminders", "रिमाइंडर",
      """<p>Daily reminders are optional. They are scheduled on your phone. The evening check-in only appears if you still have habits left for the day; that check happens on your device, and nothing is sent to us.</p>""",
      """<p>रोज़ के रिमाइंडर वैकल्पिक हैं और आपके फ़ोन पर ही शेड्यूल होते हैं। शाम की याद सिर्फ़ तब आती है जब उस दिन की कुछ आदतें बाकी हों; यह जाँच आपके डिवाइस पर ही होती है और हमें कुछ नहीं भेजा जाता।</p>"""),
     ("coach", "The coach chat", "कोच चैट",
-     """<p><strong>Built-in coach.</strong> Without Momentum Pro, or when you're offline, the coach answers with replies built into the app. These conversations stay on your device.</p>
-<p><strong>Live AI coach (Momentum Pro).</strong> When you send a message to the live coach, your chat messages are sent over the internet to the Momentum coach server, which forwards them to xAI (Grok) to generate a reply. The reply is then sent back to your phone.</p>
+     """<p>The chat screen always shows who is answering: “Offline mode”, “On-device AI” or “Live coach”.</p>
+<p><strong>Built-in coach.</strong> When you're offline, or when no AI coach is available, the coach answers with replies built into the app. These conversations stay on your device.</p>
+<p><strong>On-device AI coach.</strong> Some phones include Google's on-device AI model (Gemini Nano). On those phones Momentum can ask that model to write the reply. This happens on your phone: your messages are not sent to us, to xAI or to anyone else.</p>
+<p><strong>Safety message.</strong> If a message contains words that suggest you may be thinking of harming yourself, the app shows a fixed message with emergency and helpline numbers instead of an AI reply. This check happens on your phone, and that message is not sent to the live coach.</p>
+<p><strong>Live AI coach.</strong> The live coach answers a few messages a day in the free version, and without that limit with Momentum Pro. When you send a message to the live coach, your chat messages are sent over the internet to the Momentum coach server, which forwards them to xAI (Grok) to generate a reply. The reply is then sent back to your phone.</p>
 <p>We do not store your chat messages on our server beyond the brief processing needed to get a reply, and we don't use them for advertising or sell them. xAI processes the messages to generate the reply under its own terms and <a href="https://x.ai/legal/privacy-policy">privacy policy</a>.</p>
 <p>Please don't share sensitive personal information in the chat — for example passwords, ID numbers, financial details or health information.</p>""",
-     """<p><strong>बिल्ट-इन कोच।</strong> Momentum Pro के बिना, या जब आप ऑफ़लाइन हों, तब कोच ऐप में पहले से मौजूद जवाब देता है। ये बातचीत आपके डिवाइस पर ही रहती है।</p>
-<p><strong>लाइव AI कोच (Momentum Pro)।</strong> जब आप लाइव कोच को मैसेज भेजते हैं, तो आपके चैट मैसेज इंटरनेट के ज़रिए Momentum कोच सर्वर पर भेजे जाते हैं, जो जवाब बनाने के लिए उन्हें xAI (Grok) को आगे भेजता है। फिर जवाब आपके फ़ोन पर वापस आता है।</p>
+     """<p>चैट स्क्रीन हमेशा बताती है कि जवाब कौन दे रहा है: “ऑफ़लाइन मोड”, “ऑन-डिवाइस AI” या “लाइव कोच”।</p>
+<p><strong>बिल्ट-इन कोच।</strong> जब आप ऑफ़लाइन हों, या कोई AI कोच उपलब्ध न हो, तब कोच ऐप में पहले से मौजूद जवाब देता है। ये बातचीत आपके डिवाइस पर ही रहती है।</p>
+<p><strong>ऑन-डिवाइस AI कोच।</strong> कुछ फ़ोन में Google का ऑन-डिवाइस AI मॉडल (Gemini Nano) होता है। ऐसे फ़ोन पर Momentum जवाब लिखने के लिए उसी मॉडल का उपयोग कर सकता है। यह सब आपके फ़ोन पर ही होता है: आपके मैसेज न हमें भेजे जाते हैं, न xAI को, न किसी और को।</p>
+<p><strong>सुरक्षा संदेश।</strong> अगर किसी मैसेज में ऐसे शब्द हों जिनसे लगे कि आप ख़ुद को नुक़सान पहुँचाने के बारे में सोच रहे हैं, तो ऐप AI जवाब की जगह आपातकालीन और हेल्पलाइन नंबरों वाला एक तय संदेश दिखाता है। यह जाँच आपके फ़ोन पर होती है, और वह मैसेज लाइव कोच को नहीं भेजा जाता।</p>
+<p><strong>लाइव AI कोच।</strong> फ़्री वर्ज़न में लाइव कोच रोज़ कुछ मैसेज का जवाब देता है, और Momentum Pro में यह सीमा नहीं रहती। जब आप लाइव कोच को मैसेज भेजते हैं, तो आपके चैट मैसेज इंटरनेट के ज़रिए Momentum कोच सर्वर पर भेजे जाते हैं, जो जवाब बनाने के लिए उन्हें xAI (Grok) को आगे भेजता है। फिर जवाब आपके फ़ोन पर वापस आता है।</p>
 <p>जवाब पाने के लिए ज़रूरी थोड़ी-सी प्रोसेसिंग के अलावा हम आपके चैट मैसेज अपने सर्वर पर नहीं रखते, और न ही उन्हें विज्ञापन के लिए इस्तेमाल करते हैं या बेचते हैं। xAI जवाब बनाने के लिए मैसेज को अपनी शर्तों और <a href="https://x.ai/legal/privacy-policy">गोपनीयता नीति</a> के तहत प्रोसेस करता है।</p>
 <p>कृपया चैट में संवेदनशील निजी जानकारी साझा न करें — जैसे पासवर्ड, पहचान-पत्र नंबर, आर्थिक जानकारी या स्वास्थ्य से जुड़ी बातें।</p>"""),
     ("rate-limits", "Rate limiting on the coach server", "कोच सर्वर पर रेट-लिमिट",
@@ -788,10 +804,10 @@ PRIVACY_SECTIONS = [
 <p>To keep the live coach available for everyone and to prevent abuse, the coach server keeps short-lived counters of how many requests arrive from each IP address. These counters expire automatically after a short time and are not used for anything else. Apart from these counters, the server does not keep a record of who you are or what you wrote.</p>""",
      """<p>लाइव कोच सबके लिए उपलब्ध रहे और उसका दुरुपयोग न हो, इसके लिए कोच सर्वर कुछ समय के लिए यह गिनती रखता है कि हर IP पते से कितने अनुरोध आए। ये काउंटर थोड़े समय बाद अपने-आप ख़त्म हो जाते हैं और किसी और काम में इस्तेमाल नहीं होते। इन काउंटरों के अलावा सर्वर यह रिकॉर्ड नहीं रखता कि आप कौन हैं या आपने क्या लिखा।</p>"""),
     ("ads", "Ads in the free version", "फ़्री वर्ज़न में विज्ञापन",
-     """<p>The free version of Momentum shows a small banner ad served by Google AdMob. To show and measure ads, limit how often you see them and prevent fraud, Google may collect and use information such as your device's advertising ID, IP address, device and app information, and how you interact with ads. Depending on your settings, ads may be personalised.</p>
+     """<p>The free version of Momentum shows a small banner ad served by Google AdMob. To show and measure ads, limit how often you see them and prevent fraud, Google may collect and use information such as your device's advertising ID, IP address, device and app information, and how you interact with ads. Depending on your settings, ads may be personalised. Where the law requires it (for example in the European Economic Area and the UK), the app asks for your consent with Google's consent form before any ad is requested, and you can change your choice later under Settings → Ad privacy choices.</p>
 <p>You can reset your advertising ID or opt out of ad personalisation in your Android settings (usually Settings → Privacy → Ads, or Settings → Google → Ads; the exact path depends on your phone). Learn more in <a href="https://policies.google.com/technologies/partner-sites">how Google uses information from sites or apps that use its services</a> and the <a href="https://policies.google.com/privacy">Google Privacy Policy</a>.</p>
 <p>With Momentum Pro, ads are not shown.</p>""",
-     """<p>Momentum के फ़्री वर्ज़न में Google AdMob का एक छोटा बैनर विज्ञापन दिखता है। विज्ञापन दिखाने और मापने, आप उन्हें कितनी बार देखें इसे सीमित करने, और धोखाधड़ी रोकने के लिए Google आपके डिवाइस की विज्ञापन आईडी, IP पता, डिवाइस और ऐप की जानकारी, और आप विज्ञापनों से कैसे इंटरैक्ट करते हैं — ऐसी जानकारी जमा और इस्तेमाल कर सकता है। आपकी सेटिंग्स के अनुसार विज्ञापन व्यक्तिगत (personalised) हो सकते हैं।</p>
+     """<p>Momentum के फ़्री वर्ज़न में Google AdMob का एक छोटा बैनर विज्ञापन दिखता है। विज्ञापन दिखाने और मापने, आप उन्हें कितनी बार देखें इसे सीमित करने, और धोखाधड़ी रोकने के लिए Google आपके डिवाइस की विज्ञापन आईडी, IP पता, डिवाइस और ऐप की जानकारी, और आप विज्ञापनों से कैसे इंटरैक्ट करते हैं — ऐसी जानकारी जमा और इस्तेमाल कर सकता है। आपकी सेटिंग्स के अनुसार विज्ञापन व्यक्तिगत (personalised) हो सकते हैं। जहाँ क़ानूनन ज़रूरी है (जैसे यूरोपीय आर्थिक क्षेत्र और यूके में), वहाँ कोई भी विज्ञापन माँगने से पहले ऐप Google के सहमति फ़ॉर्म से आपकी सहमति लेता है, और आप बाद में Settings → विज्ञापन गोपनीयता विकल्प में अपनी पसंद बदल सकते हैं।</p>
 <p>आप अपनी Android सेटिंग्स में विज्ञापन आईडी रीसेट कर सकते हैं या व्यक्तिगत विज्ञापन बंद कर सकते हैं (आमतौर पर Settings → Privacy → Ads, या Settings → Google → Ads; सही रास्ता आपके फ़ोन पर निर्भर करता है)। ज़्यादा जानने के लिए देखें: <a href="https://policies.google.com/technologies/partner-sites">Google अपनी सेवाएँ इस्तेमाल करने वाली साइटों या ऐप्स की जानकारी कैसे उपयोग करता है</a> और <a href="https://policies.google.com/privacy">Google की गोपनीयता नीति</a>।</p>
 <p>Momentum Pro में विज्ञापन नहीं दिखते।</p>"""),
     ("purchases", "Purchases", "ख़रीदारी",
@@ -843,14 +859,14 @@ TERMS_SECTIONS = [
      "<p>कोच — बिल्ट-इन जवाब और लाइव AI कोच दोनों — आपका हौसला बढ़ाने के लिए है। यह डॉक्टर, थेरेपिस्ट, वकील या वित्तीय सलाहकार नहीं है, और इसके जवाब पेशेवर सलाह नहीं हैं। लाइव AI के जवाब अपने-आप बनते हैं और ग़लत या अनुपयुक्त हो सकते हैं, इसलिए कृपया अपनी समझ से काम लें।</p>\n<p>अगर आप संकट में हैं या ख़ुद को नुकसान पहुँचाने के बारे में सोच रहे हैं, तो तुरंत स्थानीय आपातकालीन सेवाओं या किसी भरोसेमंद व्यक्ति से संपर्क करें। भारत में आपात स्थिति में 112 पर, या Tele-MANAS मानसिक स्वास्थ्य हेल्पलाइन 14416 पर कॉल करें।</p>"),
     ("pro", "Momentum Pro subscription", "Momentum Pro सब्सक्रिप्शन",
      """<ul>
-<li>Momentum Pro is an optional subscription that removes ads and unlocks the live AI coach.</li>
+<li>Momentum Pro is an optional subscription that removes ads and removes the daily limit on live AI coach replies.</li>
 <li>It is purchased and billed through your Google Play account. The price is shown in Google Play before you confirm.</li>
 <li>The subscription renews automatically until you cancel. You can cancel anytime in Google Play → Payments &amp; subscriptions → Subscriptions; Pro stays active until the end of the period you've already paid for. Uninstalling the app does not cancel it.</li>
 <li>Refunds are handled by Google Play under <a href="https://support.google.com/googleplay/answer/2479637">Google Play's refund policies</a>.</li>
 <li>If we change what Pro includes or its price, Google Play will notify you where required.</li>
 </ul>""",
      """<ul>
-<li>Momentum Pro एक वैकल्पिक सब्सक्रिप्शन है जो विज्ञापन हटाता है और लाइव AI कोच खोलता है।</li>
+<li>Momentum Pro एक वैकल्पिक सब्सक्रिप्शन है जो विज्ञापन हटाता है और लाइव AI कोच के जवाबों की रोज़ की सीमा हटा देता है।</li>
 <li>इसे आपके Google Play अकाउंट से ख़रीदा जाता है और बिल भी वहीं बनता है। पुष्टि करने से पहले Google Play में कीमत दिखाई जाती है।</li>
 <li>जब तक आप रद्द न करें, सब्सक्रिप्शन अपने-आप रिन्यू होता है। आप इसे कभी भी Google Play → Payments &amp; subscriptions → Subscriptions में जाकर रद्द कर सकते हैं; Pro उस अवधि के अंत तक चालू रहता है जिसका भुगतान आप कर चुके हैं। ऐप अनइंस्टॉल करने से सब्सक्रिप्शन रद्द नहीं होता।</li>
 <li>रिफ़ंड Google Play अपनी <a href="https://support.google.com/googleplay/answer/2479637">रिफ़ंड नीतियों</a> के तहत संभालता है।</li>

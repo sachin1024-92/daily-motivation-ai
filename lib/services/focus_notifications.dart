@@ -6,16 +6,12 @@ class FocusNotificationText {
   const FocusNotificationText({
     required this.title,
     required this.text,
-    required this.shortText,
     required this.doneTitle,
     required this.doneText,
   });
 
   final String title;
   final String text;
-
-  /// A word or two for the status bar chip on Android 16.
-  final String shortText;
   final String doneTitle;
   final String doneText;
 }
@@ -54,7 +50,6 @@ class ChannelFocusNotifications implements FocusNotifications {
         'endsAtMillis': endsAt.millisecondsSinceEpoch,
         'title': text.title,
         'text': text.text,
-        'shortText': text.shortText,
         'doneTitle': text.doneTitle,
         'doneText': text.doneText,
       });

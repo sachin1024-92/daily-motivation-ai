@@ -39,7 +39,9 @@ android {
         applicationId = "app.momentumcoach"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
+        // Android 8.0. ML Kit's on-device model (genai-prompt) needs 26;
+        // Flutter itself would accept 24.
+        minSdk = 26
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
         // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
@@ -49,6 +51,13 @@ android {
         versionName = flutter.versionName
         // Asked for by the flutter_local_notifications setup guide.
         multiDexEnabled = true
+        // Your AdMob app ID (not a secret), from -PADMOB_APP_ID=... or the
+        // ADMOB_APP_ID environment variable. The default is Google's public
+        // sample app ID, which is safe to ship but earns nothing.
+        manifestPlaceholders["admobAppId"] =
+            (project.findProperty("ADMOB_APP_ID") as String?)?.takeIf { it.isNotBlank() }
+                ?: System.getenv("ADMOB_APP_ID")?.takeIf { it.isNotBlank() }
+                ?: "ca-app-pub-3940256099942544~3347511713"
     }
 
     signingConfigs {
@@ -89,4 +98,9 @@ flutter {
 dependencies {
     // Version required by flutter_local_notifications 22.x.
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    // Gemini Nano on the phone, for the on-device coach (OnDeviceAiChannel).
+    implementation("com.google.mlkit:genai-prompt:1.0.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+    // NotificationCompat with Live Update support (FocusTimerChannel).
+    implementation("androidx.core:core-ktx:1.17.0")
 }

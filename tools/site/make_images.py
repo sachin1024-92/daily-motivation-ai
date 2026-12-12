@@ -2,7 +2,8 @@
 """Renders og-image.png, apple-touch-icon.png and icon-512.png for the Momentum site.
 
 Run from anywhere:  python3 -I tools/site/make_images.py [output dir] [--og-only]
-The output dir defaults to website/ in this repository. Needs Pillow (with
+The output dir defaults to website/ in this repository. With --store it writes
+only the Google Play feature graphic, docs/store-listing/feature-graphic.png. Needs Pillow (with
 libraqm for the Hindi line) and the Inter and FreeFont fonts below; see
 tools/site/README.md.
 """
@@ -118,8 +119,38 @@ def og_image():
     img.convert("RGB").save(os.path.join(OUT, "og-image.png"), optimize=True)
 
 
+def feature_graphic():
+    """Google Play feature graphic: 1024 x 500, no transparency."""
+    W, H = 1024, 500
+    img = Image.new("RGB", (W, H))
+    d = ImageDraw.Draw(img)
+    # The logo's gradient, orange at the bottom left to rose at the top right.
+    a, b = hexrgb("C2410C"), hexrgb("BE123C")
+    px = img.load()
+    for y in range(H):
+        for x in range(W):
+            px[x, y] = lerp(a, b, (x / W + (1 - y / H)) / 2)
+    img = img.convert("RGBA")
+    img.alpha_composite(logo(260), (700, 120))
+    d = ImageDraw.Draw(img)
+    white = (255, 255, 255)
+    f_title = ImageFont.truetype(INTER_BOLD, 96)
+    f_sub = ImageFont.truetype(INTER_MED, 32)
+    f_hi = ImageFont.truetype(DEVA_BOLD, 32, layout_engine=ImageFont.Layout.RAQM)
+    x = 64
+    d.text((x, 120), "Momentum", font=f_title, fill=white)
+    d.text((x, 250), "Habits · Focus · Quotes · AI coach", font=f_sub, fill=white)
+    d.text((x, 305), "आदतें · फ़ोकस · सुविचार · AI कोच", font=f_hi, fill=white,
+           direction="ltr", language="hi")
+    out = os.path.join(REPO, "docs", "store-listing", "feature-graphic.png")
+    img.convert("RGB").save(out, optimize=True)
+
+
 if __name__ == "__main__":
-    if "--og-only" not in sys.argv:
-        icons()
-    og_image()
+    if "--store" in sys.argv:
+        feature_graphic()
+    else:
+        if "--og-only" not in sys.argv:
+            icons()
+        og_image()
     print("images written")

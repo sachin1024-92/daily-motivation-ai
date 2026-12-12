@@ -207,9 +207,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Stay with one task until the timer ends.';
 
   @override
-  String get focusNotificationShort => 'Focus';
-
-  @override
   String get focusDoneTitle => 'Focus session complete';
 
   @override

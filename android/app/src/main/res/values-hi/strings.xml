@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_description">आज की आदतें, सबसे लंबी स्ट्रीक और आज का सुविचार</string>
+    <string name="widget_open_app">आज की आदतें देखने के लिए Momentum खोलिए</string>
+    <string name="widget_default_quote">हर दिन, छोटे क़दम।</string>
+    <string name="focus_channel_running">फ़ोकस टाइमर</string>
+    <string name="focus_channel_done">फ़ोकस सत्र पूरा</string>
+</resources>

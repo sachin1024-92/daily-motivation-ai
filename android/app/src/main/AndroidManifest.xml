@@ -6,6 +6,9 @@
          Reminders use inexact alarms, so no exact-alarm permission. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <!-- Lets the focus timer's countdown be an Android 16 Live Update (lock
+         screen and status bar chip). Granted at install; no prompt. -->
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS"/>
 
     <application
         android:label="Momentum"
@@ -48,6 +51,32 @@
                 <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>
             </intent-filter>
         </receiver>
+        <!-- Ends a focus session: posts the "session complete" notification. -->
+        <receiver
+            android:exported="false"
+            android:name=".FocusDoneReceiver" />
+        <!-- The home screen widget (home_widget). -->
+        <receiver
+            android:exported="false"
+            android:label="Momentum"
+            android:name=".MomentumWidgetProvider">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/momentum_widget_info" />
+        </receiver>
+        <!-- AdMob app ID. Without one of your own this is Google's public
+             sample ID (see admobAppId in app/build.gradle.kts); the ads SDK
+             stops the app at launch if the entry is missing. -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="${admobAppId}" />
+        <!-- No ad measurement until the consent step has run. -->
+        <meta-data
+            android:name="com.google.android.gms.ads.DELAY_APP_MEASUREMENT_INIT"
+            android:value="true" />
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

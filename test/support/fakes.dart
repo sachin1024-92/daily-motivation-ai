@@ -41,11 +41,10 @@ class FakeQuota implements CoachQuota {
   int left;
 
   @override
-  Future<bool> tryUse() async {
-    if (left <= 0) return false;
-    left--;
-    return true;
-  }
+  Future<bool> hasLeft() async => left > 0;
+
+  @override
+  Future<void> use() async => left--;
 }
 
 class FakeProStore implements ProStore {

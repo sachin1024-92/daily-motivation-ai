@@ -428,12 +428,6 @@ abstract class AppLocalizations {
   /// **'Stay with one task until the timer ends.'**
   String get focusNotificationText;
 
-  /// No description provided for @focusNotificationShort.
-  ///
-  /// In en, this message translates to:
-  /// **'Focus'**
-  String get focusNotificationShort;
-
   /// No description provided for @focusDoneTitle.
   ///
   /// In en, this message translates to:

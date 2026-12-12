@@ -7,7 +7,14 @@ agreements.
 ## Done in this repo
 
 - Android project for `app.momentumcoach`, built with Flutter 3.50.1:
-  compileSdk and targetSdk 36, minSdk 24.
+  compileSdk and targetSdk 36, minSdk 26 (Android 8.0; needed by the
+  on-device model library).
+- The app in English and Hindi, an adaptive app icon, a home screen widget,
+  and store listing text in both languages in
+  [`docs/store-listing/`](store-listing).
+- Momentum Pro (Google Play subscription, Billing Library 9) and AdMob banner
+  ads with Google's consent form. Both stay switched off until you add your
+  own IDs; see "Earning money" below.
 - Release signing from `android/key.properties` (git-ignored). Without that
   file, release builds fall back to the debug key: fine for testing, but they
   can't be uploaded to Play.
@@ -23,8 +30,15 @@ agreements.
 - **Play Billing.** New apps and updates that sell anything must use Play
   Billing Library 8 or newer
   ([deprecation schedule](https://developer.android.com/google/play/billing/play-developer-apis-deprecations)).
-  The app has no purchases yet. When Momentum Pro is added, use an
-  `in_app_purchase` version built on Billing 8+.
+  Momentum Pro uses `in_app_purchase` 3.3, which is built on Billing
+  Library 9.
+- **Ads.** An app with ads must say so in Play Console (App content > Ads)
+  and declare the advertising ID. In the EEA, UK and Switzerland a
+  Google-certified consent form must be shown first; the app does this with
+  Google's UMP form, which you set up in AdMob (Privacy & messaging).
+- **Subscriptions.** The purchase screen must show the price and that it
+  renews until cancelled, and offer a way to restore; the Momentum Pro screen
+  does.
 - **Closed testing (you).** Personal developer accounts created after
   13 November 2023 must run a closed test with at least 12 testers for 14 days
   before they can apply for production. This is the longest step, so start it
@@ -56,27 +70,91 @@ agreements.
    and `website/terms.html`.
 5. **Store listing.** Title, short and full description (English and Hindi),
    a 512×512 icon, a 1024×500 feature graphic and at least 2 phone
-   screenshots. The app still uses the default Flutter icon; replace it before
-   release.
-6. **Console forms (you).** Data safety, content rating, target audience, ads
-   declaration (no ads yet).
+   screenshots. The text is ready in [`docs/store-listing/`](store-listing)
+   and the icon is `website/icon-512.png`. The feature graphic and the
+   screenshots still have to be made, from the app running on a phone.
+6. **Console forms (you).** Data safety (answers below), content rating,
+   target audience (13+; do not tick "children"), ads declaration (**Yes,
+   contains ads** once an ad unit is configured), advertising ID declaration
+   (**Yes**, for advertising) and, under App content, the health apps and
+   generative AI questions (the coach is AI-generated encouragement, not
+   medical advice; say so).
+
+## Earning money
+
+Nothing below is switched on until you do these steps.
+
+**Ads (AdMob)**
+
+1. Create an AdMob account, add the app, and create one **Banner** ad unit.
+2. In GitHub (Settings > Secrets and variables > Actions > **Variables**) add
+   `ADMOB_APP_ID` (looks like `ca-app-pub-…~…`) and `ADMOB_BANNER_ID`
+   (`ca-app-pub-…/…`). CI passes them to the build. Locally:
+   `ADMOB_APP_ID=… flutter build appbundle --release --dart-define=ADMOB_BANNER_ID=…`.
+3. In AdMob > Privacy & messaging, create the European regulations message
+   (and US states if you want). The app shows it automatically.
+4. Put your `app-ads.txt` line (AdMob shows it) in `website/app-ads.txt` and
+   publish the site at the developer website you list in Play Console.
+5. Never tap your own live ads. Test with a debug build, which always uses
+   Google's test banner.
+
+**Momentum Pro (subscription)**
+
+1. In Play Console, set up a payments profile (Setup > Payments profile).
+2. Monetize > Products > Subscriptions > create a subscription with the
+   product ID **`momentum_pro`**. Add a monthly and a yearly base plan with
+   your prices, and activate them.
+3. Add yourself under Setup > License testing to buy without being charged.
+4. Upload a build to internal testing; purchases only work in a build
+   installed from Play.
+
+**Live coach (cost, not income)**
+
+Deploy `server/` (see `server/README.md`) and add the repository variable
+`COACH_API_URL`. Each live reply costs a fraction of a cent of xAI usage;
+free users get 5 a day, and the server has its own daily caps.
 
 ## Data safety answers (from the current code)
 
-- **Habits, reminder times and settings** stay on the device
-  (SharedPreferences). Nothing is collected by default.
-- **Coach chat.** Only when the app is built with `COACH_API_URL`, messages are
-  sent to the Momentum coach server, which forwards them to xAI to generate a
-  reply. The server doesn't store message contents. Cloud Run's automatic
-  request logs keep the client IP and user agent (30 days by default). The
-  server keeps IPs in memory only for rate limiting. Declare this as user
-  messages, shared with a service provider and processed ephemerally; data
-  encrypted in transit.
-- **Permissions:** `INTERNET`, `POST_NOTIFICATIONS` (asked only when a reminder
-  is switched on), `RECEIVE_BOOT_COMPLETED` (to restore reminders after a
-  restart) and `VIBRATE` (added by the notifications plugin). There is no
-  exact-alarm permission: reminders use inexact scheduling.
-- No account, no analytics, no ads, no purchases yet.
+Answer for the build you upload. Ads and the live coach only apply when the
+build was given `ADMOB_BANNER_ID` / `COACH_API_URL`.
+
+- **Stays on the phone, not collected:** habits and streaks, reminder times,
+  language and theme, the focus timer, widget content, the count of free
+  live replies used today, and whether Pro is active.
+- **On-device AI coach:** processed on the phone by Google's on-device model.
+  Not collected or shared.
+- **Live coach chat (collected, not stored):** messages are sent to the
+  Momentum coach server, which forwards them to xAI to write a reply. The
+  server doesn't store message contents; Cloud Run's request logs keep the
+  client IP and user agent (30 days by default), and the server keeps IPs in
+  memory only for rate limiting. Declare "Messages > Other in-app messages":
+  collected, processed ephemerally, purpose app functionality, shared with a
+  service provider, encrypted in transit.
+- **Ads (shared with Google AdMob):** "Device or other IDs" (advertising ID)
+  and approximate location derived from IP, plus app interactions and
+  diagnostics that the ads SDK gathers. Purpose: advertising, analytics,
+  fraud prevention. Use
+  [Google's AdMob data disclosure guide](https://developers.google.com/admob/android/privacy/play-data-disclosure)
+  for the exact boxes.
+- **Purchases:** handled by Google Play. Declare "Purchase history":
+  collected by Google Play Billing for app functionality; the app itself only
+  learns whether the subscription is active.
+- **Permissions in the release build:** `INTERNET` and
+  `ACCESS_NETWORK_STATE`; `POST_NOTIFICATIONS` (asked when a reminder is
+  switched on or a focus session is first started);
+  `POST_PROMOTED_NOTIFICATIONS` (Android 16 Live Update for the timer, no
+  prompt); `RECEIVE_BOOT_COMPLETED` (restore reminders after a restart);
+  `VIBRATE` and `WAKE_LOCK` (plugins); `FOREGROUND_SERVICE` (added by the
+  background-work library that the ads and widget libraries bring in; the app
+  itself starts no foreground service and declares no service type);
+  `com.google.android.apps.aicore.service.BIND_SERVICE` (talk to the phone's
+  on-device AI); `com.android.vending.BILLING`;
+  `com.google.android.gms.permission.AD_ID` and the `ACCESS_ADSERVICES_*`
+  permissions (ads SDK). No location, contacts, camera, microphone or storage
+  permission, and no exact-alarm permission. This list was read from the
+  built APK with `aapt2 dump badging`; run it again after changing plugins.
+- No account and no analytics SDK of our own.
 
 ## Website hosting
 
@@ -96,9 +174,14 @@ plan. Options while the code repo stays private:
 
 ## Still missing
 
-App icon and store graphics, screenshots, the Hindi version of the app,
-Momentum Pro (Billing 8+, with server-side purchase checks) and ads (AdMob
-with the consent form). These are planned; see the README roadmap.
+- **A run on a real phone.** Everything is covered by automated tests with
+  stand-ins for Google's services, and the release build compiles, but
+  purchases, ads, the consent form, the on-device model, the Live Update
+  and the widget have not been exercised on a device. Do this in internal
+  testing before the closed test.
+- **Server-side purchase checks** for Momentum Pro (see README, Monetization).
+- **Feature graphic and screenshots** for the listing.
+- **A public support email** in the website's privacy policy and terms.
 
 ## Do not ship
 

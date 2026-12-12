@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:momentum/config/brand.dart';
+import 'package:momentum/config/brand_colors.dart';
 import 'package:momentum/l10n/app_localizations.dart';
 import 'package:momentum/l10n/l10n_delegates.dart';
 import 'package:momentum/providers/ads_provider.dart';
@@ -82,13 +83,13 @@ class MomentumApp extends ConsumerWidget {
       localizationsDelegates: appLocalizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
+        colorScheme: ColorScheme.fromSeed(seedColor: brandSeed),
         useMaterial3: true,
         brightness: Brightness.light,
       ),
       darkTheme: ThemeData(
         colorScheme: ColorScheme.fromSeed(
-          seedColor: Colors.deepPurple,
+          seedColor: brandSeed,
           brightness: Brightness.dark,
         ),
         useMaterial3: true,

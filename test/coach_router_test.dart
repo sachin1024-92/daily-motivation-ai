@@ -120,14 +120,29 @@ void main() {
     expect(requests, hasLength(2));
   });
 
+  test('a live reply that fails does not use up the allowance', () async {
+    status = 500;
+    final quota = FakeQuota(1);
+    final router = CoachRouter(live: live(), quota: quota);
+    expect((await router.reply(ask('one'))).source,
+        CoachReplySource.unavailable);
+    expect(quota.left, 1);
+    status = 200;
+    expect((await router.reply(ask('two'))).source, CoachReplySource.live);
+    expect(quota.left, 0);
+  });
+
   test('the saved allowance is per day', () async {
     var now = DateTime(2026, 12, 12, 9);
     final quota = PrefsCoachQuota(limit: 2, now: () => now);
-    expect(await quota.tryUse(), isTrue);
-    expect(await quota.tryUse(), isTrue);
-    expect(await quota.tryUse(), isFalse);
+    expect(await quota.hasLeft(), isTrue);
+    await quota.use();
+    await quota.use();
+    expect(await quota.hasLeft(), isFalse);
     now = DateTime(2026, 12, 13, 0, 1);
-    expect(await quota.tryUse(), isTrue);
+    expect(await quota.hasLeft(), isTrue);
+    await quota.use();
+    expect(await quota.hasLeft(), isTrue);
   });
 
   test('a phone model that gives no answer falls through', () async {

@@ -12,8 +12,11 @@ const freeLiveRepliesPerDay = 5;
 
 /// Counts the live replies used today, on this phone.
 abstract class CoachQuota {
-  /// Takes one live reply from today's allowance. False when none are left.
-  Future<bool> tryUse();
+  /// True while today's allowance of live replies is not used up.
+  Future<bool> hasLeft();
+
+  /// Takes one live reply from today's allowance.
+  Future<void> use();
 }
 
 class PrefsCoachQuota implements CoachQuota {
@@ -26,22 +29,30 @@ class PrefsCoachQuota implements CoachQuota {
   static const _dayKey = 'coachFreeDay';
   static const _countKey = 'coachFreeCount';
 
+  int _usedToday(SharedPreferences prefs) {
+    final count = prefs.get(_countKey);
+    return prefs.get(_dayKey) == dayKey(_now()) && count is int ? count : 0;
+  }
+
   @override
-  Future<bool> tryUse() async {
+  Future<bool> hasLeft() async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final today = dayKey(_now());
-      final savedCount = prefs.get(_countKey);
-      final used = prefs.get(_dayKey) == today && savedCount is int
-          ? savedCount
-          : 0;
-      if (used >= limit) return false;
-      await prefs.setString(_dayKey, today);
-      await prefs.setInt(_countKey, used + 1);
-      return true;
+      return _usedToday(await SharedPreferences.getInstance()) < limit;
     } catch (_) {
       // Storage trouble should not cost the user their reply.
       return true;
+    }
+  }
+
+  @override
+  Future<void> use() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final used = _usedToday(prefs);
+      await prefs.setString(_dayKey, dayKey(_now()));
+      await prefs.setInt(_countKey, used + 1);
+    } catch (_) {
+      // Counted again from the saved value next time.
     }
   }
 }
@@ -120,8 +131,11 @@ class CoachRouter {
     if (local != null) return local;
 
     if (live.isLive) {
-      if (await quota.tryUse()) {
-        return live.reply(conversation, strings: strings);
+      if (await quota.hasLeft()) {
+        final reply = await live.reply(conversation, strings: strings);
+        // Only an answer from the live coach counts against the allowance.
+        if (reply.isLive) await quota.use();
+        return reply;
       }
       return CoachReply(
           strings.freeLimit(

@@ -9,7 +9,6 @@ import 'support/fakes.dart';
 const text = FocusNotificationText(
   title: 'Focus session',
   text: 'Stay with it',
-  shortText: 'Focus',
   doneTitle: 'Done',
   doneText: 'Take a break',
 );

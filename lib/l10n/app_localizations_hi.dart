@@ -205,9 +205,6 @@ class AppLocalizationsHi extends AppLocalizations {
       'टाइमर पूरा होने तक एक ही काम पर टिके रहिए।';
 
   @override
-  String get focusNotificationShort => 'फ़ोकस';
-
-  @override
   String get focusDoneTitle => 'फ़ोकस सत्र पूरा';
 
   @override

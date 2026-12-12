@@ -34,6 +34,18 @@ jobs:
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
       ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      # Optional repository variables (Settings > Secrets and variables >
+      # Actions > Variables). Unset, the build has no ads and an offline coach.
+      #   ADMOB_APP_ID      AdMob app ID, ca-app-pub-…~…  (read by Gradle)
+      #   ADMOB_BANNER_ID   AdMob banner unit, ca-app-pub-…/…
+      #   COACH_API_URL     URL of the deployed coach server (server/)
+      # and one optional secret, COACH_APP_TOKEN, matching the server's
+      # APP_TOKEN.
+      ADMOB_APP_ID: ${{ vars.ADMOB_APP_ID }}
+      APP_DEFINES: >-
+        --dart-define=ADMOB_BANNER_ID=${{ vars.ADMOB_BANNER_ID }}
+        --dart-define=COACH_API_URL=${{ vars.COACH_API_URL }}
+        --dart-define=COACH_APP_TOKEN=${{ secrets.COACH_APP_TOKEN }}
 
     steps:
       - uses: actions/checkout@v4
@@ -41,7 +53,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -72,7 +84,7 @@ jobs:
           } > android/key.properties
 
       - name: Build release APK
-        run: flutter build apk --release
+        run: flutter build apk --release $APP_DEFINES
 
       - uses: actions/upload-artifact@v4
         with:
@@ -82,7 +94,7 @@ jobs:
 
       - name: Build signed App Bundle for Google Play
         if: env.ANDROID_KEYSTORE_BASE64 != ''
-        run: flutter build appbundle --release
+        run: flutter build appbundle --release $APP_DEFINES
 
       - uses: actions/upload-artifact@v4
         if: env.ANDROID_KEYSTORE_BASE64 != ''

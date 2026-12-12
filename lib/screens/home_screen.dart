@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:momentum/config/brand.dart';
+import 'package:momentum/config/brand_colors.dart';
 import 'package:momentum/l10n/app_localizations.dart';
 import 'package:momentum/models/quote.dart';
 import 'package:momentum/providers/focus_provider.dart';
@@ -195,9 +196,9 @@ class QuoteCard extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(20),
         gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF4527A0), Color(0xFF7E57C2)],
+          begin: Alignment.bottomLeft,
+          end: Alignment.topRight,
+          colors: brandGradient,
         ),
       ),
       child: Column(

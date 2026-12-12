@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_description">Today\'s habits, your best streak and the quote of the day</string>
+    <string name="widget_open_app">Open Momentum to see today\'s habits</string>
+    <string name="widget_default_quote">Small steps, every day.</string>
+    <string name="focus_channel_running">Focus timer</string>
+    <string name="focus_channel_done">Focus session complete</string>
+</resources>
