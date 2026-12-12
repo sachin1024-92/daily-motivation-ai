@@ -55,8 +55,13 @@ and settings on your phone.
 
 ## Screenshots
 
-_Screenshots will go here once the store listing graphics are made (see
-[docs/PLAY_STORE.md](docs/PLAY_STORE.md#store-listing-assets))._
+| Home | Habits | Focus | Coach |
+| --- | --- | --- | --- |
+| <img src="docs/store-listing/screenshots/en-1-home.png" width="180" alt="Home screen with the quote of the day and today's progress"> | <img src="docs/store-listing/screenshots/en-2-habits.png" width="180" alt="Habit list with streaks"> | <img src="docs/store-listing/screenshots/en-3-focus.png" width="180" alt="Focus timer set to 25 minutes"> | <img src="docs/store-listing/screenshots/en-4-coach.png" width="180" alt="Coach chat with a built-in reply"> |
+| <img src="docs/store-listing/screenshots/hi-1-home.png" width="180" alt="Home screen in Hindi"> | <img src="docs/store-listing/screenshots/hi-2-habits.png" width="180" alt="Habit list in Hindi"> | <img src="docs/store-listing/screenshots/hi-3-focus.png" width="180" alt="Focus timer in Hindi"> | <img src="docs/store-listing/screenshots/hi-4-coach.png" width="180" alt="Coach chat in Hindi"> |
+
+Drawn by the app's own code in a browser with sample habits
+(`tools/store/make_screenshots.sh`), not captured on a phone.
 
 ## Project layout
 
@@ -68,7 +73,8 @@ _Screenshots will go here once the store listing graphics are made (see
 | `server/` | The coach server: a small Dart HTTP proxy that holds the AI provider's API key, validates requests and rate-limits them. Has its own README, tests and CI. |
 | `website/` | The static marketing site, privacy policy and terms, served by GitHub Pages. |
 | `tools/site/` | Python scripts that generate and validate `website/`. See [tools/site/README.md](tools/site/README.md). |
-| `docs/` | Google Play checklist ([docs/PLAY_STORE.md](docs/PLAY_STORE.md)) and the store listing text in English and Hindi (`docs/store-listing/`). |
+| `tools/store/` | Draws the store screenshots from the app's own code (`make_screenshots.sh`). |
+| `docs/` | Google Play checklist ([docs/PLAY_STORE.md](docs/PLAY_STORE.md)) and the store listing in English and Hindi: text, feature graphic and screenshots (`docs/store-listing/`). |
 | `.github/workflows/` | CI for the app, the server, a secret scan, and the website deploy. |
 
 ## Getting started

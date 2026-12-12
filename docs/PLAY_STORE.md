@@ -71,8 +71,14 @@ agreements.
 5. **Store listing.** Title, short and full description (English and Hindi),
    a 512×512 icon, a 1024×500 feature graphic and at least 2 phone
    screenshots. The text is ready in [`docs/store-listing/`](store-listing)
-   and the icon is `website/icon-512.png`. The feature graphic and the
-   screenshots still have to be made, from the app running on a phone.
+   and the icon is `website/icon-512.png`. The feature graphic is
+   `docs/store-listing/feature-graphic.png`, and eight phone screenshots
+   (1080×2160, four English and four Hindi) are in
+   `docs/store-listing/screenshots/`. The screenshots are drawn by the app's
+   own code in a browser with sample habits
+   (`tools/store/make_screenshots.sh`), so they show no ad banner and the
+   coach in offline mode. Retake them on a phone if you want the listing to
+   show the live coach or the banner.
 6. **Console forms (you).** Data safety (answers below), content rating,
    target audience (13+; do not tick "children"), ads declaration (**Yes,
    contains ads** once an ad unit is configured), advertising ID declaration
@@ -180,7 +186,8 @@ plan. Options while the code repo stays private:
   and the widget have not been exercised on a device. Do this in internal
   testing before the closed test.
 - **Server-side purchase checks** for Momentum Pro (see README, Monetization).
-- **Feature graphic and screenshots** for the listing.
+- **Screenshots from a phone** (optional). The ones in
+  `docs/store-listing/screenshots/` come from a browser; see step 5.
 - **A public support email** in the website's privacy policy and terms.
 
 ## Do not ship
