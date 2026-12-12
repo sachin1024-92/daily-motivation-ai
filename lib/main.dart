@@ -1,14 +1,28 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:momentum/config/brand.dart';
+import 'package:momentum/l10n/app_localizations.dart';
+import 'package:momentum/l10n/l10n_delegates.dart';
+import 'package:momentum/providers/ads_provider.dart';
+import 'package:momentum/providers/focus_provider.dart';
+import 'package:momentum/providers/locale_provider.dart';
+import 'package:momentum/providers/on_device_ai_provider.dart';
+import 'package:momentum/providers/pro_provider.dart';
 import 'package:momentum/screens/home_screen.dart';
 import 'package:momentum/screens/habits_screen.dart';
 import 'package:momentum/screens/focus_screen.dart';
 import 'package:momentum/screens/ai_chat_screen.dart';
 import 'package:momentum/providers/theme_provider.dart';
 import 'package:momentum/providers/reminders_provider.dart';
+import 'package:momentum/services/ads_service.dart';
+import 'package:momentum/services/focus_notifications.dart';
+import 'package:momentum/services/home_widget_bridge.dart';
 import 'package:momentum/services/notification_reminder_scheduler.dart';
+import 'package:momentum/services/on_device_ai.dart';
+import 'package:momentum/services/pro_store.dart';
 import 'package:momentum/services/reminder_scheduler.dart';
+import 'package:momentum/widgets/banner_slot.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -23,9 +37,29 @@ Future<void> main() async {
     debugPrint('Reminders unavailable: $e');
   }
 
+  // Purchases, ads, the on-device model, the timer notification and the
+  // home screen widget exist on Android only; elsewhere the app runs
+  // without them.
+  final onAndroid = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
   runApp(
     ProviderScope(
-      overrides: [reminderSchedulerProvider.overrideWithValue(scheduler)],
+      overrides: [
+        reminderSchedulerProvider.overrideWithValue(scheduler),
+        if (onAndroid) ...[
+          proStoreProvider.overrideWith((ref) {
+            final store = PlayProStore();
+            ref.onDispose(store.dispose);
+            return store;
+          }),
+          adsServiceProvider.overrideWithValue(AdMobAdsService()),
+          onDeviceAiProvider.overrideWithValue(const ChannelOnDeviceAi()),
+          focusNotificationsProvider
+              .overrideWithValue(const ChannelFocusNotifications()),
+          homeWidgetBridgeProvider
+              .overrideWithValue(const AndroidHomeWidgetBridge()),
+        ],
+      ],
       child: const MomentumApp(),
     ),
   );
@@ -39,8 +73,14 @@ class MomentumApp extends ConsumerWidget {
     final themeMode = ref.watch(themeProvider);
     // Keeps scheduled reminders in step with settings and habits.
     ref.watch(reminderSyncProvider);
+    // Keeps the home screen widget in step with habits.
+    ref.watch(homeWidgetSyncProvider);
     return MaterialApp(
       title: Brand.appName,
+      // Null follows the phone's language.
+      locale: ref.watch(localeProvider),
+      localizationsDelegates: appLocalizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
         useMaterial3: true,
@@ -77,33 +117,39 @@ class _MainNavigationState extends State<MainNavigation> {
     AIChatScreen(),
   ];
 
-  final List<BottomNavigationBarItem> _navItems = const [
-    BottomNavigationBarItem(
-      icon: Icon(Icons.home_rounded),
-      label: 'Home',
-    ),
-    BottomNavigationBarItem(
-      icon: Icon(Icons.checklist_rounded),
-      label: 'Habits',
-    ),
-    BottomNavigationBarItem(
-      icon: Icon(Icons.timer_rounded),
-      label: 'Focus',
-    ),
-    BottomNavigationBarItem(
-      icon: Icon(Icons.chat_rounded),
-      label: 'AI Chat',
-    ),
-  ];
-
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Scaffold(
-      body: _screens[_currentIndex],
+      body: Column(
+        children: [
+          Expanded(child: _screens[_currentIndex]),
+          // Ads stay off the timer and the chat, where they would distract
+          // or sit next to the send button.
+          if (_currentIndex < 2) const BannerSlot(),
+        ],
+      ),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _currentIndex,
         onTap: (index) => setState(() => _currentIndex = index),
-        items: _navItems,
+        items: [
+          BottomNavigationBarItem(
+            icon: const Icon(Icons.home_rounded),
+            label: l10n.navHome,
+          ),
+          BottomNavigationBarItem(
+            icon: const Icon(Icons.checklist_rounded),
+            label: l10n.navHabits,
+          ),
+          BottomNavigationBarItem(
+            icon: const Icon(Icons.timer_rounded),
+            label: l10n.navFocus,
+          ),
+          BottomNavigationBarItem(
+            icon: const Icon(Icons.chat_rounded),
+            label: l10n.navChat,
+          ),
+        ],
         type: BottomNavigationBarType.fixed,
         selectedItemColor: Theme.of(context).colorScheme.primary,
       ),

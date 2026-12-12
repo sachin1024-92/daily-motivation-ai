@@ -1,0 +1,168 @@
+import 'package:fake_async/fake_async.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:momentum/providers/focus_provider.dart';
+import 'package:momentum/services/focus_notifications.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/fakes.dart';
+
+const text = FocusNotificationText(
+  title: 'Focus session',
+  text: 'Stay with it',
+  shortText: 'Focus',
+  doneTitle: 'Done',
+  doneText: 'Take a break',
+);
+
+void main() {
+  final start = DateTime(2026, 12, 12, 10);
+
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  test('a session runs to its end time and is counted', () {
+    fakeAsync((async) {
+      final notifications = FakeFocusNotifications();
+      final focus = FocusNotifier(
+          clock: () => start.add(async.elapsed), notifications: notifications);
+      async.flushMicrotasks();
+
+      focus.start(text);
+      async.flushMicrotasks();
+      expect(focus.state.isRunning, isTrue);
+      expect(focus.state.endsAt, start.add(const Duration(minutes: 25)));
+      expect(notifications.shown.single, focus.state.endsAt);
+      expect(notifications.texts.single.doneTitle, 'Done');
+
+      async.elapse(const Duration(minutes: 24, seconds: 59));
+      expect(focus.state.isRunning, isTrue);
+      expect(focus.state.remainingAt(start.add(async.elapsed)),
+          const Duration(seconds: 1));
+
+      async.elapse(const Duration(seconds: 1));
+      expect(focus.state.isRunning, isFalse);
+      expect(focus.state.justCompleted, isTrue);
+      expect(focus.state.completedOn(start), 1);
+      focus.dispose();
+    });
+  });
+
+  test('pausing keeps the time left and resuming carries on from it', () {
+    fakeAsync((async) {
+      final notifications = FakeFocusNotifications();
+      final focus = FocusNotifier(
+          clock: () => start.add(async.elapsed), notifications: notifications);
+      async.flushMicrotasks();
+      focus.start(text);
+      async.elapse(const Duration(minutes: 10));
+
+      focus.pause();
+      async.flushMicrotasks();
+      expect(focus.state.isPaused, isTrue);
+      expect(focus.state.pausedRemaining, const Duration(minutes: 15));
+      expect(notifications.cancels, 1);
+
+      // Paused time does not count down.
+      async.elapse(const Duration(hours: 1));
+      expect(focus.state.completedOn(start), 0);
+
+      focus.start(text);
+      async.flushMicrotasks();
+      expect(
+          focus.state.endsAt,
+          start.add(const Duration(hours: 1, minutes: 25)));
+      async.elapse(const Duration(minutes: 15));
+      expect(focus.state.completedOn(start), 1);
+      focus.dispose();
+    });
+  });
+
+  test('reset clears the session without counting it', () {
+    fakeAsync((async) {
+      final notifications = FakeFocusNotifications();
+      final focus = FocusNotifier(
+          clock: () => start.add(async.elapsed), notifications: notifications);
+      async.flushMicrotasks();
+      focus.start(text);
+      async.elapse(const Duration(minutes: 5));
+      focus.reset();
+      async.elapse(const Duration(hours: 1));
+      expect(focus.state.isRunning, isFalse);
+      expect(focus.state.isPaused, isFalse);
+      expect(focus.state.completedOn(start), 0);
+      expect(notifications.cancels, 1);
+      focus.dispose();
+    });
+  });
+
+  test('the length can change only between sessions', () {
+    fakeAsync((async) {
+      final focus = FocusNotifier(clock: () => start.add(async.elapsed));
+      async.flushMicrotasks();
+      focus.setMinutes(50);
+      async.flushMicrotasks();
+      expect(focus.state.minutes, 50);
+      focus.setMinutes(7);
+      expect(focus.state.minutes, 50, reason: 'not an offered length');
+      focus.start(text);
+      async.flushMicrotasks();
+      focus.setMinutes(15);
+      expect(focus.state.minutes, 50);
+      expect(focus.state.endsAt, start.add(const Duration(minutes: 50)));
+      focus.dispose();
+    });
+  });
+
+  test('a running session survives a restart', () async {
+    final first = FocusNotifier(clock: () => start);
+    await first.ready;
+    await first.start(text);
+    first.dispose();
+
+    final later = start.add(const Duration(minutes: 10));
+    final second = FocusNotifier(clock: () => later);
+    await second.ready;
+    expect(second.state.isRunning, isTrue);
+    expect(second.state.remainingAt(later), const Duration(minutes: 15));
+    second.dispose();
+  });
+
+  test('a session that ended while the app was closed is counted', () async {
+    final first = FocusNotifier(clock: () => start);
+    await first.ready;
+    await first.start(text);
+    first.dispose();
+
+    final second =
+        FocusNotifier(clock: () => start.add(const Duration(hours: 3)));
+    await second.ready;
+    expect(second.state.isRunning, isFalse);
+    expect(second.state.completedOn(start), 1);
+    second.dispose();
+  });
+
+  test('the count starts again each day', () async {
+    SharedPreferences.setMockInitialValues(
+        {'focusDoneDay': '2026-12-11', 'focusDoneCount': 4});
+    final focus = FocusNotifier(clock: () => start);
+    await focus.ready;
+    expect(focus.state.completedOn(DateTime(2026, 12, 11, 23)), 4);
+    expect(focus.state.completedOn(start), 0);
+    focus.dispose();
+  });
+
+  test('bad saved data falls back to a fresh timer', () async {
+    SharedPreferences.setMockInitialValues({
+      'focusMinutes': 999,
+      'focusEndsAt': 'soon',
+      'focusPausedSeconds': -4,
+      'focusDoneCount': 'many',
+    });
+    final focus = FocusNotifier(clock: () => start);
+    await focus.ready;
+    expect(focus.state.minutes, defaultFocusMinutes);
+    expect(focus.state.isRunning, isFalse);
+    expect(focus.state.isPaused, isFalse);
+    expect(focus.state.completedOn(start), 0);
+    focus.dispose();
+  });
+}

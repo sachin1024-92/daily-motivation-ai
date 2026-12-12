@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:momentum/config/brand.dart';
+import 'package:momentum/l10n/app_localizations.dart';
 import 'package:momentum/main.dart';
 import 'package:momentum/providers/app_info_provider.dart';
 import 'package:momentum/providers/reminders_provider.dart';
@@ -11,6 +12,12 @@ import 'package:momentum/screens/settings_screen.dart';
 import 'package:momentum/services/reminder_planner.dart';
 
 import 'support/fake_reminder_scheduler.dart';
+
+// The tests run in English.
+final _en = lookupAppLocalizations(const Locale('en'));
+final permissionDeniedMessage = _en.permissionDenied(Brand.appName);
+final remindersUnavailableMessage = _en.remindersUnavailable;
+String linkFailedMessage(String url) => _en.linkFailed(url);
 
 void main() {
   // Habit ticks use the real date, so plan against today at 07:00.

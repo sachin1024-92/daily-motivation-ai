@@ -66,13 +66,31 @@ Quote quoteForDay(List<Quote> quotes, DateTime day) =>
     quotes[epochDay(day) % quotes.length];
 
 /// Body of the evening check-in when [open] habits are still unticked and the
-/// longest streak that breaks tonight is [streakAtRisk] days.
+/// longest streak that breaks tonight is [streakAtRisk] days, in English.
 String habitReminderBody(int open, int streakAtRisk) {
   final left = open == 1 ? '1 habit left today' : '$open habits left today';
   if (streakAtRisk > 0) {
     return '$left — keep your $streakAtRisk-day streak going';
   }
   return '$left — tonight is a good night to start a streak';
+}
+
+/// The wording of reminder notifications. English unless the app supplies
+/// another language (see lib/l10n/l10n_text.dart).
+class ReminderText {
+  const ReminderText({
+    this.quoteTitle = quoteReminderTitle,
+    this.habitTitle = habitReminderTitle,
+    this.habitBody = habitReminderBody,
+    this.languageCode = 'en',
+  });
+
+  final String quoteTitle;
+  final String habitTitle;
+  final String Function(int open, int streakAtRisk) habitBody;
+
+  /// Which wording of each quote to send.
+  final String languageCode;
 }
 
 /// Plans one-off notifications for today and the next [days] - 1 days.
@@ -90,6 +108,7 @@ List<PlannedReminder> planReminders({
   required List<Habit> habits,
   required List<Quote> quotes,
   int days = 14,
+  ReminderText text = const ReminderText(),
 }) {
   // Stored habits may still carry yesterday's ticks.
   final current = [for (final habit in habits) rolloverHabit(habit, now)];
@@ -107,8 +126,9 @@ List<PlannedReminder> planReminders({
           id: reminderId(ReminderKind.quote, day),
           kind: ReminderKind.quote,
           when: when,
-          title: quoteReminderTitle,
-          body: '“${quote.text}” — ${quote.author}',
+          title: text.quoteTitle,
+          body: '“${quote.textFor(text.languageCode)}” — '
+              '${quote.authorFor(text.languageCode)}',
         ));
       }
     }
@@ -129,8 +149,8 @@ List<PlannedReminder> planReminders({
           id: reminderId(ReminderKind.habit, day),
           kind: ReminderKind.habit,
           when: when,
-          title: habitReminderTitle,
-          body: habitReminderBody(open.length, streaks.fold(0, max)),
+          title: text.habitTitle,
+          body: text.habitBody(open.length, streaks.fold(0, max)),
         ));
       }
     }

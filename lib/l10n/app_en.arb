@@ -1,0 +1,336 @@
+{
+  "@@locale": "en",
+  "navHome": "Home",
+  "navHabits": "Habits",
+  "navFocus": "Focus",
+  "navChat": "AI Chat",
+  "settingsTitle": "Settings",
+  "cancel": "Cancel",
+  "add": "Add",
+  "close": "Close",
+  "greetingMorning": "Good morning",
+  "greetingAfternoon": "Good afternoon",
+  "greetingEvening": "Good evening",
+  "homeTagline": "Small steps, every day.",
+  "quoteOfTheDay": "Quote of the day",
+  "shareQuote": "Share quote",
+  "shareQuoteText": "“{quote}” — {author}\n\nvia Momentum: {url}",
+  "@shareQuoteText": {
+    "placeholders": {
+      "quote": {
+        "type": "String"
+      },
+      "author": {
+        "type": "String"
+      },
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "shareFailed": "Couldn't open sharing.",
+  "todaysFocus": "Today's Focus",
+  "homeNextHabit": "Next: {title}",
+  "@homeNextHabit": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "homeAllDone": "All habits done for today. Well done!",
+  "homeNoHabits": "Add your first habit to get started.",
+  "homeFocusHint": "Then one {minutes}-minute focus session on your most important task.",
+  "@homeFocusHint": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "yourProgress": "Your progress",
+  "statBestStreak": "Best streak",
+  "statHabitsToday": "Habits today",
+  "statFocusToday": "Focus today",
+  "dayCount": "{count, plural, =1{1 day} other{{count} days}}",
+  "@dayCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionCount": "{count, plural, =1{1 session} other{{count} sessions}}",
+  "@sessionCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "habitsTitle": "My Habits",
+  "newHabit": "New Habit",
+  "habitTitleHint": "Habit title",
+  "habitDescriptionHint": "Description (optional)",
+  "habitsEmpty": "No habits yet. Tap + to add one.",
+  "shareStreak": "Share streak",
+  "shareStreakText": "I'm on a {count}-day streak with \"{title}\" 🔥\n\nTracking it with Momentum: {url}",
+  "@shareStreakText": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "title": {
+        "type": "String"
+      },
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "defaultHabit1Title": "Morning meditation",
+  "defaultHabit1Description": "10 minutes mindfulness",
+  "defaultHabit2Title": "Read 20 pages",
+  "defaultHabit2Description": "Non-fiction or self-improvement",
+  "defaultHabit3Title": "Exercise / walk",
+  "defaultHabit3Description": "Move your body daily",
+  "focusTitle": "Focus Timer",
+  "focusRunning": "Stay focused...",
+  "focusReady": "Ready to begin?",
+  "focusPaused": "Paused",
+  "focusStart": "Start {minutes} min",
+  "@focusStart": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "focusPause": "Pause",
+  "focusResume": "Resume",
+  "focusReset": "Reset",
+  "focusCompleteTitle": "🎉 Session Complete!",
+  "focusCompleteBody": "Great focus! Take a short break or start another session.",
+  "focusMinutes": "{minutes} min",
+  "@focusMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "focusTodayCount": "Sessions today: {count}",
+  "@focusTodayCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "focusFootnote": "Pomodoro Technique • focus, then a 5 min break",
+  "focusNotificationTitle": "Focus session",
+  "focusNotificationText": "Stay with one task until the timer ends.",
+  "focusNotificationShort": "Focus",
+  "focusDoneTitle": "Focus session complete",
+  "focusDoneText": "Well done. Take a five-minute break.",
+  "chatTitle": "Motivation Chat",
+  "chipLive": "Live coach",
+  "chipOnDevice": "On-device AI",
+  "chipOffline": "Offline mode",
+  "chatHint": "Ask for motivation, habit advice, or focus tips...",
+  "chatDisclaimer": "AI replies can be wrong. This is not medical or mental-health advice.",
+  "coachOfflineHabit": "Amazing work on your habits! Small daily actions compound into massive results. Keep showing up — you're building something great.",
+  "coachOfflineFocus": "Deep focus is your superpower. One focused session at a time. You're making progress even when it feels slow.",
+  "coachOfflineGeneral": "Today is a new opportunity to move closer to your goals. You are capable, resilient, and worthy of success. Let's make it count!",
+  "coachUnavailable": "Couldn't reach the live coach just now, so here's an offline note instead: {note}",
+  "@coachUnavailable": {
+    "placeholders": {
+      "note": {
+        "type": "String"
+      }
+    }
+  },
+  "coachLimitMinute": "The live coach needs a short breather. Try again in a minute. Meanwhile, here's an offline note: {note}",
+  "@coachLimitMinute": {
+    "placeholders": {
+      "note": {
+        "type": "String"
+      }
+    }
+  },
+  "coachLimitClientDaily": "Today's live coaching limit for your connection has been reached, so here's an offline note instead: {note}",
+  "@coachLimitClientDaily": {
+    "placeholders": {
+      "note": {
+        "type": "String"
+      }
+    }
+  },
+  "coachLimitGlobalDaily": "The live coach has reached its limit for today, so here's an offline note instead: {note}",
+  "@coachLimitGlobalDaily": {
+    "placeholders": {
+      "note": {
+        "type": "String"
+      }
+    }
+  },
+  "coachLimitBusy": "The live coach is busy right now. Try again in a little while. Meanwhile, here's an offline note: {note}",
+  "@coachLimitBusy": {
+    "placeholders": {
+      "note": {
+        "type": "String"
+      }
+    }
+  },
+  "coachFreeLimit": "You've used today's {count} free live coach replies. Momentum Pro removes the limit. Meanwhile, here's an offline note: {note}",
+  "@coachFreeLimit": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "note": {
+        "type": "String"
+      }
+    }
+  },
+  "coachCrisis": "I'm really sorry you're in this much pain. I'm an app, not a person or a counsellor, and you deserve real support right now. If you might act on these thoughts or you are in danger, please call your local emergency number now. In India you can call Tele-MANAS on 14416 (free, any time) or the emergency number 112. If you can, tell someone you trust how you are feeling. You don't have to carry this alone.",
+  "settingsReminders": "Reminders",
+  "settingsDailyQuote": "Daily quote",
+  "settingsDailyQuoteSubtitle": "A new quote to start each day",
+  "settingsQuoteTime": "Quote time",
+  "settingsHabitCheckIn": "Habit check-in",
+  "settingsHabitCheckInSubtitle": "Only if some habits are still unticked",
+  "settingsCheckInTime": "Check-in time",
+  "settingsQuoteTimePicker": "Daily quote time",
+  "settingsCheckInTimePicker": "Habit check-in time",
+  "settingsRemindersNote": "Reminders are set on this phone and may arrive a few minutes late to save battery.",
+  "permissionDenied": "Notifications are blocked for {app}. To get reminders, allow them in your phone's Settings > Apps > {app} > Notifications.",
+  "@permissionDenied": {
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "remindersUnavailable": "Reminders aren't available on this device.",
+  "linkFailed": "Couldn't open a browser. The page is at {url}",
+  "@linkFailed": {
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsAppearance": "Appearance",
+  "settingsDarkMode": "Dark mode",
+  "settingsLanguage": "Language",
+  "languageSystem": "System default",
+  "settingsAbout": "About",
+  "settingsVersion": "Version {version}",
+  "@settingsVersion": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsPrivacy": "Privacy policy",
+  "settingsTerms": "Terms of use",
+  "settingsPrivacyChoices": "Ad privacy choices",
+  "settingsAi": "On-device AI coach",
+  "aiStatusAvailable": "Ready. Replies are written on this phone and your messages stay on it.",
+  "aiStatusDownloadable": "Tap to download the AI model (Wi-Fi recommended).",
+  "aiStatusDownloading": "Downloading the AI model...",
+  "aiStatusUnavailable": "Not supported on this phone.",
+  "aiDownloadFailed": "Couldn't download the AI model. Try again later.",
+  "settingsWidget": "Add home screen widget",
+  "settingsWidgetSubtitle": "Today's habits and quote at a glance",
+  "widgetPinUnsupported": "Your launcher doesn't support adding it from here. Long-press the home screen and choose Widgets.",
+  "proActive": "Active. Thank you for supporting Momentum.",
+  "proUpsell": "No ads and unlimited live coach",
+  "proHeadline": "Go further with Momentum Pro",
+  "proBenefitNoAds": "No ads anywhere in the app",
+  "proBenefitCoach": "Unlimited live AI coach replies",
+  "proBenefitSupport": "Support an independent app",
+  "proSubscribe": "Subscribe",
+  "proPerMonth": "{price} / month",
+  "@proPerMonth": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "proPerYear": "{price} / year",
+  "@proPerYear": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "proPerWeek": "{price} / week",
+  "@proPerWeek": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "proRestore": "Restore purchase",
+  "proRestoreNone": "No active subscription found for this Google account.",
+  "proRestoreFailed": "Couldn't check your purchases. Try again later.",
+  "proUnavailable": "Momentum Pro isn't available on this device yet.",
+  "proPurchaseFailed": "The purchase didn't go through.",
+  "proDisclosure": "Payment is charged to your Google Play account. The subscription renews automatically until you cancel. Manage or cancel any time in Google Play > Payments & subscriptions.",
+  "proThanks": "You're on Momentum Pro. Thank you!",
+  "proManage": "Manage subscription",
+  "reminderQuoteTitle": "Today's motivation",
+  "reminderHabitTitle": "Habit check-in",
+  "reminderHabitsLeft": "{count, plural, =1{1 habit left today} other{{count} habits left today}}",
+  "@reminderHabitsLeft": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reminderKeepStreak": "{left} — keep your {days}-day streak going",
+  "@reminderKeepStreak": {
+    "placeholders": {
+      "left": {
+        "type": "String"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "reminderStartStreak": "{left} — tonight is a good night to start a streak",
+  "@reminderStartStreak": {
+    "placeholders": {
+      "left": {
+        "type": "String"
+      }
+    }
+  },
+  "widgetHabits": "{done}/{total} habits today",
+  "@widgetHabits": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "widgetStreak": "Best streak: {count, plural, =1{1 day} other{{count} days}} 🔥",
+  "@widgetStreak": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
+}

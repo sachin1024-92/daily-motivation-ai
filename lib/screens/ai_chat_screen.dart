@@ -1,18 +1,29 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:momentum/l10n/app_localizations.dart';
+import 'package:momentum/l10n/l10n_text.dart';
+import 'package:momentum/providers/on_device_ai_provider.dart';
+import 'package:momentum/providers/pro_provider.dart';
+import 'package:momentum/services/coach_router.dart';
 import 'package:momentum/services/coach_service.dart';
+import 'package:momentum/services/on_device_ai.dart';
 
-class AIChatScreen extends StatefulWidget {
-  const AIChatScreen({super.key, this.coachService});
+class AIChatScreen extends ConsumerStatefulWidget {
+  const AIChatScreen({super.key, this.coachService, this.quota});
 
-  /// Injected in tests; the screen creates its own when null.
+  /// The live coach; tests pass their own.
   final CoachService? coachService;
 
+  /// Counts free live replies; tests pass their own.
+  final CoachQuota? quota;
+
   @override
-  State<AIChatScreen> createState() => _AIChatScreenState();
+  ConsumerState<AIChatScreen> createState() => _AIChatScreenState();
 }
 
-class _AIChatScreenState extends State<AIChatScreen> {
+class _AIChatScreenState extends ConsumerState<AIChatScreen> {
   late final CoachService _coachService;
+  late final CoachRouter _router;
   final TextEditingController _controller = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   final List<ChatTurn> _turns = [];
@@ -22,12 +33,19 @@ class _AIChatScreenState extends State<AIChatScreen> {
   void initState() {
     super.initState();
     _coachService = widget.coachService ?? CoachService();
+    _router = CoachRouter(
+      live: _coachService,
+      onDevice: ref.read(onDeviceAiProvider),
+      quota: widget.quota,
+      isPro: () => ref.read(proProvider),
+    );
   }
 
   Future<void> _sendMessage() async {
     if (_isLoading) return;
     final text = _controller.text.trim();
     if (text.isEmpty) return;
+    final strings = coachStringsFor(AppLocalizations.of(context));
 
     setState(() {
       _turns.add(ChatTurn(fromUser: true, text: text));
@@ -36,11 +54,17 @@ class _AIChatScreenState extends State<AIChatScreen> {
     _controller.clear();
     _scrollToNewest();
 
-    final reply = await _coachService.reply(List.unmodifiable(_turns));
+    final reply =
+        await _router.reply(List.unmodifiable(_turns), strings: strings);
 
     if (!mounted) return;
     setState(() {
-      _turns.add(ChatTurn(fromUser: false, text: reply.text, live: reply.isLive));
+      _turns.add(ChatTurn(
+        fromUser: false,
+        text: reply.text,
+        // Only a model's own words go back to it as context.
+        live: reply.isLive || reply.source == CoachReplySource.onDevice,
+      ));
       _isLoading = false;
     });
     _scrollToNewest();
@@ -66,16 +90,36 @@ class _AIChatScreenState extends State<AIChatScreen> {
     super.dispose();
   }
 
+  /// Who mainly answers, by the same rules as [CoachRouter.engine].
+  CoachEngine _engine() {
+    final hasModel =
+        ref.watch(onDeviceAiStatusProvider) == OnDeviceAiStatus.available;
+    final pro = ref.watch(proProvider);
+    if (_coachService.isLive && (pro || !hasModel)) return CoachEngine.live;
+    if (hasModel) return CoachEngine.onDevice;
+    return CoachEngine.offline;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final (chipLabel, chipIcon) = switch (_engine()) {
+      CoachEngine.live => (l10n.chipLive, Icons.cloud_done_rounded),
+      CoachEngine.onDevice => (l10n.chipOnDevice, Icons.smartphone_rounded),
+      CoachEngine.offline => (l10n.chipOffline, Icons.cloud_off_rounded),
+    };
+    final colors = Theme.of(context).colorScheme;
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Motivation Chat'),
+        title: Text(l10n.chatTitle),
         actions: [
           Padding(
-            padding: const EdgeInsets.only(right: 16),
+            padding: const EdgeInsets.only(right: 12),
             child: Chip(
-              label: Text(_coachService.isLive ? 'Live coach' : 'Offline mode'),
+              avatar: Icon(chipIcon, size: 16),
+              label: Text(chipLabel),
+              visualDensity: VisualDensity.compact,
             ),
           ),
         ],
@@ -92,17 +136,20 @@ class _AIChatScreenState extends State<AIChatScreen> {
                 final msg = _turns[_turns.length - 1 - index];
                 final isUser = msg.fromUser;
                 return Align(
-                  alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
+                  alignment:
+                      isUser ? Alignment.centerRight : Alignment.centerLeft,
                   child: Container(
                     margin: const EdgeInsets.symmetric(vertical: 6),
                     padding: const EdgeInsets.all(14),
+                    constraints: BoxConstraints(
+                        maxWidth: MediaQuery.sizeOf(context).width * 0.82),
                     decoration: BoxDecoration(
                       color: isUser
-                          ? Theme.of(context).colorScheme.primaryContainer
-                          : Theme.of(context).colorScheme.surfaceContainerHighest,
+                          ? colors.primaryContainer
+                          : colors.surfaceContainerHighest,
                       borderRadius: BorderRadius.circular(16),
                     ),
-                    child: Text(msg.text),
+                    child: SelectableText(msg.text),
                   ),
                 );
               },
@@ -114,6 +161,17 @@ class _AIChatScreenState extends State<AIChatScreen> {
               child: LinearProgressIndicator(),
             ),
           Padding(
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+            child: Text(
+              l10n.chatDisclaimer,
+              textAlign: TextAlign.center,
+              style: Theme.of(context)
+                  .textTheme
+                  .bodySmall
+                  ?.copyWith(color: colors.onSurfaceVariant),
+            ),
+          ),
+          Padding(
             padding: const EdgeInsets.all(12),
             child: Row(
               children: [
@@ -121,9 +179,10 @@ class _AIChatScreenState extends State<AIChatScreen> {
                   child: TextField(
                     controller: _controller,
                     textInputAction: TextInputAction.send,
-                    decoration: const InputDecoration(
-                      hintText: 'Ask for motivation, habit advice, or focus tips...',
-                      border: OutlineInputBorder(),
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: InputDecoration(
+                      hintText: l10n.chatHint,
+                      border: const OutlineInputBorder(),
                     ),
                     onSubmitted: _isLoading ? null : (_) => _sendMessage(),
                   ),

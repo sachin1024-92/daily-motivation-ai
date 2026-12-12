@@ -1,0 +1,175 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:momentum/l10n/l10n_text.dart';
+import 'package:momentum/services/coach_router.dart';
+import 'package:momentum/services/coach_service.dart';
+import 'package:momentum/services/on_device_ai.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/fakes.dart';
+
+void main() {
+  final requests = <http.Request>[];
+  var status = 200;
+
+  CoachService live({bool configured = true}) => CoachService(
+        baseUrl: configured ? 'https://coach.example.test' : '',
+        client: MockClient((request) async {
+          requests.add(request);
+          return http.Response(jsonEncode({'reply': 'From the live coach'}),
+              status,
+              headers: {'content-type': 'application/json'});
+        }),
+      );
+
+  List<ChatTurn> ask(String text) => [ChatTurn(fromUser: true, text: text)];
+
+  setUp(() {
+    requests.clear();
+    status = 200;
+    SharedPreferences.setMockInitialValues({});
+  });
+
+  group('safety', () {
+    for (final message in [
+      'I want to die',
+      'sometimes i think about suicide',
+      'I’ve been wanting to kill myself',
+      'मैं मरना चाहता हूँ',
+      'मुझे आत्महत्या के ख़याल आते हैं',
+      'main marna chahti hoon',
+    ]) {
+      test('"$message" gets the fixed support message from no model',
+          () async {
+        final model = FakeOnDeviceAi(answer: 'model words');
+        final router =
+            CoachRouter(live: live(), onDevice: model, isPro: () => true);
+        final reply = await router.reply(ask(message));
+        expect(reply.source, CoachReplySource.safety);
+        expect(reply.text, const CoachStrings().crisis);
+        expect(reply.text, contains('14416'));
+        expect(requests, isEmpty);
+        expect(model.prompts, isEmpty);
+      });
+    }
+
+    test('ordinary messages are not treated as a crisis', () {
+      for (final message in [
+        'I am dying to finish this project',
+        'this deadline is killing me',
+        'help me stay focused',
+        'मुझे पढ़ाई में मन नहीं लगता',
+      ]) {
+        expect(looksLikeCrisis(message), isFalse, reason: message);
+      }
+    });
+
+    test('the support message is translated', () {
+      final hindi = coachStringsFor(messagesFor('hi'));
+      expect(hindi.crisis, contains('14416'));
+      expect(hindi.crisis, isNot(const CoachStrings().crisis));
+    });
+  });
+
+  test('Pro uses the live coach even when the phone has a model', () async {
+    final model = FakeOnDeviceAi(answer: 'From the phone');
+    final router =
+        CoachRouter(live: live(), onDevice: model, isPro: () => true);
+    final reply = await router.reply(ask('help me focus'));
+    expect(reply.source, CoachReplySource.live);
+    expect(requests, hasLength(1));
+    expect(model.prompts, isEmpty);
+    expect(await router.engine(), CoachEngine.live);
+  });
+
+  test('Pro falls back to the phone when the live coach fails', () async {
+    status = 500;
+    final model = FakeOnDeviceAi(answer: 'From the phone');
+    final router =
+        CoachRouter(live: live(), onDevice: model, isPro: () => true);
+    final reply = await router.reply(ask('help me focus'));
+    expect(reply.source, CoachReplySource.onDevice);
+    expect(reply.text, 'From the phone');
+  });
+
+  test('free uses the phone model first and never calls the server',
+      () async {
+    final model = FakeOnDeviceAi(answer: 'From the phone');
+    final router = CoachRouter(live: live(), onDevice: model);
+    final reply = await router.reply(ask('help me focus'));
+    expect(reply.source, CoachReplySource.onDevice);
+    expect(requests, isEmpty);
+    expect(model.systems.single, onDeviceSystemPrompt);
+    expect(model.prompts.single, 'User: help me focus\nCoach:');
+    expect(await router.engine(), CoachEngine.onDevice);
+  });
+
+  test('free without a phone model gets a daily allowance of live replies',
+      () async {
+    final router = CoachRouter(live: live(), quota: FakeQuota(2));
+    expect(await router.engine(), CoachEngine.live);
+    expect((await router.reply(ask('one'))).source, CoachReplySource.live);
+    expect((await router.reply(ask('two'))).source, CoachReplySource.live);
+    final third = await router.reply(ask('my habit streak'));
+    expect(third.source, CoachReplySource.limited);
+    expect(third.text, contains('Momentum Pro'));
+    expect(third.text, contains(const CoachStrings().offlineHabit));
+    expect(requests, hasLength(2));
+  });
+
+  test('the saved allowance is per day', () async {
+    var now = DateTime(2026, 12, 12, 9);
+    final quota = PrefsCoachQuota(limit: 2, now: () => now);
+    expect(await quota.tryUse(), isTrue);
+    expect(await quota.tryUse(), isTrue);
+    expect(await quota.tryUse(), isFalse);
+    now = DateTime(2026, 12, 13, 0, 1);
+    expect(await quota.tryUse(), isTrue);
+  });
+
+  test('a phone model that gives no answer falls through', () async {
+    final model = FakeOnDeviceAi(answer: null);
+    final router = CoachRouter(live: live(configured: false), onDevice: model);
+    final reply = await router.reply(ask('hello'));
+    expect(reply.source, CoachReplySource.offline);
+    expect(reply.text, const CoachStrings().offlineGeneral);
+  });
+
+  test('a model that still needs downloading is not used', () async {
+    final model = FakeOnDeviceAi(
+        current: OnDeviceAiStatus.downloadable, answer: 'From the phone');
+    final router = CoachRouter(live: live(configured: false), onDevice: model);
+    expect((await router.reply(ask('hello'))).source, CoachReplySource.offline);
+    expect(model.prompts, isEmpty);
+    expect(await router.engine(), CoachEngine.offline);
+  });
+
+  test('the phone model sees only recent, real conversation', () {
+    final prompt = CoachRouter.onDevicePrompt([
+      const ChatTurn(fromUser: true, text: 'first'),
+      const ChatTurn(fromUser: false, text: 'a built-in note'),
+      const ChatTurn(fromUser: true, text: 'second'),
+      const ChatTurn(fromUser: false, text: 'model reply', live: true),
+      const ChatTurn(fromUser: true, text: 'third'),
+      ChatTurn(fromUser: true, text: 'x' * 900),
+    ]);
+    expect(prompt, isNot(contains('first')));
+    expect(prompt, isNot(contains('built-in note')));
+    expect(
+        prompt,
+        'User: second\nCoach: model reply\nUser: third\n'
+        'User: ${'x' * 500}\nCoach:');
+  });
+
+  test('built-in notes follow the app language and Hindi keywords', () {
+    final hindi = coachStringsFor(messagesFor('hi'));
+    expect(hindi.languageCode, 'hi');
+    expect(hindi.offlineNote('मेरी आदत छूट गई'), hindi.offlineHabit);
+    expect(hindi.offlineNote('फ़ोकस नहीं बनता'), hindi.offlineFocus);
+    expect(hindi.offlineNote('नमस्ते'), hindi.offlineGeneral);
+    expect(hindi.offlineHabit, isNot(const CoachStrings().offlineHabit));
+  });
+}

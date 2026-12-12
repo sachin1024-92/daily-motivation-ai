@@ -1,21 +1,34 @@
+import 'package:momentum/data/quotes_data.dart';
+
+/// A quote in English and, where there is one, Hindi. Authors are named only
+/// where the attribution is well established; see tools/site/content_quotes.py.
 class Quote {
+  const Quote({
+    required this.text,
+    required this.author,
+    this.textHi,
+    this.authorHi,
+    this.source,
+    this.sourceHi,
+  });
+
   final String text;
   final String author;
+  final String? textHi;
+  final String? authorHi;
 
-  const Quote({required this.text, required this.author});
+  /// The work the quote comes from, when known.
+  final String? source;
+  final String? sourceHi;
 
-  factory Quote.fromJson(Map<String, dynamic> json) {
-    return Quote(
-      text: json['text'] ?? '',
-      author: json['author'] ?? 'Unknown',
-    );
-  }
+  /// The wording for [languageCode]: Hindi for `hi` when there is a Hindi
+  /// line, otherwise English.
+  String textFor(String languageCode) =>
+      languageCode == 'hi' ? (textHi ?? text) : text;
+
+  String authorFor(String languageCode) =>
+      languageCode == 'hi' ? (authorHi ?? author) : author;
 }
 
-const List<Quote> defaultQuotes = [
-  Quote(text: "The only way to do great work is to love what you do.", author: "Steve Jobs"),
-  Quote(text: "Success is not final, failure is not fatal: it is the courage to continue that counts.", author: "Winston Churchill"),
-  Quote(text: "Believe you can and you're halfway there.", author: "Theodore Roosevelt"),
-  Quote(text: "The future belongs to those who believe in the beauty of their dreams.", author: "Eleanor Roosevelt"),
-  Quote(text: "It always seems impossible until it's done.", author: "Nelson Mandela"),
-];
+/// The quotes shown on Home and sent as the daily reminder.
+const List<Quote> defaultQuotes = sourcedQuotes;

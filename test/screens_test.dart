@@ -1,0 +1,272 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:momentum/config/brand.dart';
+import 'package:momentum/l10n/app_localizations.dart';
+import 'package:momentum/l10n/l10n_delegates.dart';
+import 'package:momentum/models/quote.dart';
+import 'package:momentum/providers/focus_provider.dart';
+import 'package:momentum/providers/on_device_ai_provider.dart';
+import 'package:momentum/providers/pro_provider.dart';
+import 'package:momentum/screens/ai_chat_screen.dart';
+import 'package:momentum/screens/focus_screen.dart';
+import 'package:momentum/screens/habits_screen.dart';
+import 'package:momentum/screens/home_screen.dart';
+import 'package:momentum/screens/pro_screen.dart';
+import 'package:momentum/services/pro_store.dart';
+import 'package:momentum/services/reminder_planner.dart';
+import 'package:momentum/services/share_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/fakes.dart';
+
+Widget app(Widget home, {List<Override> overrides = const []}) =>
+    ProviderScope(
+      overrides: overrides,
+      child: MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: home,
+      ),
+    );
+
+String _today() {
+  final now = DateTime.now();
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${now.year}-${two(now.month)}-${two(now.day)}';
+}
+
+void main() {
+  group('Home', () {
+    testWidgets('shows real progress, not made-up numbers', (tester) async {
+      final today = _today();
+      SharedPreferences.setMockInitialValues({
+        'habits': '[{"id":"1","title":"Run","description":"","streak":6,'
+            '"completedToday":true,"lastCompleted":"$today"},'
+            '{"id":"2","title":"Read","description":"","streak":0,'
+            '"completedToday":false,"lastCompleted":null}]',
+        'focusDoneDay': today,
+        'focusDoneCount': 2,
+      });
+      await tester.pumpWidget(app(const HomeScreen()));
+      await tester.pumpAndSettle();
+
+      expect(find.text('6 🔥'), findsOneWidget);
+      expect(find.text('1/2'), findsOneWidget);
+      expect(find.text('2'), findsOneWidget);
+      expect(find.text('Next: Read'), findsOneWidget);
+      expect(find.text('87%'), findsNothing);
+
+      final quote = quoteForDay(defaultQuotes, DateTime.now());
+      expect(find.text(quote.text), findsOneWidget);
+      expect(find.text('— ${quote.author}'), findsOneWidget);
+    });
+
+    testWidgets('sharing sends the quote with the store link', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final share = FakeShareService();
+      await tester.pumpWidget(app(const HomeScreen(),
+          overrides: [shareServiceProvider.overrideWithValue(share)]));
+      await tester.pumpAndSettle();
+
+      // Drawing the picture needs real time, which widget tests fake.
+      await tester.runAsync(() async {
+        await tester.tap(find.text('Share quote'));
+        for (var i = 0; i < 50 && share.texts.isEmpty; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        }
+      });
+      await tester.pumpAndSettle();
+
+      final quote = quoteForDay(defaultQuotes, DateTime.now());
+      expect(share.texts.single, contains(quote.text));
+      expect(share.texts.single, contains(quote.author));
+      expect(share.texts.single, endsWith(Brand.playStoreUrl));
+      // PNG files start with these bytes.
+      expect(share.images.single?.sublist(0, 4), [0x89, 0x50, 0x4E, 0x47]);
+    });
+
+    testWidgets('says so when the share sheet cannot open', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final share = FakeShareService()..succeeds = false;
+      await tester.pumpWidget(app(const HomeScreen(),
+          overrides: [shareServiceProvider.overrideWithValue(share)]));
+      await tester.pumpAndSettle();
+      await tester.runAsync(() async {
+        await tester.tap(find.text('Share quote'));
+        for (var i = 0; i < 50 && share.texts.isEmpty; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        }
+      });
+      await tester.pumpAndSettle();
+      expect(find.text("Couldn't open sharing."), findsOneWidget);
+    });
+  });
+
+  group('Habits', () {
+    testWidgets('a streak of two or more can be shared', (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'habits': '[{"id":"1","title":"Run","description":"","streak":6,'
+            '"completedToday":true,"lastCompleted":"${_today()}"},'
+            '{"id":"2","title":"Read","description":"","streak":1,'
+            '"completedToday":true,"lastCompleted":"${_today()}"}]',
+      });
+      final share = FakeShareService();
+      await tester.pumpWidget(app(const HabitsScreen(),
+          overrides: [shareServiceProvider.overrideWithValue(share)]));
+      await tester.pumpAndSettle();
+
+      expect(find.byTooltip('Share streak'), findsOneWidget);
+      await tester.tap(find.byTooltip('Share streak'));
+      await tester.pumpAndSettle();
+      expect(share.texts.single, contains('6-day streak with "Run"'));
+      expect(share.texts.single, endsWith(Brand.playStoreUrl));
+      expect(share.images.single, isNull);
+    });
+
+    testWidgets('an empty list explains how to add a habit', (tester) async {
+      SharedPreferences.setMockInitialValues({'habits': '[]'});
+      await tester.pumpWidget(app(const HabitsScreen()));
+      await tester.pumpAndSettle();
+      expect(find.text('No habits yet. Tap + to add one.'), findsOneWidget);
+    });
+  });
+
+  group('Focus', () {
+    testWidgets('start, pause, resume and reset', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      var now = DateTime(2026, 12, 12, 10);
+      final notifications = FakeFocusNotifications();
+      await tester.pumpWidget(app(const FocusScreen(), overrides: [
+        focusClockProvider.overrideWithValue(() => now),
+        focusNotificationsProvider.overrideWithValue(notifications),
+      ]));
+      await tester.pumpAndSettle();
+      expect(find.text('25:00'), findsOneWidget);
+      expect(find.text('Ready to begin?'), findsOneWidget);
+
+      await tester.tap(find.text('Start 25 min'));
+      await tester.pump();
+      expect(find.text('Stay focused...'), findsOneWidget);
+      expect(notifications.shown, hasLength(1));
+      expect(notifications.texts.single.title, 'Focus session');
+
+      now = now.add(const Duration(minutes: 1, seconds: 30));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('23:30'), findsOneWidget);
+
+      await tester.tap(find.text('Pause'));
+      await tester.pump();
+      expect(find.text('Paused'), findsOneWidget);
+      expect(find.text('Resume'), findsOneWidget);
+      now = now.add(const Duration(minutes: 5));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('23:30'), findsOneWidget);
+
+      await tester.tap(find.text('Reset'));
+      await tester.pump();
+      expect(find.text('25:00'), findsOneWidget);
+      expect(find.text('Sessions today: 0'), findsOneWidget);
+    });
+
+    testWidgets('a shorter session can be chosen', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await tester.pumpWidget(app(const FocusScreen()));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('15 min'));
+      await tester.pumpAndSettle();
+      expect(find.text('15:00'), findsOneWidget);
+      expect(find.text('Start 15 min'), findsOneWidget);
+    });
+  });
+
+  group('Chat', () {
+    testWidgets('labels on-device replies and keeps them on the phone',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final model = FakeOnDeviceAi(answer: 'One small step: open the book.');
+      await tester.pumpWidget(app(const AIChatScreen(),
+          overrides: [onDeviceAiProvider.overrideWithValue(model)]));
+      await tester.pumpAndSettle();
+      expect(find.text('On-device AI'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), 'I keep skipping reading');
+      await tester.tap(find.byIcon(Icons.send_rounded));
+      await tester.pumpAndSettle();
+      expect(find.text('One small step: open the book.'), findsOneWidget);
+      expect(model.prompts.single, contains('I keep skipping reading'));
+    });
+
+    testWidgets('a crisis message gets the support message', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final model = FakeOnDeviceAi(answer: 'model words');
+      await tester.pumpWidget(app(const AIChatScreen(),
+          overrides: [onDeviceAiProvider.overrideWithValue(model)]));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'i want to die');
+      await tester.tap(find.byIcon(Icons.send_rounded));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('14416'), findsOneWidget);
+      expect(model.prompts, isEmpty);
+    });
+
+    testWidgets('says AI replies can be wrong', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await tester.pumpWidget(app(const AIChatScreen()));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('AI replies can be wrong'), findsOneWidget);
+    });
+  });
+
+  group('Momentum Pro', () {
+    const plans = [
+      ProOffer(id: 'momentum_pro#0', price: '₹99.00', billingPeriod: 'P1M'),
+      ProOffer(id: 'momentum_pro#1', price: '₹799.00', billingPeriod: 'P1Y'),
+    ];
+
+    testWidgets('lists the plans, with the renewal terms, and buys one',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final store = FakeProStore(owned: false, plans: plans);
+      await tester.pumpWidget(app(const ProScreen(),
+          overrides: [proStoreProvider.overrideWithValue(store)]));
+      await tester.pumpAndSettle();
+
+      expect(find.text('₹99.00 / month'), findsOneWidget);
+      expect(find.text('₹799.00 / year'), findsOneWidget);
+      expect(find.textContaining('renews automatically'), findsOneWidget);
+
+      await tester.tap(find.text('₹799.00 / year'));
+      await tester.pumpAndSettle();
+      expect(store.bought, ['momentum_pro#1']);
+
+      store.emit(true);
+      await tester.pumpAndSettle();
+      expect(find.text("You're on Momentum Pro. Thank you!"), findsOneWidget);
+      expect(find.text('Manage subscription'), findsOneWidget);
+      expect(find.text('Subscribe'), findsNothing);
+    });
+
+    testWidgets('says so where nothing is on sale', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await tester.pumpWidget(app(const ProScreen()));
+      await tester.pumpAndSettle();
+      expect(find.text("Momentum Pro isn't available on this device yet."),
+          findsOneWidget);
+    });
+
+    testWidgets('restore reports when there is nothing to restore',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final store = FakeProStore(owned: false, plans: plans);
+      await tester.pumpWidget(app(const ProScreen(),
+          overrides: [proStoreProvider.overrideWithValue(store)]));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Restore purchase'));
+      await tester.pumpAndSettle();
+      expect(
+          find.text('No active subscription found for this Google account.'),
+          findsOneWidget);
+    });
+  });
+}

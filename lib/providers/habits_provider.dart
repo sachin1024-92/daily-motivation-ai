@@ -1,7 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
+import 'package:momentum/l10n/l10n_text.dart';
 import 'package:momentum/models/habit.dart';
+import 'package:momentum/providers/locale_provider.dart';
 
 final habitsProvider = StateNotifierProvider<HabitsNotifier, List<Habit>>((ref) {
   return HabitsNotifier();
@@ -33,11 +35,21 @@ class HabitsNotifier extends StateNotifier<List<Habit>> {
       state = saved;
       await _saveHabits();
     } else {
-      // Default habits
+      // Starter habits, in the language the app opens in.
+      final l10n = messagesFor(languageFor(languageSettingFrom(prefs)));
       state = [
-        const Habit(id: '1', title: 'Morning meditation', description: '10 minutes mindfulness'),
-        const Habit(id: '2', title: 'Read 20 pages', description: 'Non-fiction or self-improvement'),
-        const Habit(id: '3', title: 'Exercise / walk', description: 'Move your body daily'),
+        Habit(
+            id: '1',
+            title: l10n.defaultHabit1Title,
+            description: l10n.defaultHabit1Description),
+        Habit(
+            id: '2',
+            title: l10n.defaultHabit2Title,
+            description: l10n.defaultHabit2Description),
+        Habit(
+            id: '3',
+            title: l10n.defaultHabit3Title,
+            description: l10n.defaultHabit3Description),
       ];
       await _saveHabits();
     }

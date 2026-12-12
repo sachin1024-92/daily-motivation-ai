@@ -10,8 +10,9 @@ class ChatTurn {
   final bool fromUser;
   final String text;
 
-  /// True for a coach reply that came from the live coach, so offline notes
-  /// are not sent back to the server as if the coach had said them.
+  /// True for a coach reply written by a model (the live coach or the
+  /// on-device one), so built-in notes are not sent back as if the coach had
+  /// said them.
   final bool live;
 }
 
@@ -28,6 +29,124 @@ enum CoachReplySource {
 
   /// A built-in reply because a rate limit was hit. The text says which.
   limited,
+
+  /// Written on the phone by the on-device model; nothing left the device.
+  onDevice,
+
+  /// The fixed support message shown when a message suggests the person may
+  /// be in danger. Never written by a model.
+  safety,
+}
+
+/// The coach's built-in wording. English unless the app supplies another
+/// language (see lib/l10n/l10n_text.dart).
+class CoachStrings {
+  const CoachStrings({
+    this.offlineHabit = _offlineHabit,
+    this.offlineFocus = _offlineFocus,
+    this.offlineGeneral = _offlineGeneral,
+    this.unavailable = _unavailable,
+    this.limitMinute = _limitMinute,
+    this.limitClientDaily = _limitClientDaily,
+    this.limitGlobalDaily = _limitGlobalDaily,
+    this.limitBusy = _limitBusy,
+    this.freeLimit = _freeLimit,
+    this.crisis = _crisis,
+    this.languageCode = 'en',
+  });
+
+  final String offlineHabit;
+  final String offlineFocus;
+  final String offlineGeneral;
+  final String Function(String note) unavailable;
+  final String Function(String note) limitMinute;
+  final String Function(String note) limitClientDaily;
+  final String Function(String note) limitGlobalDaily;
+  final String Function(String note) limitBusy;
+  final String Function(int count, String note) freeLimit;
+  final String crisis;
+
+  /// The language the person is using the app in.
+  final String languageCode;
+
+  /// A built-in note picked by the topic of [prompt].
+  String offlineNote(String prompt) {
+    final lower = prompt.toLowerCase();
+    bool has(List<String> words) => words.any(lower.contains);
+    if (has(const ['habit', 'streak', 'आदत', 'स्ट्रीक'])) return offlineHabit;
+    if (has(const ['focus', 'timer', 'फ़ोकस', 'फोकस', 'टाइमर'])) {
+      return offlineFocus;
+    }
+    return offlineGeneral;
+  }
+
+  /// Says which server limit was hit. The daily client limit is per network
+  /// address, which people behind the same mobile carrier or Wi-Fi can share,
+  /// so it is not worded as something this user did.
+  String limitReply(String? reason, String note) => switch (reason) {
+        'minute' => limitMinute(note),
+        'client_daily' => limitClientDaily(note),
+        'global_daily' => limitGlobalDaily(note),
+        _ => limitBusy(note),
+      };
+
+  static const _offlineHabit =
+      'Amazing work on your habits! Small daily actions compound into massive results. Keep showing up — you\'re building something great.';
+  static const _offlineFocus =
+      'Deep focus is your superpower. One focused session at a time. You\'re making progress even when it feels slow.';
+  static const _offlineGeneral =
+      'Today is a new opportunity to move closer to your goals. You are capable, resilient, and worthy of success. Let\'s make it count!';
+  static const _crisis =
+      "I'm really sorry you're in this much pain. I'm an app, not a person or "
+      'a counsellor, and you deserve real support right now. If you might act '
+      'on these thoughts or you are in danger, please call your local '
+      'emergency number now. In India you can call Tele-MANAS on 14416 (free, '
+      'any time) or the emergency number 112. If you can, tell someone you '
+      "trust how you are feeling. You don't have to carry this alone.";
+
+  static String _unavailable(String note) =>
+      'Couldn\'t reach the live coach just now, so here\'s an offline '
+      'note instead: $note';
+  static String _limitMinute(String note) =>
+      'The live coach needs a short breather. Try again in a minute. '
+      'Meanwhile, here\'s an offline note: $note';
+  static String _limitClientDaily(String note) =>
+      'Today\'s live coaching limit for your connection has been '
+      'reached, so here\'s an offline note instead: $note';
+  static String _limitGlobalDaily(String note) =>
+      'The live coach has reached its limit for today, so here\'s '
+      'an offline note instead: $note';
+  static String _limitBusy(String note) =>
+      'The live coach is busy right now. Try again in a little '
+      'while. Meanwhile, here\'s an offline note: $note';
+  static String _freeLimit(int count, String note) =>
+      "You've used today's $count free live coach replies. Momentum Pro "
+      "removes the limit. Meanwhile, here's an offline note: $note";
+}
+
+/// Phrases that suggest the person may be thinking of harming themselves, in
+/// English, Hindi and Hindi typed in Latin letters. Deliberately broad: a
+/// false alarm shows a kind message, a miss could matter a great deal.
+const _crisisPhrases = [
+  'suicid', 'kill myself', 'killing myself', 'end my life', 'ending my life',
+  'take my life', 'want to die', 'wanna die', 'wish i was dead',
+  'wish i were dead', 'better off dead', 'self harm', 'self-harm',
+  'hurt myself', 'harm myself', 'cut myself', 'no reason to live',
+  "don't want to live", 'dont want to live', 'do not want to live',
+  'आत्महत्या', 'ख़ुदकुशी', 'खुदकुशी', 'मरना चाहत', 'मर जाना चाहत',
+  'जीना नहीं चाहत', 'जान दे दूँ', 'जान दे दू', 'जान देना चाहत',
+  'ख़ुद को नुक़सान', 'खुद को नुकसान', 'ख़ुद को मार', 'खुद को मार',
+  'जीने का मन नहीं', 'जीने की इच्छा नहीं',
+  'khudkushi', 'aatmahatya', 'atmahatya', 'marna chahta', 'marna chahti',
+  'mar jana chahta', 'mar jana chahti', 'jeena nahi chahta',
+  'jeena nahi chahti', 'jina nahi chahta', 'jina nahi chahti',
+  'jaan de du', 'khud ko maar',
+];
+
+/// True when [text] contains a phrase from the crisis list.
+bool looksLikeCrisis(String text) {
+  final lower = text.toLowerCase().replaceAll('’', "'");
+  return _crisisPhrases.any(lower.contains);
 }
 
 class CoachReply {
@@ -83,20 +202,20 @@ class CoachService {
   /// Replies to the last user turn in [conversation], using the turns before
   /// it as context. Never throws: on any problem it answers offline, and
   /// says so when the live coach was meant to answer.
-  Future<CoachReply> reply(List<ChatTurn> conversation) async {
-    final prompt = conversation.lastWhere((t) => t.fromUser,
-        orElse: () => const ChatTurn(fromUser: true, text: '')).text;
-    final note = _getSimulatedResponse(prompt);
+  Future<CoachReply> reply(
+    List<ChatTurn> conversation, {
+    CoachStrings strings = const CoachStrings(),
+  }) async {
+    final prompt = lastUserText(conversation);
+    final note = strings.offlineNote(prompt);
     if (!isLive) return CoachReply(note, CoachReplySource.offline);
 
     final messages = buildMessages(conversation);
     if (messages.isEmpty || messages.last['role'] != 'user') {
       return CoachReply(note, CoachReplySource.offline);
     }
-    final unavailable = CoachReply(
-        'Couldn\'t reach the live coach just now, so here\'s an offline '
-        'note instead: $note',
-        CoachReplySource.unavailable);
+    final unavailable =
+        CoachReply(strings.unavailable(note), CoachReplySource.unavailable);
 
     try {
       final response = await _client
@@ -120,7 +239,8 @@ class CoachService {
         return unavailable;
       }
       if (response.statusCode == 429) {
-        return CoachReply(_limitReply(_limitReason(response), note),
+        return CoachReply(
+            strings.limitReply(_limitReason(response), note),
             CoachReplySource.limited);
       }
       return unavailable;
@@ -176,35 +296,10 @@ class CoachService {
       return null;
     }
   }
-
-  /// Says which limit was hit. The daily client limit is per network address,
-  /// which people behind the same mobile carrier or Wi-Fi can share, so it is
-  /// not worded as something this user did.
-  static String _limitReply(String? reason, String note) {
-    switch (reason) {
-      case 'minute':
-        return 'The live coach needs a short breather. Try again in a minute. '
-            'Meanwhile, here\'s an offline note: $note';
-      case 'client_daily':
-        return 'Today\'s live coaching limit for your connection has been '
-            'reached, so here\'s an offline note instead: $note';
-      case 'global_daily':
-        return 'The live coach has reached its limit for today, so here\'s '
-            'an offline note instead: $note';
-      default:
-        return 'The live coach is busy right now. Try again in a little '
-            'while. Meanwhile, here\'s an offline note: $note';
-    }
-  }
-
-  String _getSimulatedResponse(String prompt) {
-    final lower = prompt.toLowerCase();
-    if (lower.contains('habit') || lower.contains('streak')) {
-      return 'Amazing work on your habits! Small daily actions compound into massive results. Keep showing up — you\'re building something great.';
-    } else if (lower.contains('focus') || lower.contains('timer')) {
-      return 'Deep focus is your superpower. One focused session at a time. You\'re making progress even when it feels slow.';
-    } else {
-      return 'Today is a new opportunity to move closer to your goals. You are capable, resilient, and worthy of success. Let\'s make it count!';
-    }
-  }
 }
+
+/// The text of the last thing the user said in [conversation], or ''.
+String lastUserText(List<ChatTurn> conversation) => conversation
+    .lastWhere((t) => t.fromUser,
+        orElse: () => const ChatTurn(fromUser: true, text: ''))
+    .text;

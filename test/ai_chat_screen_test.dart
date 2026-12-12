@@ -2,15 +2,27 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:momentum/l10n/app_localizations.dart';
+import 'package:momentum/l10n/l10n_delegates.dart';
 import 'package:momentum/screens/ai_chat_screen.dart';
 import 'package:momentum/services/coach_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-Widget wrap(Widget child) => MaterialApp(home: child);
+Widget wrap(Widget child) => ProviderScope(
+      child: MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: child,
+      ),
+    );
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
   testWidgets('offline by default: chip and built-in reply', (tester) async {
     await tester.pumpWidget(wrap(const AIChatScreen()));
     expect(find.text('Offline mode'), findsOneWidget);

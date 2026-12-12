@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:momentum/models/habit.dart';
 import 'package:momentum/models/quote.dart';
 import 'package:momentum/models/reminder_settings.dart';
+import 'package:momentum/l10n/l10n_text.dart';
 import 'package:momentum/providers/habits_provider.dart';
+import 'package:momentum/providers/locale_provider.dart';
 import 'package:momentum/providers/reminder_settings_provider.dart';
 import 'package:momentum/services/reminder_planner.dart';
 import 'package:momentum/services/reminder_scheduler.dart';
@@ -30,9 +32,12 @@ final reminderSyncProvider = Provider<ReminderSync>((ref) {
     clock: ref.watch(reminderClockProvider),
     readSettings: () => ref.read(reminderSettingsProvider),
     readHabits: () => ref.read(habitsProvider),
+    // Read on every pass, so a change of phone language is picked up too.
+    readText: () => reminderTextFor(languageFor(ref.read(localeProvider))),
   );
   ref.listen(reminderSettingsProvider, (_, _) => sync.resync());
   ref.listen(habitsProvider, (_, _) => sync.resync());
+  ref.listen(localeProvider, (_, _) => sync.resync());
   final lifecycle = AppLifecycleListener(onResume: sync.resync);
   ref.onDispose(() {
     lifecycle.dispose();
@@ -50,6 +55,7 @@ class ReminderSync {
     required this.scheduler,
     required this.readSettings,
     required this.readHabits,
+    this.readText,
     DateTime Function()? clock,
     List<Quote>? quotes,
   })  : clock = clock ?? DateTime.now,
@@ -59,6 +65,9 @@ class ReminderSync {
   final ReminderScheduler scheduler;
   final ReminderSettings Function() readSettings;
   final List<Habit> Function() readHabits;
+
+  /// The notification wording to plan with; English when not given.
+  final ReminderText Function()? readText;
   final DateTime Function() clock;
   final List<Quote> quotes;
 
@@ -99,6 +108,7 @@ class ReminderSync {
             now: clock(),
             habits: readHabits(),
             quotes: quotes,
+            text: readText?.call() ?? const ReminderText(),
           );
           if (_applied != null && listEquals(plan, _applied)) continue;
           await scheduler.reschedule(plan);

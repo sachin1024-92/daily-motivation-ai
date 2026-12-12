@@ -17,6 +17,8 @@ analyzer:
     # The coach proxy is a separate Dart package with its own analysis
     # options and CI (.github/workflows/server-ci.yml).
     - server/**
+    # Written by `flutter gen-l10n` from lib/l10n/*.arb.
+    - lib/l10n/app_localizations*.dart
     # The static website and its Python generator; no Dart code.
     - website/**
     - tools/**

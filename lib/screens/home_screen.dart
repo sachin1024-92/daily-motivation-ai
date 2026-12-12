@@ -1,9 +1,18 @@
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:momentum/config/brand.dart';
+import 'package:momentum/l10n/app_localizations.dart';
 import 'package:momentum/models/quote.dart';
+import 'package:momentum/providers/focus_provider.dart';
+import 'package:momentum/providers/habits_provider.dart';
 import 'package:momentum/providers/theme_provider.dart';
 import 'package:momentum/screens/settings_screen.dart';
 import 'package:momentum/services/reminder_planner.dart';
+import 'package:momentum/services/share_service.dart';
 import 'package:momentum/utils/greeting.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
@@ -14,30 +23,73 @@ class HomeScreen extends ConsumerStatefulWidget {
 }
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
-  late Quote _dailyQuote;
+  final _quoteCardKey = GlobalKey();
+  bool _sharing = false;
 
-  @override
-  void initState() {
-    super.initState();
-    // Same quote as today's reminder notification.
-    _dailyQuote = quoteForDay(defaultQuotes, DateTime.now());
+  /// The quote card as a PNG, or null if it could not be drawn.
+  Future<Uint8List?> _captureQuoteCard() async {
+    try {
+      final boundary = _quoteCardKey.currentContext?.findRenderObject();
+      if (boundary is! RenderRepaintBoundary) return null;
+      final image = await boundary.toImage(pixelRatio: 3);
+      final data = await image.toByteData(format: ui.ImageByteFormat.png);
+      image.dispose();
+      return data?.buffer.asUint8List();
+    } catch (e) {
+      debugPrint('Could not draw the quote card: $e');
+      return null;
+    }
+  }
+
+  Future<void> _shareQuote(Quote quote) async {
+    if (_sharing) return;
+    setState(() => _sharing = true);
+    final l10n = AppLocalizations.of(context);
+    final language = l10n.localeName;
+    final messenger = ScaffoldMessenger.of(context);
+    final text = l10n.shareQuoteText(quote.textFor(language),
+        quote.authorFor(language), Brand.playStoreUrl);
+    final png = await _captureQuoteCard();
+    final shared =
+        await ref.read(shareServiceProvider).share(text: text, png: png);
+    if (!mounted) return;
+    setState(() => _sharing = false);
+    if (!shared) {
+      messenger.showSnackBar(SnackBar(content: Text(l10n.shareFailed)));
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final themeNotifier = ref.read(themeProvider.notifier);
+    final l10n = AppLocalizations.of(context);
+    final language = l10n.localeName;
+    final now = DateTime.now();
+    // Same quote as today's reminder notification.
+    final quote = quoteForDay(defaultQuotes, now);
+    final habits = ref.watch(habitsProvider);
+    final focus = ref.watch(focusProvider);
+
+    final done = habits.where((h) => h.completedToday).length;
+    final bestStreak = habits.fold(0, (m, h) => h.streak > m ? h.streak : m);
+    final next = habits.where((h) => !h.completedToday).firstOrNull;
+    final focusLine = habits.isEmpty
+        ? l10n.homeNoHabits
+        : next == null
+            ? l10n.homeAllDone
+            : l10n.homeNextHabit(next.title);
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(greetingFor(DateTime.now())),
+        title: Text(localizedGreeting(l10n, now)),
         actions: [
           IconButton(
             icon: const Icon(Icons.dark_mode),
-            onPressed: () => themeNotifier.toggleTheme(),
+            tooltip: l10n.settingsDarkMode,
+            onPressed: () => ref.read(themeProvider.notifier).toggleTheme(),
           ),
           IconButton(
             icon: const Icon(Icons.settings),
-            tooltip: 'Settings',
+            tooltip: l10n.settingsTitle,
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const SettingsScreen()),
             ),
@@ -49,75 +101,160 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Daily Quote Card
+            // Drawn inside its own boundary so it can be shared as a picture.
+            RepaintBoundary(
+              key: _quoteCardKey,
+              child: QuoteCard(
+                label: l10n.quoteOfTheDay,
+                text: quote.textFor(language),
+                author: quote.authorFor(language),
+                source: language == 'hi' ? quote.sourceHi : quote.source,
+              ),
+            ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: _sharing ? null : () => _shareQuote(quote),
+                icon: const Icon(Icons.share_rounded, size: 18),
+                label: Text(l10n.shareQuote),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(l10n.todaysFocus,
+                style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 12),
             Card(
-              elevation: 4,
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  children: [
-                    const Icon(Icons.format_quote, size: 40, color: Colors.deepPurple),
-                    const SizedBox(height: 12),
-                    Text(
-                      _dailyQuote.text,
-                      style: Theme.of(context).textTheme.headlineSmall,
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      '— ${_dailyQuote.author}',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontStyle: FontStyle.italic),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 24),
-
-            Text('Today\'s Focus', style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 12),
-            const Card(
               child: ListTile(
-                leading: Icon(Icons.flag_rounded, color: Colors.orange),
-                title: Text('Complete 1 deep work session'),
-                subtitle: Text('25-minute focused block on your most important task'),
+                leading: Icon(
+                  next == null && habits.isNotEmpty
+                      ? Icons.check_circle
+                      : Icons.flag_rounded,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+                title: Text(focusLine),
+                subtitle: Text(l10n.homeFocusHint(focus.minutes)),
               ),
             ),
             const SizedBox(height: 24),
-
-            Text('Quick Stats', style: Theme.of(context).textTheme.titleLarge),
+            Text(l10n.yourProgress,
+                style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 12),
-            const Row(
+            Row(
               children: [
                 Expanded(
-                  child: Card(
-                    child: Padding(
-                      padding: EdgeInsets.all(16),
-                      child: Column(
-                        children: [
-                          Text('12', style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold)),
-                          Text('Day Streak'),
-                        ],
-                      ),
-                    ),
+                  child: _StatTile(
+                    value: '$bestStreak 🔥',
+                    label: l10n.statBestStreak,
                   ),
                 ),
-                SizedBox(width: 12),
+                const SizedBox(width: 12),
                 Expanded(
-                  child: Card(
-                    child: Padding(
-                      padding: EdgeInsets.all(16),
-                      child: Column(
-                        children: [
-                          Text('87%', style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold)),
-                          Text('Habit Completion'),
-                        ],
-                      ),
-                    ),
+                  child: _StatTile(
+                    value: '$done/${habits.length}',
+                    label: l10n.statHabitsToday,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _StatTile(
+                    value: '${focus.completedOn(now)}',
+                    label: l10n.statFocusToday,
                   ),
                 ),
               ],
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The quote of the day, styled to stand on its own when shared as an image.
+class QuoteCard extends StatelessWidget {
+  const QuoteCard({
+    super.key,
+    required this.label,
+    required this.text,
+    required this.author,
+    this.source,
+  });
+
+  final String label;
+  final String text;
+  final String author;
+  final String? source;
+
+  @override
+  Widget build(BuildContext context) {
+    const onCard = Colors.white;
+    final textTheme = Theme.of(context).textTheme;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF4527A0), Color(0xFF7E57C2)],
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label.toUpperCase(),
+              style: textTheme.labelMedium
+                  ?.copyWith(color: onCard.withValues(alpha: 0.8))),
+          const SizedBox(height: 12),
+          Text(
+            text,
+            style: textTheme.titleLarge?.copyWith(
+                color: onCard, height: 1.4, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 16),
+          Text('— $author',
+              style: textTheme.titleMedium?.copyWith(color: onCard)),
+          if (source != null)
+            Text(source!,
+                style: textTheme.bodySmall
+                    ?.copyWith(color: onCard.withValues(alpha: 0.8))),
+          const SizedBox(height: 16),
+          Align(
+            alignment: Alignment.centerRight,
+            child: Text(Brand.appName,
+                style: textTheme.labelLarge?.copyWith(
+                    color: onCard.withValues(alpha: 0.9),
+                    letterSpacing: 1.2)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatTile extends StatelessWidget {
+  const _StatTile({required this.value, required this.label});
+
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 16),
+        child: Column(
+          children: [
+            FittedBox(
+              child: Text(value,
+                  style: textTheme.headlineSmall
+                      ?.copyWith(fontWeight: FontWeight.bold)),
+            ),
+            const SizedBox(height: 4),
+            Text(label,
+                textAlign: TextAlign.center, style: textTheme.bodySmall),
           ],
         ),
       ),
