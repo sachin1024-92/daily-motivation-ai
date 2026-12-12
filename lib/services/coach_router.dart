@@ -170,9 +170,7 @@ class CoachRouter {
 
   /// The recent conversation as one prompt, ending where the coach speaks.
   static String onDevicePrompt(List<ChatTurn> conversation) {
-    final usable = conversation
-        .where((t) => (t.fromUser || t.live) && t.text.trim().isNotEmpty)
-        .toList();
+    final usable = conversation.where(isContextTurn).toList();
     final recent = usable.length > onDeviceTurns
         ? usable.sublist(usable.length - onDeviceTurns)
         : usable;

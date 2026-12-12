@@ -56,6 +56,33 @@ void main() {
       });
     }
 
+    test('a message that got the support message is not sent later as '
+        'context either', () async {
+      final router = CoachRouter(live: live(), quota: FakeQuota(5));
+      const crisis = 'sometimes i think about suicide';
+      final conversation = [
+        const ChatTurn(fromUser: true, text: crisis),
+        ChatTurn(fromUser: false, text: const CoachStrings().crisis),
+        const ChatTurn(fromUser: true, text: 'help me plan tomorrow'),
+      ];
+
+      final reply = await router.reply(conversation);
+
+      expect(reply.source, CoachReplySource.live);
+      final sent = jsonDecode(requests.single.body) as Map<String, dynamic>;
+      expect(sent['messages'], [
+        {'role': 'user', 'content': 'help me plan tomorrow'},
+      ]);
+      expect(CoachRouter.onDevicePrompt(conversation),
+          'User: help me plan tomorrow\nCoach:');
+    });
+
+    test('the live coach itself never sends such a message', () async {
+      final reply = await live().reply(ask('I want to die'));
+      expect(reply.source, CoachReplySource.safety);
+      expect(requests, isEmpty);
+    });
+
     test('ordinary messages are not treated as a crisis', () {
       for (final message in [
         'I am dying to finish this project',

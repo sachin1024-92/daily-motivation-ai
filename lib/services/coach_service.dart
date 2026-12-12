@@ -207,6 +207,10 @@ class CoachService {
     CoachStrings strings = const CoachStrings(),
   }) async {
     final prompt = lastUserText(conversation);
+    // Never sent anywhere; the chat normally catches this first.
+    if (looksLikeCrisis(prompt)) {
+      return CoachReply(strings.crisis, CoachReplySource.safety);
+    }
     final note = strings.offlineNote(prompt);
     if (!isLive) return CoachReply(note, CoachReplySource.offline);
 
@@ -251,10 +255,11 @@ class CoachService {
 
   /// The request messages: the last [maxTurns] turns, each cut to
   /// [maxTurnChars], dropping the oldest until the body fits [maxBodyBytes].
+  ///
+  /// A message that was answered with the support message is left out, so
+  /// it is not sent later as context either.
   List<Map<String, String>> buildMessages(List<ChatTurn> conversation) {
-    final usable = conversation
-        .where((t) => (t.fromUser || t.live) && t.text.trim().isNotEmpty)
-        .toList();
+    final usable = conversation.where(isContextTurn).toList();
     final recent = usable.length > maxTurns
         ? usable.sublist(usable.length - maxTurns)
         : usable;
@@ -299,6 +304,14 @@ class CoachService {
 }
 
 /// The text of the last thing the user said in [conversation], or ''.
+/// Whether [turn] may be given to a model as part of the conversation:
+/// what the person wrote and what a model answered, but not built-in notes
+/// and not a message that was answered with the support message.
+bool isContextTurn(ChatTurn turn) =>
+    (turn.fromUser || turn.live) &&
+    turn.text.trim().isNotEmpty &&
+    !(turn.fromUser && looksLikeCrisis(turn.text));
+
 String lastUserText(List<ChatTurn> conversation) => conversation
     .lastWhere((t) => t.fromUser,
         orElse: () => const ChatTurn(fromUser: true, text: ''))
