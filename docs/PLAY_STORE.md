@@ -121,7 +121,15 @@ Nothing below is switched on until you do these steps.
 
 Deploy `server/` (see `server/README.md`) and add the repository variable
 `COACH_API_URL`. Each live reply costs a fraction of a cent of xAI usage;
-free users get 5 a day, and the server has its own daily caps.
+free users get 5 a day, and the server has its own caps, which Pro
+subscribers share: by default 10 replies a minute and 100 a day per network
+address, and 2000 a day in total (`RATE_LIMIT_PER_MINUTE`,
+`DAILY_LIMIT_PER_CLIENT`, `DAILY_LIMIT_TOTAL`). People on the same mobile
+carrier can share one address, so raise the per-address cap as the app grows.
+The server cannot yet tell a subscriber from a free user; giving subscribers
+their own allowance needs the server-side purchase check listed under "Still
+missing". This is why the app and the listing say "without the free daily
+limit (fair use applies)" and not "unlimited".
 
 ## Data safety answers (from the current code)
 

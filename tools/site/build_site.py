@@ -260,8 +260,8 @@ FEATURES = [
      "A Pomodoro-style timer for 15, 25 or 50 minute blocks of distraction-free study or work. The countdown stays in your notifications while you use other apps.",
      "पोमोडोरो शैली का टाइमर — 15, 25 या 50 मिनट के ब्लॉक में बिना भटके पढ़ाई या काम। दूसरे ऐप इस्तेमाल करते समय भी उलटी गिनती नोटिफ़िकेशन में दिखती रहती है।"),
     ("chat", "Motivation coach", "मोटिवेशन कोच",
-     "Chat with a supportive coach when you're stuck. Built-in replies work offline, a few live AI replies a day are free, and Momentum Pro makes them unlimited.",
-     "जब अटकें, हौसला देने वाले कोच से बात कीजिए। बिल्ट-इन जवाब बिना इंटरनेट के भी चलते हैं, रोज़ कुछ लाइव AI जवाब मुफ़्त हैं, और Momentum Pro में ये असीमित हैं।"),
+     "Chat with a supportive coach when you're stuck. Built-in replies work offline, a few live AI replies a day are free, and Momentum Pro lifts that daily limit.",
+     "जब अटकें, हौसला देने वाले कोच से बात कीजिए। बिल्ट-इन जवाब बिना इंटरनेट के भी चलते हैं, रोज़ कुछ लाइव AI जवाब मुफ़्त हैं, और Momentum Pro में यह रोज़ की सीमा नहीं रहती।"),
     ("bell", "Gentle reminders", "हल्की-सी याद",
      "Optional: a morning quote, and an evening check-in that only appears if you still have habits left for the day.",
      "आपकी मर्ज़ी से: सुबह एक सुविचार, और शाम को एक याद — सिर्फ़ तब, जब दिन की कुछ आदतें बाकी हों।"),
@@ -272,8 +272,8 @@ FEATURES = [
 
 FAQ = [
     ("Is Momentum free?", "क्या Momentum मुफ़्त है?",
-     "Yes. The daily quote, habit tracker, focus timer, reminders and the coach's built-in replies are all free, with a small banner ad, and so are a few live AI coach replies each day. Momentum Pro is an optional subscription through Google Play that removes ads and makes the live AI coach unlimited.",
-     "हाँ। रोज़ का सुविचार, हैबिट ट्रैकर, फ़ोकस टाइमर, रिमाइंडर और कोच के बिल्ट-इन जवाब — सब मुफ़्त हैं, साथ में एक छोटा बैनर विज्ञापन दिखता है; रोज़ कुछ लाइव AI कोच जवाब भी मुफ़्त हैं। Momentum Pro, Google Play के ज़रिए एक वैकल्पिक सब्सक्रिप्शन है, जो विज्ञापन हटाता है और लाइव AI कोच को असीमित कर देता है।"),
+     "Yes. The daily quote, habit tracker, focus timer, reminders and the coach's built-in replies are all free, with a small banner ad, and so are a few live AI coach replies each day. Momentum Pro is an optional subscription through Google Play that removes ads and lifts the daily limit on the live AI coach.",
+     "हाँ। रोज़ का सुविचार, हैबिट ट्रैकर, फ़ोकस टाइमर, रिमाइंडर और कोच के बिल्ट-इन जवाब — सब मुफ़्त हैं, साथ में एक छोटा बैनर विज्ञापन दिखता है; रोज़ कुछ लाइव AI कोच जवाब भी मुफ़्त हैं। Momentum Pro, Google Play के ज़रिए एक वैकल्पिक सब्सक्रिप्शन है, जो विज्ञापन हटाता है और लाइव AI कोच पर रोज़ की सीमा हटा देता है।"),
     ("Do I need to create an account?", "क्या अकाउंट बनाना ज़रूरी है?",
      "No. There's no sign-up and no login. Your habits and settings are saved only on your phone.",
      "नहीं। न साइन-अप, न लॉगिन। आपकी आदतें और सेटिंग्स सिर्फ़ आपके फ़ोन में सेव होती हैं।"),
@@ -281,8 +281,8 @@ FAQ = [
      "It resets. Streaks in Momentum count real consecutive days, so a missed day starts the count again. Your habit stays in your list — tick it the next day to begin a new streak.",
      "स्ट्रीक फिर से शुरू हो जाती है। Momentum में स्ट्रीक सिर्फ़ लगातार दिनों को गिनती है, इसलिए एक दिन छूटने पर गिनती दोबारा शुरू होती है। आपकी आदत सूची में बनी रहती है — अगले दिन टिक कीजिए और नई स्ट्रीक शुरू।"),
     ("Does the coach work without internet?", "क्या कोच बिना इंटरनेट के चलता है?",
-     "Yes. The coach has built-in replies that work offline. On phones that have Google's on-device AI (Gemini Nano), the coach can also write replies on the phone itself, without sending your messages anywhere. The live AI coach needs an internet connection, and those messages are sent to our server to generate a reply; a few live replies a day are free, and Momentum Pro makes them unlimited. See the {privacy} for details.",
-     "हाँ। कोच के बिल्ट-इन जवाब बिना इंटरनेट के चलते हैं। जिन फ़ोन में Google का ऑन-डिवाइस AI (Gemini Nano) है, वहाँ कोच फ़ोन पर ही जवाब लिख सकता है और आपके मैसेज कहीं नहीं भेजे जाते। लाइव AI कोच के लिए इंटरनेट चाहिए, और जवाब बनाने के लिए वे मैसेज हमारे सर्वर पर भेजे जाते हैं; रोज़ कुछ लाइव जवाब मुफ़्त हैं और Momentum Pro में ये असीमित हैं। ज़्यादा जानकारी के लिए {privacy_hi} देखें।"),
+     "Yes. The coach has built-in replies that work offline. On phones that have Google's on-device AI (Gemini Nano), the coach can also write replies on the phone itself, without sending your messages anywhere. The live AI coach needs an internet connection, and those messages are sent to our server to generate a reply; a few live replies a day are free, and Momentum Pro lifts that daily limit. See the {privacy} for details.",
+     "हाँ। कोच के बिल्ट-इन जवाब बिना इंटरनेट के चलते हैं। जिन फ़ोन में Google का ऑन-डिवाइस AI (Gemini Nano) है, वहाँ कोच फ़ोन पर ही जवाब लिख सकता है और आपके मैसेज कहीं नहीं भेजे जाते। लाइव AI कोच के लिए इंटरनेट चाहिए, और जवाब बनाने के लिए वे मैसेज हमारे सर्वर पर भेजे जाते हैं; रोज़ कुछ लाइव जवाब मुफ़्त हैं और Momentum Pro में यह रोज़ की सीमा नहीं रहती। ज़्यादा जानकारी के लिए {privacy_hi} देखें।"),
     ("Will Momentum flood me with notifications?", "क्या Momentum बार-बार नोटिफ़िकेशन भेजेगा?",
      "No. Reminders are optional: a morning quote, and an evening check-in that only appears if you still have habits left that day. You can switch them on or off in the app.",
      "नहीं। रिमाइंडर आपकी मर्ज़ी पर हैं: सुबह एक सुविचार, और शाम को एक याद जो सिर्फ़ तब आती है जब उस दिन की कुछ आदतें बाकी हों। आप इन्हें ऐप में चालू या बंद कर सकते हैं।"),
@@ -347,7 +347,7 @@ def home_body(c):
         ("On-device AI coach (phones with Gemini Nano)", "ऑन-डिवाइस AI कोच (Gemini Nano वाले फ़ोन)", yes, yes),
         ("Live AI coach", "लाइव AI कोच",
          f'<span class="small">{stack("A few replies a day", "रोज़ कुछ जवाब")}</span>',
-         f'<span class="small">{stack("Unlimited", "असीमित")}</span>'),
+         f'<span class="small">{stack("Without the daily limit", "रोज़ की सीमा के बिना")}</span>'),
         ("Ads", "विज्ञापन", f'<span class="small">{stack("Small banner ad", "छोटा बैनर विज्ञापन")}</span>',
          f'<span class="small">{stack("No ads", "कोई विज्ञापन नहीं")}</span>'),
         ("Price", "कीमत", f'<span class="small">{stack("Free", "मुफ़्त")}</span>',
@@ -452,8 +452,8 @@ def home_body(c):
     <div class="section-head">
       <p class="eyebrow">{pair("Free vs Pro", "फ़्री बनाम Pro")}</p>
       {H(2, "Free to build habits. Pro if you want more.", "आदतें बनाना मुफ़्त। ज़्यादा चाहिए तो Pro।", id="pro-title")}
-      {P("Everything you need to build habits is free. Momentum Pro is for people who want an ad-free app and unlimited live AI coach replies.",
-         "आदतें बनाने के लिए ज़रूरी सब कुछ मुफ़्त है। Momentum Pro उनके लिए है जो बिना विज्ञापन वाला ऐप और लाइव AI कोच के असीमित जवाब चाहते हैं।", "lead")}
+      {P("Everything you need to build habits is free. Momentum Pro is for people who want an ad-free app and the live AI coach without the free daily limit.",
+         "आदतें बनाने के लिए ज़रूरी सब कुछ मुफ़्त है। Momentum Pro उनके लिए है जो बिना विज्ञापन वाला ऐप और मुफ़्त वाली रोज़ की सीमा के बिना लाइव AI कोच चाहते हैं।", "lead")}
     </div>
     <div class="table-wrap">
       <table class="compare">
@@ -522,7 +522,7 @@ def home_jsonld():
                 "name": "Momentum",
                 "operatingSystem": "Android",
                 "applicationCategory": "LifestyleApplication",
-                "description": "Daily motivational quotes, a habit tracker with real day-by-day streaks, a 25-minute focus timer and a motivation coach chat. Free with a small banner ad; Momentum Pro removes ads and makes the live AI coach unlimited.",
+                "description": "Daily motivational quotes, a habit tracker with real day-by-day streaks, a 25-minute focus timer and a motivation coach chat. Free with a small banner ad; Momentum Pro removes ads and lifts the daily limit on the live AI coach.",
                 "url": BASE,
                 "installUrl": PLAY,
                 "downloadUrl": PLAY,
@@ -533,7 +533,7 @@ def home_jsonld():
                     "25-minute focus (Pomodoro) timer",
                     "Motivation coach chat with built-in offline replies",
                     "On-device AI coach on phones with Gemini Nano",
-                    "Live AI coach: a few replies a day free, unlimited with Momentum Pro",
+                    "Live AI coach: a few replies a day free, without that daily limit with Momentum Pro",
                     "English and Hindi",
                     "Home screen widget",
                     "Optional morning quote and evening habit check-in reminders",
@@ -859,14 +859,16 @@ TERMS_SECTIONS = [
      "<p>कोच — बिल्ट-इन जवाब और लाइव AI कोच दोनों — आपका हौसला बढ़ाने के लिए है। यह डॉक्टर, थेरेपिस्ट, वकील या वित्तीय सलाहकार नहीं है, और इसके जवाब पेशेवर सलाह नहीं हैं। लाइव AI के जवाब अपने-आप बनते हैं और ग़लत या अनुपयुक्त हो सकते हैं, इसलिए कृपया अपनी समझ से काम लें।</p>\n<p>अगर आप संकट में हैं या ख़ुद को नुकसान पहुँचाने के बारे में सोच रहे हैं, तो तुरंत स्थानीय आपातकालीन सेवाओं या किसी भरोसेमंद व्यक्ति से संपर्क करें। भारत में आपात स्थिति में 112 पर, या Tele-MANAS मानसिक स्वास्थ्य हेल्पलाइन 14416 पर कॉल करें।</p>"),
     ("pro", "Momentum Pro subscription", "Momentum Pro सब्सक्रिप्शन",
      """<ul>
-<li>Momentum Pro is an optional subscription that removes ads and removes the daily limit on live AI coach replies.</li>
+<li>Momentum Pro is an optional subscription that removes ads and removes the free version's daily limit on live AI coach replies.</li>
+<li>The live coach has fair-use limits that keep the service running for everyone, such as a maximum number of replies in a minute and in a day. If one is reached, the coach answers with its built-in replies until the limit resets.</li>
 <li>It is purchased and billed through your Google Play account. The price is shown in Google Play before you confirm.</li>
 <li>The subscription renews automatically until you cancel. You can cancel anytime in Google Play → Payments &amp; subscriptions → Subscriptions; Pro stays active until the end of the period you've already paid for. Uninstalling the app does not cancel it.</li>
 <li>Refunds are handled by Google Play under <a href="https://support.google.com/googleplay/answer/2479637">Google Play's refund policies</a>.</li>
 <li>If we change what Pro includes or its price, Google Play will notify you where required.</li>
 </ul>""",
      """<ul>
-<li>Momentum Pro एक वैकल्पिक सब्सक्रिप्शन है जो विज्ञापन हटाता है और लाइव AI कोच के जवाबों की रोज़ की सीमा हटा देता है।</li>
+<li>Momentum Pro एक वैकल्पिक सब्सक्रिप्शन है जो विज्ञापन हटाता है और लाइव AI कोच के जवाबों पर फ़्री वर्ज़न वाली रोज़ की सीमा हटा देता है।</li>
+<li>लाइव कोच पर उचित उपयोग की सीमाएँ लागू हैं ताकि सेवा सबके लिए चलती रहे, जैसे एक मिनट और एक दिन में जवाबों की अधिकतम संख्या। कोई सीमा पूरी होने पर, उसके दोबारा शुरू होने तक कोच अपने बिल्ट-इन जवाब देता है।</li>
 <li>इसे आपके Google Play अकाउंट से ख़रीदा जाता है और बिल भी वहीं बनता है। पुष्टि करने से पहले Google Play में कीमत दिखाई जाती है।</li>
 <li>जब तक आप रद्द न करें, सब्सक्रिप्शन अपने-आप रिन्यू होता है। आप इसे कभी भी Google Play → Payments &amp; subscriptions → Subscriptions में जाकर रद्द कर सकते हैं; Pro उस अवधि के अंत तक चालू रहता है जिसका भुगतान आप कर चुके हैं। ऐप अनइंस्टॉल करने से सब्सक्रिप्शन रद्द नहीं होता।</li>
 <li>रिफ़ंड Google Play अपनी <a href="https://support.google.com/googleplay/answer/2479637">रिफ़ंड नीतियों</a> के तहत संभालता है।</li>

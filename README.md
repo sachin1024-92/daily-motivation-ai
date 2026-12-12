@@ -39,7 +39,8 @@ and settings on your phone.
   A message that suggests the person may be in danger never reaches a model:
   the app shows a fixed message with emergency and helpline numbers.
 - **Momentum Pro.** A Google Play subscription (product ID `momentum_pro`):
-  no ads and unlimited live coach replies, with restore and a link to manage
+  no ads and the live coach without the free daily limit (the server's
+  fair-use caps still apply), with restore and a link to manage
   the subscription.
 - **Ads.** An AdMob banner on Home and Habits for people without Pro, shown
   only after Google's consent form where the law requires one. No ad unit is

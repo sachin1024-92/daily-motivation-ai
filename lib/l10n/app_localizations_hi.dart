@@ -383,7 +383,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get proActive => 'सक्रिय। Momentum का साथ देने के लिए धन्यवाद।';
 
   @override
-  String get proUpsell => 'बिना विज्ञापन और असीमित लाइव कोच';
+  String get proUpsell => 'बिना विज्ञापन और लाइव कोच के ज़्यादा जवाब';
 
   @override
   String get proHeadline => 'Momentum Pro के साथ और आगे बढ़िए';
@@ -392,7 +392,8 @@ class AppLocalizationsHi extends AppLocalizations {
   String get proBenefitNoAds => 'पूरे ऐप में कोई विज्ञापन नहीं';
 
   @override
-  String get proBenefitCoach => 'लाइव AI कोच के असीमित जवाब';
+  String get proBenefitCoach =>
+      'मुफ़्त वाली रोज़ की सीमा के बिना लाइव AI कोच (उचित उपयोग की सीमाएँ लागू)';
 
   @override
   String get proBenefitSupport => 'एक स्वतंत्र ऐप का साथ दीजिए';

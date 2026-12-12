@@ -387,7 +387,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get proActive => 'Active. Thank you for supporting Momentum.';
 
   @override
-  String get proUpsell => 'No ads and unlimited live coach';
+  String get proUpsell => 'No ads and more live coach replies';
 
   @override
   String get proHeadline => 'Go further with Momentum Pro';
@@ -396,7 +396,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get proBenefitNoAds => 'No ads anywhere in the app';
 
   @override
-  String get proBenefitCoach => 'Unlimited live AI coach replies';
+  String get proBenefitCoach =>
+      'Live AI coach without the free daily limit (fair use applies)';
 
   @override
   String get proBenefitSupport => 'Support an independent app';

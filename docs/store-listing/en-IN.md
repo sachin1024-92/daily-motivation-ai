@@ -49,7 +49,7 @@ MADE FOR INDIA
 
 MOMENTUM PRO (OPTIONAL)
 • No ads
-• Unlimited live coach replies
+• Live coach without the free daily limit (fair use applies)
 • Monthly or yearly subscription through Google Play; cancel any time
 
 PRIVACY

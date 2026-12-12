@@ -731,7 +731,7 @@ abstract class AppLocalizations {
   /// No description provided for @proUpsell.
   ///
   /// In en, this message translates to:
-  /// **'No ads and unlimited live coach'**
+  /// **'No ads and more live coach replies'**
   String get proUpsell;
 
   /// No description provided for @proHeadline.
@@ -749,7 +749,7 @@ abstract class AppLocalizations {
   /// No description provided for @proBenefitCoach.
   ///
   /// In en, this message translates to:
-  /// **'Unlimited live AI coach replies'**
+  /// **'Live AI coach without the free daily limit (fair use applies)'**
   String get proBenefitCoach;
 
   /// No description provided for @proBenefitSupport.
