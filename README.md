@@ -164,7 +164,10 @@ accounts; steps are in [docs/PLAY_STORE.md](docs/PLAY_STORE.md#earning-money).
   uses Google's test banner.
 - **Momentum Pro.** A subscription with the product ID `momentum_pro`, sold
   through Google Play Billing (library 9, via `in_app_purchase`). Create the
-  product and its monthly and yearly base plans in Play Console.
+  product and its monthly and yearly base plans in Play Console. Plain plans
+  only: an offer with a free trial or an introductory price is left out of
+  the plan list. A purchase that is still waiting for payment does not
+  unlock Pro.
 
 Known limit: Pro is decided on the phone from what Google Play reports. There
 is no server-side receipt check yet, so a modified phone could fake it. Add

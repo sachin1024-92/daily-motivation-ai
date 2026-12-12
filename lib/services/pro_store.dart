@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
+import 'package:in_app_purchase_android/billing_client_wrappers.dart';
 import 'package:in_app_purchase_android/in_app_purchase_android.dart';
 
 /// One way to pay for Momentum Pro, for example the monthly or yearly plan.
@@ -63,6 +64,46 @@ class NoProStore implements ProStore {
   void dispose() {}
 }
 
+/// Whether [purchase] has been paid for.
+///
+/// A restore labels everything it finds as restored, including a purchase
+/// that is still waiting for payment (some payment methods take a while), so
+/// for Google Play its own purchase state decides.
+bool purchaseIsPaid(PurchaseDetails purchase) {
+  if (purchase is GooglePlayPurchaseDetails) {
+    return purchase.billingClientPurchase.purchaseState ==
+        PurchaseStateWrapper.purchased;
+  }
+  return purchase.status == PurchaseStatus.purchased ||
+      purchase.status == PurchaseStatus.restored;
+}
+
+/// The plan [product] stands for, or null if it is not one this app sells.
+///
+/// Google Play lists a subscription once per base plan and once more per
+/// offer on it. An offer with a free trial or an introductory price has more
+/// than one pricing phase, and the price the plugin reports for it is the
+/// first phase's (for a trial, "Free"), which would be shown as if it were
+/// charged every period. Only plain plans are sold here, so the price shown
+/// is the price charged each period.
+ProOffer? proOfferFor(ProductDetails product) {
+  if (product is GooglePlayProductDetails) {
+    final index = product.subscriptionIndex;
+    final plans = product.productDetails.subscriptionOfferDetails;
+    if (index != null && plans != null && index < plans.length) {
+      final phases = plans[index].pricingPhases;
+      if (phases.length != 1) return null;
+      return ProOffer(
+        id: '${product.id}#$index',
+        price: phases.single.formattedPrice,
+        billingPeriod: phases.single.billingPeriod,
+      );
+    }
+  }
+  // Not a subscription: a single payment with nothing recurring.
+  return ProOffer(id: product.id, price: product.price, billingPeriod: '');
+}
+
 /// Momentum Pro as a Google Play subscription.
 ///
 /// Ownership is decided on the phone from what Google Play reports. There is
@@ -93,12 +134,11 @@ class PlayProStore implements ProStore {
     var owned = false;
     for (final purchase in purchases) {
       if (purchase.productID != productId) continue;
-      if (purchase.status == PurchaseStatus.purchased ||
-          purchase.status == PurchaseStatus.restored) {
-        owned = true;
-      }
+      final paid = purchaseIsPaid(purchase);
+      if (paid) owned = true;
       // Google refunds a purchase that is not acknowledged within 3 days.
-      if (purchase.pendingCompletePurchase) {
+      // One still waiting for payment cannot be acknowledged yet.
+      if (paid && purchase.pendingCompletePurchase) {
         try {
           await _billing.completePurchase(purchase);
         } catch (e) {
@@ -127,19 +167,10 @@ class PlayProStore implements ProStore {
       _products.clear();
       final offers = <ProOffer>[];
       for (final product in response.productDetails) {
-        var period = '';
-        var key = product.id;
-        if (product is GooglePlayProductDetails) {
-          final index = product.subscriptionIndex;
-          final plans = product.productDetails.subscriptionOfferDetails;
-          if (index != null && plans != null && index < plans.length) {
-            final phases = plans[index].pricingPhases;
-            if (phases.isNotEmpty) period = phases.last.billingPeriod;
-            key = '${product.id}#$index';
-          }
-        }
-        _products[key] = product;
-        offers.add(ProOffer(id: key, price: product.price, billingPeriod: period));
+        final offer = proOfferFor(product);
+        if (offer == null) continue;
+        _products[offer.id] = product;
+        offers.add(offer);
       }
       return offers;
     } catch (e) {

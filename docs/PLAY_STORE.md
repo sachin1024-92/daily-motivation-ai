@@ -109,7 +109,10 @@ Nothing below is switched on until you do these steps.
 1. In Play Console, set up a payments profile (Setup > Payments profile).
 2. Monetize > Products > Subscriptions > create a subscription with the
    product ID **`momentum_pro`**. Add a monthly and a yearly base plan with
-   your prices, and activate them.
+   your prices, and activate them. Do not add a free trial or an
+   introductory price yet: the app sells plain plans only and leaves out any
+   offer that has one, because it cannot yet word the trial terms the way
+   Google's subscription policy requires.
 3. Add yourself under Setup > License testing to buy without being charged.
 4. Upload a build to internal testing; purchases only work in a build
    installed from Play.
@@ -186,6 +189,8 @@ plan. Options while the code repo stays private:
   and the widget have not been exercised on a device. Do this in internal
   testing before the closed test.
 - **Server-side purchase checks** for Momentum Pro (see README, Monetization).
+- **Free trials and introductory prices.** Not shown by the app; see
+  "Earning money".
 - **Screenshots from a phone** (optional). The ones in
   `docs/store-listing/screenshots/` come from a browser; see step 5.
 - **A public support email** in the website's privacy policy and terms.
