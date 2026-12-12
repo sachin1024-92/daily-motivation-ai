@@ -24,10 +24,10 @@ void main() {
       expect(quote.sourceHi == null, quote.source == null, reason: quote.text);
       if (quote.author == 'Momentum') expect(quote.source, isNull);
     }
-    // Most quotes by a named author name the work they are from.
-    final named = sourcedQuotes.where((q) => q.author != 'Momentum');
-    expect(named.where((q) => q.source != null).length,
-        greaterThanOrEqualTo(named.length - 1));
+    // Every quote by a named author names the work it is from.
+    for (final quote in sourcedQuotes.where((q) => q.author != 'Momentum')) {
+      expect(quote.source, isNotNull, reason: quote.text);
+    }
   });
 
   test('wording follows the language, falling back to English', () {

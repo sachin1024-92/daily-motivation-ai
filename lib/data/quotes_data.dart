@@ -303,6 +303,8 @@ const List<Quote> sourcedQuotes = [
     author: "A. P. J. Abdul Kalam",
     textHi: "सपने देखो, सपने देखो, सपने देखो। सपने विचारों में बदलते हैं और विचार कर्म में।",
     authorHi: "डॉ. ए. पी. जे. अब्दुल कलाम",
+    source: "Ignited Minds (2002)",
+    sourceHi: "Ignited Minds (2002)",
   ),
   Quote(
     text: "Train for the body you want to live in at sixty, not just the one you want to show off at twenty.",
