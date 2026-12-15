@@ -197,6 +197,46 @@ void main() {
     focus.dispose();
   });
 
+  test('a restart mid-session puts the countdown notification back',
+      () async {
+    final first = FocusNotifier(clock: () => start);
+    await first.ready;
+    await first.start(text);
+    first.dispose();
+
+    // A reboot or a force stop removed the notification and its alarm.
+    final notifications = FakeFocusNotifications();
+    final later = start.add(const Duration(minutes: 10));
+    final second =
+        FocusNotifier(clock: () => later, notifications: notifications);
+    await second.ready;
+
+    expect(notifications.shown.single, start.add(const Duration(minutes: 25)));
+    expect(notifications.texts.single.title, 'Focus session');
+    expect(notifications.texts.single.text, 'Stay with it');
+    expect(notifications.texts.single.doneTitle, 'Done');
+    expect(notifications.texts.single.doneText, 'Take a break');
+    second.dispose();
+  });
+
+  test('a restart with no session under way shows no notification', () async {
+    final first = FocusNotifier(clock: () => start);
+    await first.ready;
+    await first.start(text);
+    await first.pause();
+    first.dispose();
+
+    final notifications = FakeFocusNotifications();
+    final second = FocusNotifier(
+        clock: () => start.add(const Duration(minutes: 10)),
+        notifications: notifications);
+    await second.ready;
+
+    expect(second.state.isPaused, isTrue);
+    expect(notifications.shown, isEmpty);
+    second.dispose();
+  });
+
   test('the count starts again each day', () async {
     SharedPreferences.setMockInitialValues(
         {'focusDoneDay': '2026-12-11', 'focusDoneCount': 4});

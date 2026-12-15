@@ -116,10 +116,15 @@ class FocusNotifier extends StateNotifier<FocusState> {
   static const _pausedKey = 'focusPausedSeconds';
   static const _doneDayKey = 'focusDoneDay';
   static const _doneCountKey = 'focusDoneCount';
+  static const _noteKey = 'focusNote';
 
   final DateTime Function() _clock;
   final FocusNotifications notifications;
   Timer? _timer;
+
+  /// The wording of the running session's notifications, kept so they can
+  /// be shown again after a restart.
+  FocusNotificationText? _text;
 
   /// Completes once the saved timer has been read.
   late final Future<void> ready;
@@ -147,8 +152,20 @@ class FocusNotifier extends StateNotifier<FocusState> {
         doneDay: doneDay is String ? doneDay : null,
         doneCount: doneCount is int && doneCount > 0 ? doneCount : 0,
       );
+      final note = prefs.get(_noteKey);
+      if (note is List && note.length == 4 && note.every((e) => e is String)) {
+        _text = FocusNotificationText(
+          title: note[0] as String,
+          text: note[1] as String,
+          doneTitle: note[2] as String,
+          doneText: note[3] as String,
+        );
+      }
       // A session that ended while the app was closed still counts.
       _arm();
+      // A reboot or a force stop removes the countdown notification and the
+      // alarm for the end; put them back for a session still under way.
+      _showRunning();
     } catch (_) {
       // Start from a fresh timer.
     }
@@ -176,6 +193,24 @@ class FocusNotifier extends StateNotifier<FocusState> {
     } catch (_) {
       // The timer still works for this run of the app.
     }
+  }
+
+  Future<void> _saveText(FocusNotificationText text) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(
+          _noteKey, [text.title, text.text, text.doneTitle, text.doneText]);
+    } catch (_) {
+      // The notification is then simply not restored after a restart.
+    }
+  }
+
+  /// Shows the countdown notification for the running session, if any.
+  void _showRunning() {
+    final endsAt = state.endsAt;
+    final text = _text;
+    if (endsAt == null || text == null) return;
+    unawaited(notifications.showRunning(endsAt, text));
   }
 
   /// Completes the session now if its end has passed; otherwise sets a
@@ -224,8 +259,10 @@ class FocusNotifier extends StateNotifier<FocusState> {
       doneDay: state.doneDay,
       doneCount: state.doneCount,
     );
+    _text = text;
     _arm();
     await _save();
+    await _saveText(text);
     // Not if it was paused or reset in the meantime: that has already
     // cleared the notification, and this would put it back.
     if (mounted && state.endsAt == endsAt) {
