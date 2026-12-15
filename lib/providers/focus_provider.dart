@@ -226,7 +226,11 @@ class FocusNotifier extends StateNotifier<FocusState> {
     );
     _arm();
     await _save();
-    await notifications.showRunning(endsAt, text);
+    // Not if it was paused or reset in the meantime: that has already
+    // cleared the notification, and this would put it back.
+    if (mounted && state.endsAt == endsAt) {
+      await notifications.showRunning(endsAt, text);
+    }
   }
 
   Future<void> pause() async {

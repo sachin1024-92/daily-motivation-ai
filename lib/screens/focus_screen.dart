@@ -18,6 +18,7 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
   Timer? _repaint;
   Timer? _atMidnight;
   late final AppLifecycleListener _lifecycle;
+  bool _starting = false;
 
   @override
   void initState() {
@@ -58,19 +59,28 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
   }
 
   Future<void> _start() async {
-    final l10n = AppLocalizations.of(context);
-    // The countdown shows as a notification; ask once, and carry on in the
-    // app whatever the answer.
-    final scheduler = ref.read(reminderSchedulerProvider);
-    if (scheduler.isAvailable && !await scheduler.notificationsEnabled()) {
-      await scheduler.requestPermission();
+    // A second tap while the permission question is still open would start
+    // the session before the answer, and so without its notification.
+    if (_starting) return;
+    _starting = true;
+    try {
+      final l10n = AppLocalizations.of(context);
+      final notifier = ref.read(focusProvider.notifier);
+      // The countdown shows as a notification; ask once, and carry on in
+      // the app whatever the answer.
+      final scheduler = ref.read(reminderSchedulerProvider);
+      if (scheduler.isAvailable && !await scheduler.notificationsEnabled()) {
+        await scheduler.requestPermission();
+      }
+      await notifier.start(FocusNotificationText(
+        title: l10n.focusNotificationTitle,
+        text: l10n.focusNotificationText,
+        doneTitle: l10n.focusDoneTitle,
+        doneText: l10n.focusDoneText,
+      ));
+    } finally {
+      _starting = false;
     }
-    await ref.read(focusProvider.notifier).start(FocusNotificationText(
-          title: l10n.focusNotificationTitle,
-          text: l10n.focusNotificationText,
-          doneTitle: l10n.focusDoneTitle,
-          doneText: l10n.focusDoneText,
-        ));
   }
 
   @override

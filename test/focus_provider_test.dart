@@ -178,6 +178,25 @@ void main() {
     focus.dispose();
   });
 
+  test('pausing straight after Start leaves no countdown notification',
+      () async {
+    final notifications = FakeFocusNotifications();
+    final focus =
+        FocusNotifier(clock: () => start, notifications: notifications);
+    await focus.ready;
+
+    // Paused before Start has finished saving and showing.
+    final started = focus.start(text);
+    await focus.pause();
+    await started;
+
+    expect(focus.state.isPaused, isTrue);
+    expect(notifications.shown, isEmpty,
+        reason: 'it would count down, and ring, for a paused session');
+    expect(notifications.cancels, 1);
+    focus.dispose();
+  });
+
   test('the count starts again each day', () async {
     SharedPreferences.setMockInitialValues(
         {'focusDoneDay': '2026-12-11', 'focusDoneCount': 4});

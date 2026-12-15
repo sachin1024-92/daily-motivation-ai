@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,6 +11,7 @@ import 'package:momentum/providers/focus_provider.dart';
 import 'package:momentum/providers/habits_provider.dart';
 import 'package:momentum/providers/on_device_ai_provider.dart';
 import 'package:momentum/providers/pro_provider.dart';
+import 'package:momentum/providers/reminders_provider.dart';
 import 'package:momentum/screens/ai_chat_screen.dart';
 import 'package:momentum/screens/focus_screen.dart';
 import 'package:momentum/screens/habits_screen.dart';
@@ -16,6 +19,7 @@ import 'package:momentum/screens/home_screen.dart';
 import 'package:momentum/screens/pro_screen.dart';
 import 'package:momentum/services/pro_store.dart';
 import 'package:momentum/services/reminder_planner.dart';
+import 'package:momentum/services/reminder_scheduler.dart';
 import 'package:momentum/services/share_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -30,6 +34,36 @@ Widget app(Widget home, {List<Override> overrides = const []}) =>
         home: home,
       ),
     );
+
+/// A phone that asks before allowing notifications. Like the real plugin,
+/// it refuses a second request made while the question is still open.
+class _AskingScheduler implements ReminderScheduler {
+  bool granted = false;
+  int questions = 0;
+  Completer<bool>? _question;
+
+  @override
+  bool get isAvailable => true;
+
+  @override
+  Future<bool> notificationsEnabled() async => granted;
+
+  @override
+  Future<bool> requestPermission() {
+    if (_question != null) return Future.value(false);
+    questions++;
+    return (_question = Completer<bool>()).future;
+  }
+
+  void answer(bool allow) {
+    granted = allow;
+    _question!.complete(allow);
+    _question = null;
+  }
+
+  @override
+  Future<void> reschedule(List<PlannedReminder> reminders) async {}
+}
 
 String _today() {
   final now = DateTime.now();
@@ -265,6 +299,42 @@ void main() {
 
       expect(find.text('Sessions today: 1'), findsOneWidget);
       expect(find.text('Start 25 min'), findsOneWidget);
+    });
+
+    testWidgets('a second tap on Start while the permission question is open '
+        'does not start the session early', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final now = DateTime(2026, 12, 12, 10);
+      final scheduler = _AskingScheduler();
+      final notifications = FakeFocusNotifications();
+      await tester.pumpWidget(app(const FocusScreen(), overrides: [
+        focusClockProvider.overrideWithValue(() => now),
+        focusNotificationsProvider.overrideWithValue(notifications),
+        reminderSchedulerProvider.overrideWithValue(scheduler),
+      ]));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Start 25 min'));
+      await tester.tap(find.text('Start 25 min'));
+      await tester.pump();
+      // Still waiting for the answer: started without it, the session
+      // would have no notification.
+      expect(scheduler.questions, 1);
+      expect(find.text('Ready to begin?'), findsOneWidget);
+      expect(notifications.shown, isEmpty);
+
+      scheduler.answer(true);
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Stay focused...'), findsOneWidget);
+      expect(notifications.shown, hasLength(1));
+
+      // The guard is released: after a reset, Start works again.
+      await tester.tap(find.text('Reset'));
+      await tester.pump();
+      await tester.tap(find.text('Start 25 min'));
+      await tester.pump();
+      expect(notifications.shown, hasLength(2));
     });
 
     testWidgets('a shorter session can be chosen', (tester) async {
