@@ -139,6 +139,45 @@ void main() {
     second.dispose();
   });
 
+  test('a session that ended while the phone slept is counted on return',
+      () async {
+    // The app is still running, but its timer does not while the phone
+    // sleeps: only the clock has moved on.
+    var now = start;
+    final notifications = FakeFocusNotifications();
+    final focus =
+        FocusNotifier(clock: () => now, notifications: notifications);
+    await focus.ready;
+    await focus.start(text);
+
+    now = start.add(const Duration(minutes: 40));
+    focus.resync();
+
+    expect(focus.state.isRunning, isFalse);
+    expect(focus.state.justCompleted, isTrue);
+    expect(focus.state.completedOn(now), 1);
+    focus.dispose();
+  });
+
+  test('reset after the end has passed still counts the session', () async {
+    var now = start;
+    final focus = FocusNotifier(clock: () => now);
+    await focus.ready;
+    await focus.start(text);
+
+    // The full 25 minutes ran, but nothing has caught up yet.
+    now = start.add(const Duration(minutes: 26));
+    await focus.reset();
+
+    expect(focus.state.isRunning, isFalse);
+    expect(focus.state.justCompleted, isFalse, reason: 'reset asks for a fresh timer');
+    expect(focus.state.completedOn(now), 1);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getInt('focusDoneCount'), 1);
+    expect(prefs.get('focusEndsAt'), isNull);
+    focus.dispose();
+  });
+
   test('the count starts again each day', () async {
     SharedPreferences.setMockInitialValues(
         {'focusDoneDay': '2026-12-11', 'focusDoneCount': 4});

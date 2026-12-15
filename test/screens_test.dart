@@ -211,6 +211,29 @@ void main() {
       expect(find.text('Sessions today: 0'), findsOneWidget);
     });
 
+    testWidgets('a session that ran out while the phone slept is counted '
+        'on return', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      var now = DateTime(2026, 12, 12, 10);
+      final notifications = FakeFocusNotifications();
+      await tester.pumpWidget(app(const FocusScreen(), overrides: [
+        focusClockProvider.overrideWithValue(() => now),
+        focusNotificationsProvider.overrideWithValue(notifications),
+      ]));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Start 25 min'));
+      await tester.pump();
+
+      // Asleep: the clock moves on, the app's own timers do not.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      now = now.add(const Duration(minutes: 40));
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+
+      expect(find.text('Sessions today: 1'), findsOneWidget);
+      expect(find.text('Start 25 min'), findsOneWidget);
+    });
+
     testWidgets('a shorter session can be chosen', (tester) async {
       SharedPreferences.setMockInitialValues({});
       await tester.pumpWidget(app(const FocusScreen()));

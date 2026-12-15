@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:momentum/main.dart';
+import 'package:momentum/providers/focus_provider.dart';
+import 'package:momentum/providers/habits_provider.dart';
 import 'package:momentum/screens/ai_chat_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -48,6 +50,38 @@ void main() {
     expect(find.text('help with my habit'), findsOneWidget);
     expect(find.textContaining('Amazing work on your habits'), findsOneWidget);
     expect(find.text('half a thought'), findsOneWidget);
+  });
+
+  testWidgets('a focus session from before a restart is counted on return, '
+      'without the Focus tab being opened', (WidgetTester tester) async {
+    final started = DateTime(2026, 12, 12, 10);
+    SharedPreferences.setMockInitialValues({
+      'focusMinutes': 25,
+      'focusEndsAt':
+          started.add(const Duration(minutes: 25)).millisecondsSinceEpoch,
+    });
+    var now = started.add(const Duration(minutes: 5));
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        focusClockProvider.overrideWithValue(() => now),
+        habitsClockProvider.overrideWithValue(() => now),
+      ],
+      child: const MomentumApp(),
+    ));
+    await tester.pumpAndSettle();
+    final container =
+        ProviderScope.containerOf(tester.element(find.byType(MainNavigation)));
+    expect(container.read(focusProvider).isRunning, isTrue);
+
+    // The phone sleeps past the end: the clock moves, the app's timer
+    // does not. Then the person comes back, to the Home tab.
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    now = started.add(const Duration(minutes: 45));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+
+    expect(container.read(focusProvider).isRunning, isFalse);
+    expect(container.read(focusProvider).completedOn(now), 1);
   });
 
   testWidgets('a tab is not built until it is first opened',

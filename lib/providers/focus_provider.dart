@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:momentum/models/habit.dart';
@@ -87,6 +88,15 @@ final focusProvider = StateNotifierProvider<FocusNotifier, FocusState>((ref) {
     clock: ref.watch(focusClockProvider),
     notifications: ref.watch(focusNotificationsProvider),
   );
+});
+
+/// Catches the timer up whenever the app comes back to the front, whatever
+/// screen is showing: its own timers do not run while the phone sleeps.
+/// MomentumApp watches this for as long as the app runs.
+final focusSyncProvider = Provider<void>((ref) {
+  final notifier = ref.watch(focusProvider.notifier);
+  final lifecycle = AppLifecycleListener(onResume: notifier.resync);
+  ref.onDispose(lifecycle.dispose);
 });
 
 /// The focus timer. A session is stored as the moment it ends, not as a
@@ -240,6 +250,9 @@ class FocusNotifier extends StateNotifier<FocusState> {
 
   Future<void> reset() async {
     _timer?.cancel();
+    // A session whose time is already up was done in full; it counts.
+    final endsAt = state.endsAt;
+    if (endsAt != null && !endsAt.isAfter(_clock())) _complete(endsAt);
     state = state.copyWith(clearSession: true, justCompleted: false);
     await _save();
     await notifications.cancel();
@@ -247,7 +260,9 @@ class FocusNotifier extends StateNotifier<FocusState> {
 
   /// Catches up after the app was in the background, where timers may not
   /// have fired.
-  void resync() => _arm();
+  void resync() {
+    if (mounted) _arm();
+  }
 
   @override
   void dispose() {

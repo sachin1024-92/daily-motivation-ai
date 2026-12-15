@@ -75,6 +75,8 @@ class MomentumApp extends ConsumerWidget {
     final themeMode = ref.watch(themeProvider);
     // Starts a new day for the habits at midnight and on return to the app.
     ref.watch(habitsDaySyncProvider);
+    // Catches the focus timer up on return to the app, on any tab.
+    ref.watch(focusSyncProvider);
     // Keeps scheduled reminders in step with settings and habits.
     ref.watch(reminderSyncProvider);
     // Keeps the home screen widget in step with habits.

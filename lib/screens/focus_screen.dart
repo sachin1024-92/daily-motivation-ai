@@ -14,23 +14,8 @@ class FocusScreen extends ConsumerStatefulWidget {
   ConsumerState<FocusScreen> createState() => _FocusScreenState();
 }
 
-class _FocusScreenState extends ConsumerState<FocusScreen>
-    with WidgetsBindingObserver {
+class _FocusScreenState extends ConsumerState<FocusScreen> {
   Timer? _repaint;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    // Timers may not fire in the background; catch up on return.
-    if (state == AppLifecycleState.resumed) {
-      ref.read(focusProvider.notifier).resync();
-    }
-  }
 
   /// Redraws once a second, only while a session is counting down.
   void _syncRepaint(bool running) {
@@ -62,7 +47,6 @@ class _FocusScreenState extends ConsumerState<FocusScreen>
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
     _repaint?.cancel();
     super.dispose();
   }
@@ -70,6 +54,8 @@ class _FocusScreenState extends ConsumerState<FocusScreen>
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    // Catches the timer up when the app comes back to the front.
+    ref.watch(focusSyncProvider);
     final focus = ref.watch(focusProvider);
     final notifier = ref.read(focusProvider.notifier);
     final now = ref.watch(focusClockProvider)();
