@@ -93,8 +93,9 @@ flutter run            # on a device or emulator
 ```
 
 The Android build uses the Flutter 3.50.1 template defaults: compileSdk and
-targetSdk 36 (what Google Play requires from 31 August 2026), minSdk 24, AGP
-9.3.1, Kotlin 2.4.20 and Gradle 9.5.
+targetSdk 36 (what Google Play requires from 31 August 2026), AGP 9.3.1,
+Kotlin 2.4.20 and Gradle 9.5. The one change is minSdk 26 (Android 8.0),
+which the on-device model needs; Flutter's own default is 24.
 
 ### Running with the live coach
 
@@ -128,10 +129,15 @@ key and wiring it into CI is described in
 
 | Workflow | Runs on | Does |
 |---|---|---|
-| `flutter-ci.yml` | pushes to `main` or `momentum` and PRs to `main` touching the app | Flutter 3.50.1, Java 21: `flutter analyze` (any issue fails), `flutter test`, a release APK artifact, and a signed App Bundle artifact when the four signing secrets are set. |
-| `server-ci.yml` | changes under `server/` | `dart analyze`, `dart test`, and a Docker build of the server image. |
-| `secret-scan.yml` | every push and PR to `main` | Fails if something that looks like an API key, token, private key, keystore or `.env` file is committed. |
-| `pages.yml` | changes under `website/` | Publishes `website/` to GitHub Pages. |
+| `flutter-ci.yml` | pushes and PRs to `main` or `momentum` that touch the app | Flutter 3.50.1, Java 21: `flutter pub get --enforce-lockfile`, `flutter analyze` (any issue fails), `flutter test --coverage` with a floor on line coverage, a release APK artifact, and a signed App Bundle artifact when the four signing secrets are set. |
+| `server-ci.yml` | pushes and PRs to `main` or `momentum` that touch `server/` | `dart pub get --enforce-lockfile`, `dart analyze`, `dart test`, and a Docker build of the server image. |
+| `secret-scan.yml` | every push and PR to `main` or `momentum` | Fails if something that looks like an API key, token, private key, keystore or `.env` file is committed. |
+| `pages.yml` | pushes to `main` that change `website/` | Publishes `website/` to GitHub Pages. |
+
+Dependabot ([`.github/dependabot.yml`](.github/dependabot.yml)) opens weekly
+pull requests for newer versions of the app's and the server's packages, the
+Android build plugins and the Actions used above. GitHub reads that file from
+the default branch only.
 
 ## Website
 
