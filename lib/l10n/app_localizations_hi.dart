@@ -226,6 +226,9 @@ class AppLocalizationsHi extends AppLocalizations {
   String get chatHint => 'प्रेरणा, आदतों या फ़ोकस के बारे में पूछिए...';
 
   @override
+  String get chatSend => 'भेजें';
+
+  @override
   String get chatDisclaimer =>
       'AI के जवाब ग़लत हो सकते हैं। यह चिकित्सा या मानसिक स्वास्थ्य की सलाह नहीं है।';
 

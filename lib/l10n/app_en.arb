@@ -137,6 +137,7 @@
   "chipOnDevice": "On-device AI",
   "chipOffline": "Offline mode",
   "chatHint": "Ask for motivation, habit advice, or focus tips...",
+  "chatSend": "Send",
   "chatDisclaimer": "AI replies can be wrong. This is not medical or mental-health advice.",
   "coachOfflineHabit": "Amazing work on your habits! Small daily actions compound into massive results. Keep showing up — you're building something great.",
   "coachOfflineFocus": "Deep focus is your superpower. One focused session at a time. You're making progress even when it feels slow.",

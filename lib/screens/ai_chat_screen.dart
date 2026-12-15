@@ -200,6 +200,8 @@ class _AIChatScreenState extends ConsumerState<AIChatScreen> {
                 const SizedBox(width: 8),
                 IconButton.filled(
                   onPressed: _isLoading ? null : _sendMessage,
+                  // The icon alone has no name for a screen reader.
+                  tooltip: l10n.chatSend,
                   icon: const Icon(Icons.send_rounded),
                 ),
               ],

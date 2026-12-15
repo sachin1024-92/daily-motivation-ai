@@ -35,6 +35,27 @@ void main() {
     expect(find.textContaining('Amazing work on your habits'), findsOneWidget);
   });
 
+  testWidgets('the send button has a name, in the language of the app',
+      (tester) async {
+    // An icon on its own is read out as just "button".
+    await tester.pumpWidget(wrap(const AIChatScreen()));
+    await tester.enterText(find.byType(TextField), 'help with my habit');
+    await tester.tap(find.byTooltip('Send'));
+    await tester.pumpAndSettle();
+    expect(find.text('help with my habit'), findsOneWidget);
+
+    await tester.pumpWidget(ProviderScope(
+      child: MaterialApp(
+        locale: const Locale('hi'),
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: const AIChatScreen(),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('भेजें'), findsOneWidget);
+  });
+
   testWidgets('live coach: one request per send, even if submitted twice',
       (tester) async {
     final requests = <http.Request>[];

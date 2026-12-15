@@ -470,6 +470,12 @@ abstract class AppLocalizations {
   /// **'Ask for motivation, habit advice, or focus tips...'**
   String get chatHint;
 
+  /// No description provided for @chatSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get chatSend;
+
   /// No description provided for @chatDisclaimer.
   ///
   /// In en, this message translates to:
