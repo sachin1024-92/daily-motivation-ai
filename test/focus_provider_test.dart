@@ -178,6 +178,77 @@ void main() {
     focus.dispose();
   });
 
+  test('the clock going back does not stretch a session', () async {
+    SharedPreferences.setMockInitialValues({
+      'focusMinutes': 25,
+      'focusEndsAt':
+          start.add(const Duration(minutes: 25)).millisecondsSinceEpoch,
+    });
+    // The clock was put back almost an hour while the app was closed.
+    final now = DateTime(2026, 12, 12, 9, 5);
+    final notifications = FakeFocusNotifications();
+    final focus =
+        FocusNotifier(clock: () => now, notifications: notifications);
+    await focus.ready;
+
+    expect(focus.state.isRunning, isTrue);
+    expect(focus.state.remainingAt(now), const Duration(minutes: 25));
+    // The corrected end is what gets saved and what the notification shows.
+    await pumpEventQueue();
+    final prefs = await SharedPreferences.getInstance();
+    final corrected = now.add(const Duration(minutes: 25));
+    expect(prefs.getInt('focusEndsAt'), corrected.millisecondsSinceEpoch);
+    expect(notifications.shown, isEmpty,
+        reason: 'no wording was saved with this session');
+    focus.dispose();
+  });
+
+  test('the clock going back while a session runs is caught on return',
+      () async {
+    var now = start;
+    final notifications = FakeFocusNotifications();
+    final focus =
+        FocusNotifier(clock: () => now, notifications: notifications);
+    await focus.ready;
+    focus.setMinutes(15);
+    await focus.start(text);
+
+    now = start.subtract(const Duration(hours: 2));
+    focus.resync();
+
+    expect(focus.state.remainingAt(now), const Duration(minutes: 15));
+    // The countdown notification and the alarm move to the corrected end.
+    expect(notifications.shown.last, now.add(const Duration(minutes: 15)));
+    focus.dispose();
+  });
+
+  test('pausing after the clock went back keeps no more than a full session',
+      () async {
+    var now = start;
+    final focus = FocusNotifier(clock: () => now);
+    await focus.ready;
+    await focus.start(text);
+
+    // Put back two hours with the app in front, so nothing has caught up.
+    now = start.subtract(const Duration(hours: 2));
+    await focus.pause();
+
+    expect(focus.state.pausedRemaining, const Duration(minutes: 25));
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getInt('focusPausedSeconds'), 25 * 60);
+    focus.dispose();
+  });
+
+  test('a saved pause longer than the session is cut to its length', () async {
+    SharedPreferences.setMockInitialValues(
+        {'focusMinutes': 15, 'focusPausedSeconds': 3 * 60 * 60});
+    final focus = FocusNotifier(clock: () => start);
+    await focus.ready;
+
+    expect(focus.state.pausedRemaining, const Duration(minutes: 15));
+    focus.dispose();
+  });
+
   test('pausing straight after Start leaves no countdown notification',
       () async {
     final notifications = FakeFocusNotifications();

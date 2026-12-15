@@ -138,16 +138,17 @@ class FocusNotifier extends StateNotifier<FocusState> {
       final doneDay = prefs.get(_doneDayKey);
       final doneCount = prefs.get(_doneCountKey);
       if (!mounted) return;
+      final length = minutes is int && focusLengths.contains(minutes)
+          ? minutes
+          : defaultFocusMinutes;
       state = FocusState(
-        minutes: minutes is int && focusLengths.contains(minutes)
-            ? minutes
-            : defaultFocusMinutes,
+        minutes: length,
         endsAt: endsAt is int
             ? DateTime.fromMillisecondsSinceEpoch(endsAt)
             : null,
         pausedRemaining:
             endsAt is! int && paused is int && paused > 0
-                ? Duration(seconds: paused)
+                ? _atMost(Duration(seconds: paused), length)
                 : null,
         doneDay: doneDay is String ? doneDay : null,
         doneCount: doneCount is int && doneCount > 0 ? doneCount : 0,
@@ -162,10 +163,12 @@ class FocusNotifier extends StateNotifier<FocusState> {
         );
       }
       // A session that ended while the app was closed still counts.
+      final saved = state.endsAt;
       _arm();
       // A reboot or a force stop removes the countdown notification and the
       // alarm for the end; put them back for a session still under way.
-      _showRunning();
+      // (When the end time had to be corrected, that already did it.)
+      if (state.endsAt == saved) _showRunning();
     } catch (_) {
       // Start from a fresh timer.
     }
@@ -217,13 +220,24 @@ class FocusNotifier extends StateNotifier<FocusState> {
   /// timer for the end.
   void _arm() {
     _timer?.cancel();
-    final endsAt = state.endsAt;
+    var endsAt = state.endsAt;
     if (endsAt == null) return;
-    final left = endsAt.difference(_clock());
+    final now = _clock();
+    final longest = Duration(minutes: state.minutes);
+    if (endsAt.difference(now) > longest) {
+      // The phone's clock was put back. Count down from the session's
+      // length rather than for hours.
+      endsAt = now.add(longest);
+      state = state.copyWith(endsAt: endsAt);
+      _save();
+      _showRunning();
+    }
+    final end = endsAt;
+    final left = end.difference(now);
     if (left <= Duration.zero) {
-      _complete(endsAt);
+      _complete(end);
     } else {
-      _timer = Timer(left, () => _complete(endsAt));
+      _timer = Timer(left, () => _complete(end));
     }
   }
 
@@ -238,6 +252,13 @@ class FocusNotifier extends StateNotifier<FocusState> {
       justCompleted: true,
     );
     _save();
+  }
+
+  /// No session has more time left than its length, whatever the phone's
+  /// clock says: that only happens when the clock has been put back.
+  static Duration _atMost(Duration left, int minutes) {
+    final longest = Duration(minutes: minutes);
+    return left > longest ? longest : left;
   }
 
   /// Picks the session length. Ignored while a session is under way.
@@ -281,7 +302,7 @@ class FocusNotifier extends StateNotifier<FocusState> {
     }
     state = FocusState(
       minutes: state.minutes,
-      pausedRemaining: left,
+      pausedRemaining: _atMost(left, state.minutes),
       doneDay: state.doneDay,
       doneCount: state.doneCount,
     );
