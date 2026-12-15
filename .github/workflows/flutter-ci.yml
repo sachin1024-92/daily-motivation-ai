@@ -9,6 +9,7 @@ on:
       - 'pubspec.yaml'
       - 'pubspec.lock'
       - 'analysis_options.yaml'
+      - 'l10n.yaml'
       - 'android/**'
       - '.github/workflows/flutter-ci.yml'
   pull_request:
@@ -19,9 +20,14 @@ on:
       - 'pubspec.yaml'
       - 'pubspec.lock'
       - 'analysis_options.yaml'
+      - 'l10n.yaml'
       - 'android/**'
       - '.github/workflows/flutter-ci.yml'
   workflow_dispatch:
+
+# The job only reads the repository; artifacts and the cache need nothing more.
+permissions:
+  contents: read
 
 jobs:
   build-and-test:
@@ -63,14 +69,33 @@ jobs:
           channel: 'stable'
           cache: true
 
+      # Fails if pubspec.lock no longer matches pubspec.yaml, so CI builds
+      # with exactly the package versions that are committed.
       - name: Install dependencies
-        run: flutter pub get
+        run: flutter pub get --enforce-lockfile
 
       - name: Code analysis
         run: flutter analyze
 
       - name: Run tests
-        run: flutter test
+        run: flutter test --coverage
+
+      # Share of hand-written lines the tests run. Generated files (the
+      # translations and the quote list) are left out. The floor sits a few
+      # points under the measured figure so a large untested addition fails
+      # here instead of going unnoticed; raise it as coverage grows.
+      - name: Check test coverage
+        run: |
+          awk -v floor=75 '
+            /^SF:/ { skip = ($0 ~ /lib\/l10n\/app_localizations/ || $0 ~ /lib\/data\/quotes_data\.dart/) }
+            /^LF:/ && !skip { split($0, a, ":"); found += a[2] }
+            /^LH:/ && !skip { split($0, a, ":"); hit += a[2] }
+            END {
+              if (found == 0) { print "::error::No coverage data in coverage/lcov.info."; exit 1 }
+              pct = 100 * hit / found
+              printf "Line coverage: %.1f%% (%d of %d lines), floor %d%%\n", pct, hit, found, floor
+              if (pct < floor) { print "::error::Test coverage is below the floor."; exit 1 }
+            }' coverage/lcov.info
 
       - name: Write signing config from secrets
         if: env.ANDROID_KEYSTORE_BASE64 != ''

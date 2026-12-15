@@ -31,8 +31,9 @@ jobs:
         with:
           sdk: stable
 
+      # Fails if pubspec.lock no longer matches pubspec.yaml.
       - name: Install dependencies
-        run: dart pub get
+        run: dart pub get --enforce-lockfile
 
       - name: Code analysis
         run: dart analyze
