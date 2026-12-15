@@ -6,6 +6,7 @@ import 'package:momentum/l10n/app_localizations.dart';
 import 'package:momentum/l10n/l10n_delegates.dart';
 import 'package:momentum/models/quote.dart';
 import 'package:momentum/providers/focus_provider.dart';
+import 'package:momentum/providers/habits_provider.dart';
 import 'package:momentum/providers/on_device_ai_provider.dart';
 import 'package:momentum/providers/pro_provider.dart';
 import 'package:momentum/screens/ai_chat_screen.dart';
@@ -60,6 +61,47 @@ void main() {
       final quote = quoteForDay(defaultQuotes, DateTime.now());
       expect(find.text(quote.text), findsOneWidget);
       expect(find.text('— ${quote.author}'), findsOneWidget);
+    });
+
+    testWidgets('the greeting moves on at noon while Home stays open',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      var now = DateTime(2026, 12, 14, 11, 59, 30);
+      await tester.pumpWidget(app(const HomeScreen(),
+          overrides: [habitsClockProvider.overrideWithValue(() => now)]));
+      await tester.pumpAndSettle();
+      expect(find.text('Good morning'), findsOneWidget);
+
+      now = DateTime(2026, 12, 14, 12, 0, 2);
+      await tester.pump(const Duration(seconds: 32));
+      expect(find.text('Good afternoon'), findsOneWidget);
+
+      // And again at 17:00, without anything else changing.
+      now = DateTime(2026, 12, 14, 17, 0, 2);
+      await tester.pump(const Duration(hours: 5));
+      expect(find.text('Good evening'), findsOneWidget);
+    });
+
+    testWidgets('back in the app the next day, Home shows the new day',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      var now = DateTime(2026, 12, 14, 21);
+      await tester.pumpWidget(app(const HomeScreen(),
+          overrides: [habitsClockProvider.overrideWithValue(() => now)]));
+      await tester.pumpAndSettle();
+      final monday = quoteForDay(defaultQuotes, now);
+      expect(find.text(monday.text), findsOneWidget);
+      expect(find.text('Good evening'), findsOneWidget);
+
+      now = DateTime(2026, 12, 15, 8);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+
+      final tuesday = quoteForDay(defaultQuotes, now);
+      expect(tuesday.text, isNot(monday.text));
+      expect(find.text(tuesday.text), findsOneWidget);
+      expect(find.text('Good morning'), findsOneWidget);
     });
 
     testWidgets('sharing sends the quote with the store link', (tester) async {

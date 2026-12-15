@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -26,6 +27,41 @@ class HomeScreen extends ConsumerStatefulWidget {
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   final _quoteCardKey = GlobalKey();
   bool _sharing = false;
+  late final AppLifecycleListener _lifecycle;
+  Timer? _nextDayPart;
+
+  @override
+  void initState() {
+    super.initState();
+    // The greeting, the quote and "today" follow the clock, and this screen
+    // can stay open for days. Look at the clock again when the app comes
+    // back, and when the next part of the day begins.
+    _lifecycle = AppLifecycleListener(onResume: _clockMoved);
+    _armNextDayPart();
+  }
+
+  void _clockMoved() {
+    if (!mounted) return;
+    setState(() {});
+    _armNextDayPart();
+  }
+
+  void _armNextDayPart() {
+    _nextDayPart?.cancel();
+    final now = ref.read(habitsClockProvider)();
+    // A second late rather than a moment early: a timer that fired just
+    // before the hour would find the greeting unchanged.
+    _nextDayPart = Timer(
+        nextDayPartStart(now).difference(now) + const Duration(seconds: 1),
+        _clockMoved);
+  }
+
+  @override
+  void dispose() {
+    _nextDayPart?.cancel();
+    _lifecycle.dispose();
+    super.dispose();
+  }
 
   /// The quote card as a PNG, or null if it could not be drawn.
   Future<Uint8List?> _captureQuoteCard() async {
@@ -64,7 +100,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final language = l10n.localeName;
-    final now = DateTime.now();
+    // The clock the habits are dated against, so that "today" means one
+    // thing on this screen.
+    final now = ref.watch(habitsClockProvider)();
     // Same quote as today's reminder notification.
     final quote = quoteForDay(defaultQuotes, now);
     final habits = ref.watch(habitsProvider);
