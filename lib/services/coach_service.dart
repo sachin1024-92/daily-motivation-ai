@@ -154,9 +154,73 @@ const _crisisPhrases = [
 ];
 
 /// True when [text] contains a phrase from the crisis list.
+///
+/// Both are compared in a folded form, so a phrase is still found when it is
+/// typed with extra spaces or a line break, with another kind of apostrophe,
+/// or in Hindi without the nukta, anusvara or chandrabindu (people often
+/// leave them out: नही for नहीं, खुद for ख़ुद).
 bool looksLikeCrisis(String text) {
-  final lower = text.toLowerCase().replaceAll('’', "'");
-  return _crisisPhrases.any(lower.contains);
+  final folded = _fold(text);
+  return _foldedCrisisPhrases.any(folded.contains);
+}
+
+final _foldedCrisisPhrases = _crisisPhrases.map(_fold).toSet().toList();
+
+/// Devanagari letters with a built-in nukta, and the plain letter each one
+/// is folded to. Keyboards produce either these or the letter followed by a
+/// separate nukta.
+const _nuktaLetters = {
+  0x0958: 0x0915, // क़ to क
+  0x0959: 0x0916, // ख़ to ख
+  0x095A: 0x0917, // ग़ to ग
+  0x095B: 0x091C, // ज़ to ज
+  0x095C: 0x0921, // ड़ to ड
+  0x095D: 0x0922, // ढ़ to ढ
+  0x095E: 0x092B, // फ़ to फ
+  0x095F: 0x092F, // य़ to य
+};
+
+/// Left out before matching: the Hindi nukta, chandrabindu and anusvara, and
+/// characters that take no space (zero-width space and joiners, soft hyphen).
+const _ignored = {
+  0x093C, 0x0901, 0x0902, 0x00AD, 0x200B, 0x200C, 0x200D, 0x2060, 0xFEFF, //
+};
+
+/// Every apostrophe-like mark a keyboard may put in "don't".
+const _apostrophes = {0x2019, 0x2018, 0x0060, 0x00B4, 0x02BC, 0xFF07};
+
+bool _isSpace(int rune) =>
+    rune == 0x20 ||
+    (rune >= 0x09 && rune <= 0x0D) ||
+    rune == 0x85 ||
+    rune == 0xA0 ||
+    rune == 0x1680 ||
+    (rune >= 0x2000 && rune <= 0x200A) ||
+    rune == 0x2028 ||
+    rune == 0x2029 ||
+    rune == 0x202F ||
+    rune == 0x205F ||
+    rune == 0x3000;
+
+/// [text] in lower case with one plain space between words, plain
+/// apostrophes, and without the marks in [_ignored].
+String _fold(String text) {
+  final out = StringBuffer();
+  var spaceDue = false;
+  for (final rune in text.toLowerCase().runes) {
+    if (_isSpace(rune)) {
+      spaceDue = out.isNotEmpty;
+      continue;
+    }
+    if (_ignored.contains(rune)) continue;
+    if (spaceDue) {
+      out.write(' ');
+      spaceDue = false;
+    }
+    out.writeCharCode(
+        _apostrophes.contains(rune) ? 0x27 : _nuktaLetters[rune] ?? rune);
+  }
+  return out.toString();
 }
 
 class CoachReply {
@@ -314,7 +378,6 @@ class CoachService {
   }
 }
 
-/// The text of the last thing the user said in [conversation], or ''.
 /// Whether [turn] may be given to a model as part of the conversation:
 /// what the person wrote and what a model answered, but not built-in notes
 /// and not a message that was answered with the support message.
@@ -323,6 +386,7 @@ bool isContextTurn(ChatTurn turn) =>
     turn.text.trim().isNotEmpty &&
     !(turn.fromUser && looksLikeCrisis(turn.text));
 
+/// The text of the last thing the user said in [conversation], or ''.
 String lastUserText(List<ChatTurn> conversation) => conversation
     .lastWhere((t) => t.fromUser,
         orElse: () => const ChatTurn(fromUser: true, text: ''))
