@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 class Habit {
   final String id;
   final String title;
@@ -54,6 +56,46 @@ class Habit {
         completedToday: json['completedToday'] ?? false,
         lastCompleted: json['lastCompleted'],
       );
+
+  /// Reads one saved habit, putting up with what can be repaired: an id
+  /// saved as a number, a missing or wrongly typed detail. Null if [json]
+  /// has no usable id and title, so the caller can leave it out.
+  static Habit? tryFromJson(Object? json) {
+    if (json is! Map) return null;
+    final id = json['id'];
+    final title = json['title'];
+    if ((id is! String && id is! num) || title is! String) return null;
+    final description = json['description'];
+    final streak = json['streak'];
+    final lastCompleted = json['lastCompleted'];
+    return Habit(
+      id: '$id',
+      title: title,
+      description: description is String ? description : '',
+      streak: streak is num && streak > 0 ? streak.toInt() : 0,
+      completedToday: json['completedToday'] == true,
+      lastCompleted: lastCompleted is String ? lastCompleted : null,
+    );
+  }
+}
+
+/// The habits in a saved list, and how many of its entries could not be
+/// read. One damaged entry does not take the others with it. Null if [json]
+/// is not a list at all.
+({List<Habit> habits, int unreadable})? decodeSavedHabits(String json) {
+  final Object? decoded;
+  try {
+    decoded = jsonDecode(json);
+  } on FormatException {
+    return null;
+  }
+  if (decoded is! List) return null;
+  final habits = <Habit>[];
+  for (final entry in decoded) {
+    final habit = Habit.tryFromJson(entry);
+    if (habit != null) habits.add(habit);
+  }
+  return (habits: habits, unreadable: decoded.length - habits.length);
 }
 
 /// `yyyy-MM-dd` key for a calendar day.

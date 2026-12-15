@@ -141,6 +141,64 @@ void main() {
     });
   });
 
+  group('saved habits that are damaged', () {
+    test('one unreadable habit does not cost the others', () async {
+      SharedPreferences.setMockInitialValues({
+        'habits': '[{"id":"1","title":"Read","description":"","streak":3,'
+            '"completedToday":true,"lastCompleted":"2026-12-14"},'
+            '{"id":"2","streak":9},'
+            '"not a habit",'
+            '{"id":3,"title":"Walk","streak":2.0,"completedToday":"yes"}]',
+      });
+      final container = containerAt(() => now);
+      await container.read(habitsProvider.notifier).ready;
+
+      final habits = container.read(habitsProvider);
+      expect(habits.map((h) => h.title), ['Read', 'Walk']);
+      expect(habits.first.streak, 3);
+      expect(habits.first.completedToday, isTrue);
+      // What could be repaired was: a number as the id, a streak saved as
+      // 2.0, and a tick that is not true or false.
+      expect(habits.last.id, '3');
+      expect(habits.last.completedToday, isFalse);
+    });
+
+    test('what could not be read is kept aside, not overwritten', () async {
+      const damaged = '[{"id":"1","title":"Read"},{"id":"2","streak":9}]';
+      SharedPreferences.setMockInitialValues({'habits': damaged});
+      final container = containerAt(() => now);
+      await container.read(habitsProvider.notifier).ready;
+
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('habitsUnreadable'), damaged);
+      expect((await saved()).map((h) => h.title), ['Read']);
+    });
+
+    test('habits that cannot be read at all give the starter habits, '
+        'and are kept aside', () async {
+      for (final unreadable in ['{"not":"a list"}', 'not json', '[1,2]']) {
+        SharedPreferences.setMockInitialValues({'habits': unreadable});
+        final container = containerAt(() => now);
+        await container.read(habitsProvider.notifier).ready;
+
+        expect(container.read(habitsProvider), hasLength(3),
+            reason: unreadable);
+        final prefs = await SharedPreferences.getInstance();
+        expect(prefs.getString('habitsUnreadable'), unreadable);
+      }
+    });
+
+    test('an emptied list stays empty and nothing is kept aside', () async {
+      SharedPreferences.setMockInitialValues({'habits': '[]'});
+      final container = containerAt(() => now);
+      await container.read(habitsProvider.notifier).ready;
+
+      expect(container.read(habitsProvider), isEmpty);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.containsKey('habitsUnreadable'), isFalse);
+    });
+  });
+
   group('changes', () {
     test('a habit added while saved habits are still loading is kept with them',
         () async {

@@ -57,6 +57,9 @@ class HabitsNotifier extends StateNotifier<List<Habit>> {
     ready = _loadHabits();
   }
 
+  /// Where saved habits go when some or all of them cannot be read.
+  static const _unreadableKey = 'habitsUnreadable';
+
   final DateTime Function() _clock;
   bool _loaded = false;
 
@@ -71,16 +74,21 @@ class HabitsNotifier extends StateNotifier<List<Habit>> {
       List<Habit>? saved;
       if (habitsJson != null) {
         // Saved data that cannot be read must not crash the app on every
-        // launch.
-        try {
-          final List decoded = jsonDecode(habitsJson);
+        // launch, and one damaged habit must not cost the others.
+        final decoded = decodeSavedHabits(habitsJson);
+        final unreadable = decoded == null || decoded.unreadable > 0;
+        if (unreadable) {
+          // The next save writes only what could be read. What was there is
+          // kept aside, so nothing the user entered is destroyed by it.
+          await prefs.setString(_unreadableKey, habitsJson);
+          debugPrint('Some saved habits could not be read; '
+              'a copy is kept under "$_unreadableKey".');
+        }
+        if (decoded != null && (decoded.habits.isNotEmpty || !unreadable)) {
           final today = _clock();
-          saved = decoded
-              .map((e) => rolloverHabit(
-                  Habit.fromJson(Map<String, dynamic>.from(e as Map)), today))
-              .toList();
-        } catch (_) {
-          saved = null;
+          saved = [
+            for (final habit in decoded.habits) rolloverHabit(habit, today),
+          ];
         }
       }
       if (!mounted) return;
