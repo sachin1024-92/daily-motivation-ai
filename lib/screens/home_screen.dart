@@ -69,6 +69,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final quote = quoteForDay(defaultQuotes, now);
     final habits = ref.watch(habitsProvider);
     final focus = ref.watch(focusProvider);
+    final dark = showsDark(
+        ref.watch(themeProvider), MediaQuery.platformBrightnessOf(context));
 
     final done = habits.where((h) => h.completedToday).length;
     final bestStreak = habits.fold(0, (m, h) => h.streak > m ? h.streak : m);
@@ -86,7 +88,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           IconButton(
             icon: const Icon(Icons.dark_mode),
             tooltip: l10n.settingsDarkMode,
-            onPressed: () => ref.read(themeProvider.notifier).toggleTheme(),
+            // To the opposite of what is on screen now.
+            onPressed: () =>
+                ref.read(themeProvider.notifier).setDarkMode(!dark),
           ),
           IconButton(
             icon: const Icon(Icons.settings),

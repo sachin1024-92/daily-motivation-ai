@@ -147,8 +147,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           SwitchListTile(
             secondary: const Icon(Icons.dark_mode),
             title: Text(l10n.settingsDarkMode),
-            value: themeMode == ThemeMode.dark,
-            onChanged: (_) => ref.read(themeProvider.notifier).toggleTheme(),
+            // On when the screen is dark, whether by choice or because
+            // the phone is.
+            value: showsDark(
+                themeMode, MediaQuery.platformBrightnessOf(context)),
+            onChanged: (dark) =>
+                ref.read(themeProvider.notifier).setDarkMode(dark),
           ),
           ListTile(
             leading: const Icon(Icons.language),

@@ -277,6 +277,64 @@ void main() {
     expect(prefs.getBool('isDarkMode'), isTrue);
   });
 
+  group('on a phone set to dark', () {
+    void darkPhone(WidgetTester tester) {
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    }
+
+    ThemeMode? themeMode(WidgetTester tester) =>
+        tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode;
+
+    testWidgets('the app is dark until the user chooses otherwise',
+        (tester) async {
+      darkPhone(tester);
+      await openSettings(tester, FakeReminderScheduler());
+
+      expect(themeMode(tester), ThemeMode.system);
+      expect(Theme.of(tester.element(find.text('Dark mode'))).brightness,
+          Brightness.dark);
+      expect(isOn(tester, 'Dark mode'), isTrue);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.containsKey('isDarkMode'), isFalse);
+    });
+
+    testWidgets('turning the switch off chooses light', (tester) async {
+      darkPhone(tester);
+      await openSettings(tester, FakeReminderScheduler());
+
+      await tester.tap(switchTile('Dark mode'));
+      await tester.pumpAndSettle();
+
+      expect(isOn(tester, 'Dark mode'), isFalse);
+      expect(themeMode(tester), ThemeMode.light);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getBool('isDarkMode'), isFalse);
+    });
+
+    testWidgets('the shortcut on Home switches from what is on screen',
+        (tester) async {
+      darkPhone(tester);
+      SharedPreferences.setMockInitialValues({});
+      await tester.pumpWidget(const ProviderScope(child: MomentumApp()));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Dark mode'));
+      await tester.pumpAndSettle();
+
+      expect(themeMode(tester), ThemeMode.light);
+    });
+
+    testWidgets('a saved choice of light is kept', (tester) async {
+      darkPhone(tester);
+      await openSettings(tester, FakeReminderScheduler(),
+          saved: {'isDarkMode': false});
+
+      expect(themeMode(tester), ThemeMode.light);
+      expect(isOn(tester, 'Dark mode'), isFalse);
+    });
+  });
+
   group('About', () {
     late List<Uri> opened;
     late bool browserOpens;
