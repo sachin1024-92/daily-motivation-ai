@@ -211,6 +211,39 @@ void main() {
       expect(find.text('Sessions today: 0'), findsOneWidget);
     });
 
+    testWidgets('"Sessions today" starts again on return the next morning',
+        (tester) async {
+      SharedPreferences.setMockInitialValues(
+          {'focusDoneDay': '2026-12-12', 'focusDoneCount': 3});
+      var now = DateTime(2026, 12, 12, 22);
+      await tester.pumpWidget(app(const FocusScreen(),
+          overrides: [focusClockProvider.overrideWithValue(() => now)]));
+      await tester.pumpAndSettle();
+      expect(find.text('Sessions today: 3'), findsOneWidget);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      now = DateTime(2026, 12, 13, 8);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+
+      expect(find.text('Sessions today: 0'), findsOneWidget);
+    });
+
+    testWidgets('"Sessions today" starts again at midnight on an open screen',
+        (tester) async {
+      SharedPreferences.setMockInitialValues(
+          {'focusDoneDay': '2026-12-12', 'focusDoneCount': 3});
+      var now = DateTime(2026, 12, 12, 23, 59, 30);
+      await tester.pumpWidget(app(const FocusScreen(),
+          overrides: [focusClockProvider.overrideWithValue(() => now)]));
+      await tester.pumpAndSettle();
+      expect(find.text('Sessions today: 3'), findsOneWidget);
+
+      now = DateTime(2026, 12, 13, 0, 0, 2);
+      await tester.pump(const Duration(seconds: 32));
+      expect(find.text('Sessions today: 0'), findsOneWidget);
+    });
+
     testWidgets('a session that ran out while the phone slept is counted '
         'on return', (tester) async {
       SharedPreferences.setMockInitialValues({});

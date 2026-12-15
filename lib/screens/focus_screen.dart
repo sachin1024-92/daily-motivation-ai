@@ -16,6 +16,34 @@ class FocusScreen extends ConsumerStatefulWidget {
 
 class _FocusScreenState extends ConsumerState<FocusScreen> {
   Timer? _repaint;
+  Timer? _atMidnight;
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    // "Sessions today" is worked out when the screen is drawn, so draw it
+    // again when the day may have changed: on return to the app, and at
+    // midnight while it stays open.
+    _lifecycle = AppLifecycleListener(onResume: _dayMayHaveChanged);
+    _armMidnight();
+  }
+
+  void _dayMayHaveChanged() {
+    if (!mounted) return;
+    setState(() {});
+    _armMidnight();
+  }
+
+  void _armMidnight() {
+    _atMidnight?.cancel();
+    final now = ref.read(focusClockProvider)();
+    final tomorrow = DateTime(now.year, now.month, now.day + 1);
+    // A second late, so the new day has certainly begun.
+    _atMidnight = Timer(
+        tomorrow.difference(now) + const Duration(seconds: 1),
+        _dayMayHaveChanged);
+  }
 
   /// Redraws once a second, only while a session is counting down.
   void _syncRepaint(bool running) {
@@ -47,6 +75,8 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
 
   @override
   void dispose() {
+    _lifecycle.dispose();
+    _atMidnight?.cancel();
     _repaint?.cancel();
     super.dispose();
   }
