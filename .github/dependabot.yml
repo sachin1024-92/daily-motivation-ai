@@ -1,0 +1,46 @@
+# Dependency updates, as one grouped pull request per area each week.
+# Minor and patch releases are grouped; a new major version gets its own
+# pull request, because it usually needs code changes. Every pull request
+# runs the same CI as any other change.
+#
+# GitHub reads this file from the default branch only.
+version: 2
+updates:
+  # The app.
+  - package-ecosystem: pub
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      app-packages:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  # The coach server.
+  - package-ecosystem: pub
+    directory: /server
+    schedule:
+      interval: weekly
+    groups:
+      server-packages:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  # Libraries and build plugins of the Android project.
+  - package-ecosystem: gradle
+    directory: /android
+    schedule:
+      interval: weekly
+    groups:
+      android-build:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  # Actions used by the workflows in .github/workflows.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
