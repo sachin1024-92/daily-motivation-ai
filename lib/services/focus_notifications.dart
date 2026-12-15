@@ -22,6 +22,12 @@ class FocusNotificationText {
 abstract class FocusNotifications {
   Future<void> showRunning(DateTime endsAt, FocusNotificationText text);
 
+  /// Shows "session complete" now for the session that ended at [endsAt],
+  /// in place of the countdown. Used when the app itself sees the end; the
+  /// alarm set by [showRunning] covers the times it does not, and the two
+  /// never both announce the same session.
+  Future<void> showDone(DateTime endsAt, FocusNotificationText text);
+
   /// Removes the countdown and the pending "complete" notification.
   Future<void> cancel();
 }
@@ -31,6 +37,9 @@ class NoFocusNotifications implements FocusNotifications {
 
   @override
   Future<void> showRunning(DateTime endsAt, FocusNotificationText text) async {}
+
+  @override
+  Future<void> showDone(DateTime endsAt, FocusNotificationText text) async {}
 
   @override
   Future<void> cancel() async {}
@@ -55,6 +64,19 @@ class ChannelFocusNotifications implements FocusNotifications {
       });
     } catch (e) {
       debugPrint('Focus notification failed: $e');
+    }
+  }
+
+  @override
+  Future<void> showDone(DateTime endsAt, FocusNotificationText text) async {
+    try {
+      await _channel.invokeMethod<void>('done', {
+        'endsAtMillis': endsAt.millisecondsSinceEpoch,
+        'doneTitle': text.doneTitle,
+        'doneText': text.doneText,
+      });
+    } catch (e) {
+      debugPrint('Focus completion notification failed: $e');
     }
   }
 

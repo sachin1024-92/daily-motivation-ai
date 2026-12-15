@@ -235,14 +235,24 @@ class FocusNotifier extends StateNotifier<FocusState> {
     final end = endsAt;
     final left = end.difference(now);
     if (left <= Duration.zero) {
-      _complete(end);
+      // Found out late, with the app in front of the person: nothing to
+      // announce, and an alarm still waiting would only ring later.
+      if (_complete(end)) unawaited(notifications.cancel());
     } else {
-      _timer = Timer(left, () => _complete(end));
+      _timer = Timer(left, () {
+        // The app saw the end itself: say so now, not when the alarm does.
+        final text = _text;
+        if (_complete(end) && text != null) {
+          unawaited(notifications.showDone(end, text));
+        }
+      });
     }
   }
 
-  void _complete(DateTime endedAt) {
-    if (!mounted || state.endsAt != endedAt) return;
+  /// Counts the session that ended at [endedAt]. False if that session is
+  /// no longer the one under way.
+  bool _complete(DateTime endedAt) {
+    if (!mounted || state.endsAt != endedAt) return false;
     // Counted on the day the session ended.
     final day = dayKey(endedAt);
     state = state.copyWith(
@@ -252,6 +262,7 @@ class FocusNotifier extends StateNotifier<FocusState> {
       justCompleted: true,
     );
     _save();
+    return true;
   }
 
   /// No session has more time left than its length, whatever the phone's
@@ -297,7 +308,7 @@ class FocusNotifier extends StateNotifier<FocusState> {
     _timer?.cancel();
     final left = endsAt.difference(_clock());
     if (left <= Duration.zero) {
-      _complete(endsAt);
+      if (_complete(endsAt)) await notifications.cancel();
       return;
     }
     state = FocusState(

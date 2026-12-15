@@ -94,12 +94,22 @@ class FakeShareService implements ShareService {
 class FakeFocusNotifications implements FocusNotifications {
   final shown = <DateTime>[];
   final texts = <FocusNotificationText>[];
+
+  /// The sessions announced as complete, by their end time.
+  final done = <DateTime>[];
+  final doneTexts = <FocusNotificationText>[];
   int cancels = 0;
 
   @override
   Future<void> showRunning(DateTime endsAt, FocusNotificationText text) async {
     shown.add(endsAt);
     texts.add(text);
+  }
+
+  @override
+  Future<void> showDone(DateTime endsAt, FocusNotificationText text) async {
+    done.add(endsAt);
+    doneTexts.add(text);
   }
 
   @override

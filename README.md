@@ -26,7 +26,10 @@ and settings on your phone.
 - **Focus timer.** 15, 25 or 50 minutes, with pause and reset. A session is
   stored as the moment it ends, so it survives leaving or restarting the app.
   While it runs, an ongoing notification counts down; on Android 16 it asks
-  to be a Live Update (lock screen and status bar chip).
+  to be a Live Update (lock screen and status bar chip). When the time is up
+  a second notification says so: at once if the app is awake, otherwise from
+  an alarm, which Android 12 and later may deliver late on a sleeping phone
+  (see "Still missing" in `docs/PLAY_STORE.md`).
 - **AI coach.** A short chat about motivation, habits and focus, answered by
   whichever of these is available, and labelled as such:
   - *On-device AI*: Gemini Nano through ML Kit's Prompt API, on phones that

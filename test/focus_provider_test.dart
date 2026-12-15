@@ -156,7 +156,51 @@ void main() {
     expect(focus.state.isRunning, isFalse);
     expect(focus.state.justCompleted, isTrue);
     expect(focus.state.completedOn(now), 1);
+    // The person is looking at the app: no announcement now, and none from
+    // an alarm that has not rung yet.
+    expect(notifications.done, isEmpty);
+    expect(notifications.cancels, 1);
     focus.dispose();
+  });
+
+  test('the end is announced at once when the timer fires in the app', () {
+    fakeAsync((async) {
+      final notifications = FakeFocusNotifications();
+      final focus = FocusNotifier(
+          clock: () => start.add(async.elapsed), notifications: notifications);
+      async.flushMicrotasks();
+      focus.start(text);
+      async.flushMicrotasks();
+
+      async.elapse(const Duration(minutes: 25));
+
+      expect(notifications.done.single,
+          start.add(const Duration(minutes: 25)));
+      expect(notifications.doneTexts.single.doneTitle, 'Done');
+      expect(notifications.cancels, 0);
+      focus.dispose();
+    });
+  });
+
+  test('a session that was reset or paused is not announced', () {
+    fakeAsync((async) {
+      final notifications = FakeFocusNotifications();
+      final focus = FocusNotifier(
+          clock: () => start.add(async.elapsed), notifications: notifications);
+      async.flushMicrotasks();
+      focus.start(text);
+      async.elapse(const Duration(minutes: 5));
+      focus.pause();
+      async.elapse(const Duration(hours: 1));
+      focus.start(text);
+      async.elapse(const Duration(minutes: 5));
+      focus.reset();
+      async.elapse(const Duration(hours: 1));
+
+      expect(notifications.done, isEmpty);
+      expect(focus.state.completedOn(start), 0);
+      focus.dispose();
+    });
   });
 
   test('reset after the end has passed still counts the session', () async {

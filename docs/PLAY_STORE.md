@@ -197,6 +197,16 @@ plan. Options while the code repo stays private:
   and the widget have not been exercised on a device. Do this in internal
   testing before the closed test.
 - **Server-side purchase checks** for Momentum Pro (see README, Monetization).
+- **An on-time "session complete" alert on a sleeping phone, Android 12 and
+  later.** There the alert comes from an inexact alarm, which Android may
+  deliver late (within an hour, by its documentation). The focus timer
+  already sets an exact alarm wherever the system allows one, so the only
+  change needed is to declare the permission in `AndroidManifest.xml`:
+  `USE_EXACT_ALARM`, with `SCHEDULE_EXACT_ALARM` limited by
+  `android:maxSdkVersion="32"` for Android 12. Google Play only accepts
+  `USE_EXACT_ALARM` from apps whose core function is an alarm, a timer or a
+  calendar, and asks for a declaration in Play Console, so check its current
+  policy and decide whether Momentum qualifies before adding it.
 - **Free trials and introductory prices.** Not shown by the app; see
   "Earning money".
 - **Screenshots from a phone** (optional). The ones in

@@ -299,6 +299,7 @@ void main() {
 
       expect(find.text('Sessions today: 1'), findsOneWidget);
       expect(find.text('Start 25 min'), findsOneWidget);
+      expect(notifications.done, isEmpty);
     });
 
     testWidgets('a second tap on Start while the permission question is open '
