@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:momentum/main.dart';
+import 'package:momentum/screens/ai_chat_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   testWidgets('App starts and shows navigation', (WidgetTester tester) async {
@@ -20,5 +22,46 @@ void main() {
     expect(find.text('Habits'), findsOneWidget);
     expect(find.text('Focus'), findsOneWidget);
     expect(find.text('AI Chat'), findsOneWidget);
+  });
+
+  testWidgets('a chat is still there after a visit to another tab',
+      (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const ProviderScope(child: MomentumApp()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('AI Chat'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'help with my habit');
+    await tester.tap(find.byIcon(Icons.send_rounded));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'half a thought');
+    expect(find.text('help with my habit'), findsOneWidget);
+
+    await tester.tap(find.text('Habits'));
+    await tester.pumpAndSettle();
+    // Only the tab in front is on screen.
+    expect(find.text('help with my habit'), findsNothing);
+
+    await tester.tap(find.text('AI Chat'));
+    await tester.pumpAndSettle();
+    expect(find.text('help with my habit'), findsOneWidget);
+    expect(find.textContaining('Amazing work on your habits'), findsOneWidget);
+    expect(find.text('half a thought'), findsOneWidget);
+  });
+
+  testWidgets('a tab is not built until it is first opened',
+      (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const ProviderScope(child: MomentumApp()));
+    await tester.pumpAndSettle();
+    expect(find.byType(AIChatScreen, skipOffstage: false), findsNothing);
+
+    await tester.tap(find.text('AI Chat'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AIChatScreen, skipOffstage: false), findsOneWidget);
+    expect(find.byType(AIChatScreen), findsNothing);
   });
 }
