@@ -68,6 +68,7 @@ String _previousDayKey(DateTime date) =>
 
 /// Brings a stored habit up to date for [today]:
 /// yesterday's tick is cleared, and the streak resets if a day was missed.
+/// Returns [habit] itself when nothing changes.
 Habit rolloverHabit(Habit habit, DateTime today) {
   final last = habit.lastCompleted;
   if (last == null) {
@@ -76,8 +77,9 @@ Habit rolloverHabit(Habit habit, DateTime today) {
   }
   if (last == dayKey(today)) return habit;
   if (last == _previousDayKey(today)) {
-    return habit.copyWith(completedToday: false);
+    return habit.completedToday ? habit.copyWith(completedToday: false) : habit;
   }
+  if (!habit.completedToday && habit.streak == 0) return habit;
   return habit.copyWith(completedToday: false, streak: 0);
 }
 

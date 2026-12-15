@@ -7,6 +7,7 @@ import 'package:momentum/l10n/app_localizations.dart';
 import 'package:momentum/l10n/l10n_delegates.dart';
 import 'package:momentum/providers/ads_provider.dart';
 import 'package:momentum/providers/focus_provider.dart';
+import 'package:momentum/providers/habits_provider.dart';
 import 'package:momentum/providers/locale_provider.dart';
 import 'package:momentum/providers/on_device_ai_provider.dart';
 import 'package:momentum/providers/pro_provider.dart';
@@ -72,6 +73,8 @@ class MomentumApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeProvider);
+    // Starts a new day for the habits at midnight and on return to the app.
+    ref.watch(habitsDaySyncProvider);
     // Keeps scheduled reminders in step with settings and habits.
     ref.watch(reminderSyncProvider);
     // Keeps the home screen widget in step with habits.

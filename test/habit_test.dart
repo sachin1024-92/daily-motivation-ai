@@ -43,6 +43,15 @@ void main() {
     final reloaded = rolloverHabit(done, monday);
     expect(reloaded.completedToday, isTrue);
     expect(reloaded.streak, 1);
+    expect(identical(reloaded, done), isTrue);
+  });
+
+  test('a habit already up to date is handed back as it is', () {
+    final next = rolloverHabit(toggleHabitFor(base, monday), tuesday);
+    expect(identical(rolloverHabit(next, tuesday), next), isTrue);
+    final missed = rolloverHabit(toggleHabitFor(base, monday), thursday);
+    expect(identical(rolloverHabit(missed, thursday), missed), isTrue);
+    expect(identical(rolloverHabit(base, monday), base), isTrue);
   });
 
   test('unticking today after a longer streak keeps yesterday', () {

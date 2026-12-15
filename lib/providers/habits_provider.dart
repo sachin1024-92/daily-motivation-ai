@@ -1,57 +1,115 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'dart:convert';
 import 'package:momentum/l10n/l10n_text.dart';
 import 'package:momentum/models/habit.dart';
 import 'package:momentum/providers/locale_provider.dart';
 
+/// The clock habits are dated against; overridable in tests.
+final habitsClockProvider = Provider<DateTime Function()>((ref) {
+  return DateTime.now;
+});
+
 final habitsProvider = StateNotifierProvider<HabitsNotifier, List<Habit>>((ref) {
-  return HabitsNotifier();
+  return HabitsNotifier(clock: ref.watch(habitsClockProvider));
+});
+
+const _afterTheHour = Duration(seconds: 1);
+
+/// Starts a new day for the habits when the date changes while the app is
+/// running: at midnight, and when the app comes back to the foreground.
+/// Without it, yesterday's ticks stay on screen until the app is restarted.
+final habitsDaySyncProvider = Provider<void>((ref) {
+  final notifier = ref.watch(habitsProvider.notifier);
+  final clock = ref.watch(habitsClockProvider);
+  Timer? atMidnight;
+  void arm() {
+    atMidnight?.cancel();
+    final now = clock();
+    final tomorrow = DateTime(now.year, now.month, now.day + 1);
+    // A second late rather than a moment early: a timer that fired just
+    // before midnight would find the day unchanged.
+    atMidnight = Timer(tomorrow.difference(now) + _afterTheHour, () {
+      notifier.rollover();
+      arm();
+    });
+  }
+
+  // Timers may not fire in the background; catch up on return.
+  final lifecycle = AppLifecycleListener(onResume: () {
+    notifier.rollover();
+    arm();
+  });
+  arm();
+  ref.onDispose(() {
+    atMidnight?.cancel();
+    lifecycle.dispose();
+  });
 });
 
 class HabitsNotifier extends StateNotifier<List<Habit>> {
-  HabitsNotifier() : super([]) {
-    _loadHabits();
+  HabitsNotifier({DateTime Function()? clock})
+      : _clock = clock ?? DateTime.now,
+        super([]) {
+    ready = _loadHabits();
   }
 
+  final DateTime Function() _clock;
+  bool _loaded = false;
+
+  /// Completes once the saved habits have been read. A change made before
+  /// then waits for it, so the load cannot overwrite the change.
+  late final Future<void> ready;
+
   Future<void> _loadHabits() async {
-    final prefs = await SharedPreferences.getInstance();
-    final habitsJson = prefs.getString('habits');
-    List<Habit>? saved;
-    if (habitsJson != null) {
-      // Saved data that cannot be read must not crash the app on every launch.
-      try {
-        final List decoded = jsonDecode(habitsJson);
-        final today = DateTime.now();
-        saved = decoded
-            .map((e) => rolloverHabit(
-                Habit.fromJson(Map<String, dynamic>.from(e as Map)), today))
-            .toList();
-      } catch (_) {
-        saved = null;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final habitsJson = prefs.getString('habits');
+      List<Habit>? saved;
+      if (habitsJson != null) {
+        // Saved data that cannot be read must not crash the app on every
+        // launch.
+        try {
+          final List decoded = jsonDecode(habitsJson);
+          final today = _clock();
+          saved = decoded
+              .map((e) => rolloverHabit(
+                  Habit.fromJson(Map<String, dynamic>.from(e as Map)), today))
+              .toList();
+        } catch (_) {
+          saved = null;
+        }
       }
-    }
-    if (saved != null) {
-      state = saved;
+      if (!mounted) return;
+      if (saved != null) {
+        state = saved;
+      } else {
+        // Starter habits, in the language the app opens in.
+        final l10n = messagesFor(languageFor(languageSettingFrom(prefs)));
+        state = [
+          Habit(
+              id: '1',
+              title: l10n.defaultHabit1Title,
+              description: l10n.defaultHabit1Description),
+          Habit(
+              id: '2',
+              title: l10n.defaultHabit2Title,
+              description: l10n.defaultHabit2Description),
+          Habit(
+              id: '3',
+              title: l10n.defaultHabit3Title,
+              description: l10n.defaultHabit3Description),
+        ];
+      }
       await _saveHabits();
-    } else {
-      // Starter habits, in the language the app opens in.
-      final l10n = messagesFor(languageFor(languageSettingFrom(prefs)));
-      state = [
-        Habit(
-            id: '1',
-            title: l10n.defaultHabit1Title,
-            description: l10n.defaultHabit1Description),
-        Habit(
-            id: '2',
-            title: l10n.defaultHabit2Title,
-            description: l10n.defaultHabit2Description),
-        Habit(
-            id: '3',
-            title: l10n.defaultHabit3Title,
-            description: l10n.defaultHabit3Description),
-      ];
-      await _saveHabits();
+    } catch (e) {
+      // Without storage the app still runs; habits last until it is closed.
+      debugPrint('Could not load habits: $e');
+    } finally {
+      _loaded = true;
     }
   }
 
@@ -61,23 +119,56 @@ class HabitsNotifier extends StateNotifier<List<Habit>> {
     await prefs.setString('habits', jsonEncode(jsonList));
   }
 
+  /// Starts a new day if the date has moved on since the habits were last
+  /// brought up to date: ticks from an earlier day are cleared, and a streak
+  /// that missed a day ends. Does nothing while the day is the same.
+  Future<void> rollover() async {
+    if (!_loaded) await ready;
+    if (!mounted) return;
+    final today = _clock();
+    final current = [for (final habit in state) rolloverHabit(habit, today)];
+    var changed = false;
+    for (var i = 0; i < current.length; i++) {
+      if (!identical(current[i], state[i])) changed = true;
+    }
+    if (!changed) return;
+    state = current;
+    await _saveHabits();
+  }
+
   Future<void> toggleHabit(String id) async {
-    final today = DateTime.now();
+    if (!_loaded) await ready;
+    if (!mounted) return;
+    final today = _clock();
     state = [
       for (final habit in state)
-        if (habit.id == id) toggleHabitFor(habit, today) else habit,
+        // Brought up to today first: a tick left over from yesterday must
+        // count as "not done yet", not turn this tap into an untick.
+        if (habit.id == id)
+          toggleHabitFor(rolloverHabit(habit, today), today)
+        else
+          rolloverHabit(habit, today),
     ];
     await _saveHabits();
   }
 
   Future<void> removeHabit(String id) async {
+    if (!_loaded) await ready;
+    if (!mounted) return;
     state = state.where((habit) => habit.id != id).toList();
     await _saveHabits();
   }
 
   Future<void> addHabit(String title, String description) async {
+    if (!_loaded) await ready;
+    if (!mounted) return;
+    // The time of creation, moved on if another habit already has that id.
+    var id = _clock().millisecondsSinceEpoch;
+    while (state.any((habit) => habit.id == '$id')) {
+      id++;
+    }
     final newHabit = Habit(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      id: '$id',
       title: title,
       description: description,
     );
