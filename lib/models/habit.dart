@@ -66,6 +66,9 @@ String dayKey(DateTime date) {
 String _previousDayKey(DateTime date) =>
     dayKey(DateTime(date.year, date.month, date.day - 1));
 
+String _nextDayKey(DateTime date) =>
+    dayKey(DateTime(date.year, date.month, date.day + 1));
+
 /// Brings a stored habit up to date for [today]:
 /// yesterday's tick is cleared, and the streak resets if a day was missed.
 /// Returns [habit] itself when nothing changes.
@@ -75,7 +78,9 @@ Habit rolloverHabit(Habit habit, DateTime today) {
     // Data saved before dates were tracked: keep the streak, start a new day.
     return habit.completedToday ? habit.copyWith(completedToday: false) : habit;
   }
-  if (last == dayKey(today)) return habit;
+  // Ticked today, or "tomorrow": the phone's date went back a day, as it
+  // does after a flight west. No day was missed, so nothing changes.
+  if (last == dayKey(today) || last == _nextDayKey(today)) return habit;
   if (last == _previousDayKey(today)) {
     return habit.completedToday ? habit.copyWith(completedToday: false) : habit;
   }
