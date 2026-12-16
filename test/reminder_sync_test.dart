@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -143,6 +144,31 @@ void main() {
       expect(quotes, hasLength(14));
       expect(scheduler.scheduled.where((r) => r.kind == ReminderKind.habit),
           isEmpty);
+    });
+
+    test('waits for the saved habits before planning', () async {
+      // 21:00, with the one habit still open. A saved entry that cannot be
+      // read makes reading the habits take longer than reading the settings.
+      now = DateTime(now.year, now.month, now.day, 21);
+      SharedPreferences.setMockInitialValues({
+        'reminderHabitEnabled': true,
+        'habits': jsonEncode([
+          {
+            'id': '1',
+            'title': 'Read',
+            'streak': 5,
+            'lastCompleted': dayKey(now.subtract(const Duration(days: 1))),
+          },
+          'not a habit',
+        ]),
+      });
+      container.read(reminderSyncProvider);
+      await pumpEventQueue();
+
+      // One plan, made with the habit in it.
+      expect(scheduler.reschedules, hasLength(1));
+      expect(scheduler.scheduled.first.body,
+          '1 habit left today — tonight is a good night to start a streak');
     });
 
     test('with reminders off nothing is scheduled', () async {

@@ -24,8 +24,8 @@ final reminderClockProvider = Provider<DateTime Function()>((ref) {
 });
 
 /// Keeps scheduled reminders in step with the settings and habits: re-plans
-/// once settings have loaded, whenever settings or habits change, and when
-/// the app comes back to the foreground (so the rolling window moves on).
+/// once both have loaded, whenever settings or habits change, and when the
+/// app comes back to the foreground (so the rolling window moves on).
 final reminderSyncProvider = Provider<ReminderSync>((ref) {
   final sync = ReminderSync(
     scheduler: ref.watch(reminderSchedulerProvider),
@@ -43,7 +43,12 @@ final reminderSyncProvider = Provider<ReminderSync>((ref) {
     lifecycle.dispose();
     sync.dispose();
   });
-  ref.read(reminderSettingsProvider.notifier).ready.then((_) => sync.start());
+  // Not before the saved habits have been read: until then the list is
+  // empty, and planning from it would drop every check-in.
+  Future.wait([
+    ref.read(reminderSettingsProvider.notifier).ready,
+    ref.read(habitsProvider.notifier).ready,
+  ]).then((_) => sync.start());
   return sync;
 });
 
