@@ -128,6 +128,9 @@ class HabitsScreen extends ConsumerWidget {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(l10n.newHabit),
+        // With the keyboard open, on a small phone or with large text, the
+        // fields do not all fit; they scroll and the buttons stay in reach.
+        scrollable: true,
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

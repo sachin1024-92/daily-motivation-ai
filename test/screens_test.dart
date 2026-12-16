@@ -254,6 +254,52 @@ void main() {
       expect(find.text('No habits yet. Tap + to add one.'), findsOneWidget);
     });
 
+    for (final phone in [
+      // Screen, keyboard height, text size setting.
+      (const Size(360, 640), 280.0, 1.3),
+      (const Size(360, 800), 300.0, 2.0),
+      // On its side.
+      (const Size(800, 360), 200.0, 1.0),
+    ]) {
+      testWidgets(
+          'a habit can be added with the keyboard open on a '
+          '${phone.$1.width.round()} x ${phone.$1.height.round()} screen at '
+          'text size ${phone.$3}', (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = phone.$1;
+        addTearDown(tester.view.reset);
+        SharedPreferences.setMockInitialValues({'habits': '[]'});
+        await tester.pumpWidget(ProviderScope(
+          child: MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: TextScaler.linear(phone.$3)),
+              child: child!,
+            ),
+            home: const HabitsScreen(),
+          ),
+        ));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byType(FloatingActionButton));
+        await tester.pumpAndSettle();
+
+        // The keyboard comes up. Anything that no longer fits fails the
+        // test as a layout overflow.
+        tester.view.viewInsets = FakeViewPadding(bottom: phone.$2);
+        await tester.pumpAndSettle();
+        final keyboardTop = phone.$1.height - phone.$2;
+        expect(tester.getRect(find.text('Add')).bottom,
+            lessThanOrEqualTo(keyboardTop));
+
+        await tester.enterText(find.byType(TextField).first, 'Stretch');
+        await tester.tap(find.text('Add'));
+        await tester.pumpAndSettle();
+        expect(find.text('Stretch'), findsOneWidget);
+      });
+    }
+
     testWidgets('an empty list explains how to add a habit', (tester) async {
       SharedPreferences.setMockInitialValues({'habits': '[]'});
       await tester.pumpWidget(app(const HabitsScreen()));
