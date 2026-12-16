@@ -16,18 +16,25 @@ final shareServiceProvider =
     Provider<ShareService>((ref) => const SystemShareService());
 
 class SystemShareService implements ShareService {
-  const SystemShareService();
+  const SystemShareService({this.settle = const Duration(seconds: 3)});
 
-  /// Whether the share sheet is being opened or is open.
-  static bool _open = false;
+  /// How long a request the plugin has not answered yet holds back another:
+  /// long enough for the sheet to have covered the app.
+  final Duration settle;
+
+  /// Running since the share sheet was last asked for, until the plugin
+  /// answers that request.
+  static Stopwatch? _asked;
 
   @override
   Future<bool> share({required String text, Uint8List? png}) async {
     // A second tap before the sheet has covered the app would put a second
     // sheet on top of the first, and the plugin would then report the first
-    // one as not opened.
-    if (_open) return true;
-    _open = true;
+    // one as not opened. Only for a moment, though: should the plugin never
+    // answer a request, sharing must not stay switched off.
+    final earlier = _asked;
+    if (earlier != null && earlier.elapsed < settle) return true;
+    final asked = _asked = Stopwatch()..start();
     try {
       XFile? image;
       if (png != null) {
@@ -47,7 +54,7 @@ class SystemShareService implements ShareService {
       debugPrint('Sharing failed: $e');
       return false;
     } finally {
-      _open = false;
+      if (identical(_asked, asked)) _asked = null;
     }
   }
 }

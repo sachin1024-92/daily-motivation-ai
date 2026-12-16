@@ -61,6 +61,31 @@ void main() {
       pick();
       expect(await again, isTrue);
     });
+
+    test('a request the phone never answers does not switch sharing off',
+        () async {
+      const impatient = SystemShareService(settle: Duration(milliseconds: 30));
+      final lost = impatient.share(text: 'one');
+      await pumpEventQueue();
+      expect(opened, 1);
+
+      // No answer comes. A little later the person tries again.
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      final again = impatient.share(text: 'two');
+      await pumpEventQueue();
+      expect(opened, 2);
+      pick();
+      expect(await again, isTrue);
+      // The plugin gives up on the first request when the second arrives.
+      expect(await lost, isFalse);
+
+      // And the request that was lost does not hold back the one after.
+      final third = impatient.share(text: 'three');
+      await pumpEventQueue();
+      expect(opened, 3);
+      pick();
+      expect(await third, isTrue);
+    });
   });
 
   test('a sheet that cannot be opened is reported, and can be tried again',
