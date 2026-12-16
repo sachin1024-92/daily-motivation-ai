@@ -246,9 +246,10 @@ class QuoteCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Plain white, like the rest: small print in a faded white falls
+          // below the contrast the gradient was chosen for.
           Text(label.toUpperCase(),
-              style: textTheme.labelMedium
-                  ?.copyWith(color: onCard.withValues(alpha: 0.8))),
+              style: textTheme.labelMedium?.copyWith(color: onCard)),
           const SizedBox(height: 12),
           Text(
             text,
@@ -260,8 +261,7 @@ class QuoteCard extends StatelessWidget {
               style: textTheme.titleMedium?.copyWith(color: onCard)),
           if (source != null)
             Text(source!,
-                style: textTheme.bodySmall
-                    ?.copyWith(color: onCard.withValues(alpha: 0.8))),
+                style: textTheme.bodySmall?.copyWith(color: onCard)),
           const SizedBox(height: 16),
           Align(
             alignment: Alignment.centerRight,

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:momentum/config/brand.dart';
+import 'package:momentum/config/brand_colors.dart';
 import 'package:momentum/l10n/app_localizations.dart';
 import 'package:momentum/l10n/l10n_delegates.dart';
 import 'package:momentum/models/quote.dart';
@@ -137,6 +138,38 @@ void main() {
       expect(find.text(tuesday.text), findsOneWidget);
       expect(find.text('Good morning'), findsOneWidget);
     });
+
+    for (final brightness in Brightness.values) {
+      testWidgets(
+          'every line of the quote card is readable in the ${brightness.name} '
+          'theme', (tester) async {
+        final semantics = tester.ensureSemantics();
+        await tester.pumpWidget(MaterialApp(
+          // The app's own colours, as in MomentumApp.
+          theme: ThemeData(
+            colorScheme: ColorScheme.fromSeed(
+                seedColor: brandSeed, brightness: brightness),
+            useMaterial3: true,
+          ),
+          home: const Scaffold(
+            body: Padding(
+              padding: EdgeInsets.all(16),
+              child: QuoteCard(
+                label: 'Quote of the day',
+                text: 'Everywhere means nowhere.',
+                author: 'Seneca',
+                source: 'Letters to Lucilius, Letter 2',
+              ),
+            ),
+          ),
+        ));
+        await tester.pumpAndSettle();
+
+        // The small print too: the label on top and the source line.
+        await expectLater(tester, meetsGuideline(textContrastGuideline));
+        semantics.dispose();
+      });
+    }
 
     testWidgets('sharing sends the quote with the store link', (tester) async {
       SharedPreferences.setMockInitialValues({});
