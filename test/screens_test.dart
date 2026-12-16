@@ -516,6 +516,36 @@ void main() {
       expect(find.text('Subscribe'), findsNothing);
     });
 
+    testWidgets('plans that could not be loaded are asked for again the '
+        'next time the screen is opened', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      // No network, or Google Play busy: no plans come back.
+      final store = FakeProStore(owned: false);
+      await tester.pumpWidget(app(
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const ProScreen())),
+            child: const Text('open'),
+          ),
+        ),
+        overrides: [proStoreProvider.overrideWithValue(store)],
+      ));
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      expect(find.text("Momentum Pro isn't available on this device yet."),
+          findsOneWidget);
+
+      // Later the plans can be loaded; the person opens the screen again.
+      store.plans = plans;
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      expect(find.text('₹99.00 / month'), findsOneWidget);
+      expect(find.text('₹799.00 / year'), findsOneWidget);
+    });
+
     testWidgets('says so where nothing is on sale', (tester) async {
       SharedPreferences.setMockInitialValues({});
       await tester.pumpWidget(app(const ProScreen()));

@@ -26,8 +26,10 @@ final proSyncProvider = Provider<void>((ref) {
   ref.onDispose(lifecycle.dispose);
 });
 
-/// The plans on sale, for the Momentum Pro screen.
-final proOffersProvider = FutureProvider<List<ProOffer>>((ref) {
+/// The plans on sale, for the Momentum Pro screen. Asked for again each
+/// time the screen is opened: plans that could not be loaded once (no
+/// network, Google Play busy) must not stay missing until the app restarts.
+final proOffersProvider = FutureProvider.autoDispose<List<ProOffer>>((ref) {
   return ref.watch(proStoreProvider).offers();
 });
 
