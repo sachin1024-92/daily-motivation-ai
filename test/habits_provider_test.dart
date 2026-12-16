@@ -224,6 +224,67 @@ void main() {
       expect(ids, hasLength(3));
     });
 
+    test('a removed habit is put back where it was, with its streak',
+        () async {
+      final container = containerAt(() => now);
+      final notifier = container.read(habitsProvider.notifier);
+      await notifier.addHabit('Walk', '');
+      await notifier.addHabit('Stretch', '');
+      await notifier.addHabit('Write', '');
+      final walk = container.read(habitsProvider)[1];
+      await notifier.toggleHabit(walk.id);
+      final ticked = container.read(habitsProvider)[1];
+      expect(ticked.streak, 1);
+
+      await notifier.removeHabit(ticked.id);
+      expect(container.read(habitsProvider).map((h) => h.title),
+          ['Read', 'Stretch', 'Write']);
+
+      await notifier.restoreHabit(ticked, 1);
+      expect(container.read(habitsProvider).map((h) => h.title),
+          ['Read', 'Walk', 'Stretch', 'Write']);
+      final back = (await saved())[1];
+      expect(back.title, 'Walk');
+      expect(back.streak, 1);
+      expect(back.completedToday, isTrue);
+
+      // Asked twice, it is still there once.
+      await notifier.restoreHabit(ticked, 1);
+      expect(container.read(habitsProvider), hasLength(4));
+    });
+
+    test('a habit put back after the others have gone goes to the end',
+        () async {
+      final container = containerAt(() => now);
+      final notifier = container.read(habitsProvider.notifier);
+      await notifier.addHabit('Walk', '');
+      await notifier.addHabit('Stretch', '');
+      final habits = container.read(habitsProvider);
+
+      await notifier.removeHabit(habits[2].id);
+      await notifier.removeHabit(habits[1].id);
+      await notifier.restoreHabit(habits[2], 2);
+
+      expect(container.read(habitsProvider).map((h) => h.title),
+          ['Read', 'Stretch']);
+    });
+
+    test('a habit put back the next day starts that day unticked', () async {
+      final container = containerAt(() => now);
+      final notifier = container.read(habitsProvider.notifier);
+      await notifier.ready;
+      final read = container.read(habitsProvider).single;
+      expect(read.completedToday, isTrue);
+
+      await notifier.removeHabit(read.id);
+      now = tuesdayMorning;
+      await notifier.restoreHabit(read, 0);
+
+      final back = container.read(habitsProvider).single;
+      expect(back.completedToday, isFalse);
+      expect(back.streak, 3);
+    });
+
     test('a notifier closed while loading does not fail', () async {
       final notifier = HabitsNotifier(clock: () => now);
       notifier.dispose();

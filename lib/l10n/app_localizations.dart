@@ -290,6 +290,18 @@ abstract class AppLocalizations {
   /// **'No habits yet. Tap + to add one.'**
   String get habitsEmpty;
 
+  /// No description provided for @habitDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'\"{title}\" deleted'**
+  String habitDeleted(String title);
+
+  /// No description provided for @undo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get undo;
+
   /// No description provided for @shareStreak.
   ///
   /// In en, this message translates to:

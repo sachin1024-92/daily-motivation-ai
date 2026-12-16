@@ -200,6 +200,60 @@ void main() {
       expect(share.images.single, isNull);
     });
 
+    testWidgets('a habit swiped away by accident can be brought back',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'habits': '[{"id":"1","title":"Run","description":"","streak":2,'
+            '"completedToday":true,"lastCompleted":"${_today()}"},'
+            '{"id":"2","title":"Read","description":"","streak":60,'
+            '"completedToday":true,"lastCompleted":"${_today()}"},'
+            '{"id":"3","title":"Walk","description":"","streak":0,'
+            '"completedToday":false,"lastCompleted":null}]',
+      });
+      await tester.pumpWidget(app(const HabitsScreen()));
+      await tester.pumpAndSettle();
+      Future<String> saved() async =>
+          (await SharedPreferences.getInstance()).getString('habits')!;
+
+      // A short, quick flick to the left: far less than half the row.
+      await tester.fling(find.text('Read'), const Offset(-60, 0), 1200);
+      await tester.pumpAndSettle();
+      expect(find.text('Read'), findsNothing);
+      expect(await saved(), isNot(contains('Read')));
+      expect(find.text('"Read" deleted'), findsOneWidget);
+
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(find.text('60 🔥'), findsOneWidget);
+      // Back between the other two, on screen and in what is saved.
+      final rows = [
+        for (final title in ['Run', 'Read', 'Walk'])
+          tester.getTopLeft(find.text(title)).dy,
+      ];
+      expect(rows, orderedEquals([...rows]..sort()));
+      expect(await saved(), matches(RegExp('Run.*Read.*"streak":60.*Walk')));
+    });
+
+    testWidgets('the offer to bring a habit back goes away by itself',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'habits': '[{"id":"1","title":"Run","description":"","streak":2,'
+            '"completedToday":true,"lastCompleted":"${_today()}"}]',
+      });
+      await tester.pumpWidget(app(const HabitsScreen()));
+      await tester.pumpAndSettle();
+
+      await tester.drag(find.text('Run'), const Offset(-500, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('Undo'), findsOneWidget);
+
+      await tester.pump(const Duration(seconds: 7));
+      await tester.pumpAndSettle();
+      expect(find.text('Undo'), findsNothing);
+      expect(find.text('Run'), findsNothing);
+      expect(find.text('No habits yet. Tap + to add one.'), findsOneWidget);
+    });
+
     testWidgets('an empty list explains how to add a habit', (tester) async {
       SharedPreferences.setMockInitialValues({'habits': '[]'});
       await tester.pumpWidget(app(const HabitsScreen()));

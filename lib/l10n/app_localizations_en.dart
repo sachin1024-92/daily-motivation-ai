@@ -128,6 +128,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get habitsEmpty => 'No habits yet. Tap + to add one.';
 
   @override
+  String habitDeleted(String title) {
+    return '\"$title\" deleted';
+  }
+
+  @override
+  String get undo => 'Undo';
+
+  @override
   String get shareStreak => 'Share streak';
 
   @override

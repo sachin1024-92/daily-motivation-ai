@@ -32,6 +32,8 @@
   "habitTitleHint": "आदत का नाम",
   "habitDescriptionHint": "विवरण (वैकल्पिक)",
   "habitsEmpty": "अभी कोई आदत नहीं है। जोड़ने के लिए + दबाइए।",
+  "habitDeleted": "\"{title}\" हटा दी गई",
+  "undo": "वापस लाएँ",
   "shareStreak": "स्ट्रीक शेयर करें",
   "shareStreakText": "\"{title}\" की मेरी {count} दिन की स्ट्रीक चल रही है 🔥\n\nMomentum ऐप से: {url}",
   "defaultHabit1Title": "सुबह का ध्यान",

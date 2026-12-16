@@ -167,6 +167,19 @@ class HabitsNotifier extends StateNotifier<List<Habit>> {
     await _saveHabits();
   }
 
+  /// Puts back a habit that was just removed, where it was in the list and
+  /// with its streak. Does nothing if a habit with its id is there already.
+  Future<void> restoreHabit(Habit habit, int index) async {
+    if (!_loaded) await ready;
+    if (!mounted) return;
+    if (state.any((other) => other.id == habit.id)) return;
+    final at = index.clamp(0, state.length);
+    // Brought up to today like the others: the day may have changed since.
+    final restored = rolloverHabit(habit, _clock());
+    state = [...state.take(at), restored, ...state.skip(at)];
+    await _saveHabits();
+  }
+
   Future<void> addHabit(String title, String description) async {
     if (!_loaded) await ready;
     if (!mounted) return;

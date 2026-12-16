@@ -126,6 +126,14 @@ class AppLocalizationsHi extends AppLocalizations {
   String get habitsEmpty => 'अभी कोई आदत नहीं है। जोड़ने के लिए + दबाइए।';
 
   @override
+  String habitDeleted(String title) {
+    return '\"$title\" हटा दी गई';
+  }
+
+  @override
+  String get undo => 'वापस लाएँ';
+
+  @override
   String get shareStreak => 'स्ट्रीक शेयर करें';
 
   @override

@@ -39,7 +39,8 @@ class HabitsScreen extends ConsumerWidget {
                     color: Colors.red.shade400,
                     child: const Icon(Icons.delete, color: Colors.white),
                   ),
-                  onDismissed: (_) => habitsNotifier.removeHabit(habit.id),
+                  onDismissed: (_) =>
+                      _remove(context, habitsNotifier, habit, index),
                   child: Card(
                     margin:
                         const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -84,6 +85,26 @@ class HabitsScreen extends ConsumerWidget {
         child: const Icon(Icons.add),
       ),
     );
+  }
+
+  /// Removes the habit and offers to bring it back: a swipe is easy to
+  /// make by accident, and a streak cannot be earned again.
+  void _remove(BuildContext context, HabitsNotifier notifier, Habit habit,
+      int index) {
+    final l10n = AppLocalizations.of(context);
+    notifier.removeHabit(habit.id);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(l10n.habitDeleted(habit.title)),
+        duration: const Duration(seconds: 6),
+        // Goes away by itself; left up, it would sit over the add button.
+        persist: false,
+        action: SnackBarAction(
+          label: l10n.undo,
+          onPressed: () => notifier.restoreHabit(habit, index),
+        ),
+      ));
   }
 
   Future<void> _shareStreak(

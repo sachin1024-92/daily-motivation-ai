@@ -73,6 +73,15 @@
   "habitTitleHint": "Habit title",
   "habitDescriptionHint": "Description (optional)",
   "habitsEmpty": "No habits yet. Tap + to add one.",
+  "habitDeleted": "\"{title}\" deleted",
+  "@habitDeleted": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "undo": "Undo",
   "shareStreak": "Share streak",
   "shareStreakText": "I'm on a {count}-day streak with \"{title}\" 🔥\n\nTracking it with Momentum: {url}",
   "@shareStreakText": {
