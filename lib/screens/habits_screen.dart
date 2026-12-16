@@ -47,6 +47,9 @@ class HabitsScreen extends ConsumerWidget {
                     child: ListTile(
                       leading: Checkbox(
                         value: habit.completedToday,
+                        // Says which habit the box is for; a screen reader
+                        // would otherwise read out just "tick box".
+                        semanticLabel: habit.title,
                         onChanged: (_) => habitsNotifier.toggleHabit(habit.id),
                       ),
                       title: Text(habit.title),

@@ -300,6 +300,27 @@ void main() {
       });
     }
 
+    testWidgets('everything that can be tapped has a name for screen readers',
+        (tester) async {
+      final semantics = tester.ensureSemantics();
+      SharedPreferences.setMockInitialValues({
+        'habits': '[{"id":"1","title":"Run","description":"","streak":6,'
+            '"completedToday":true,"lastCompleted":"${_today()}"},'
+            '{"id":"2","title":"Read","description":"A chapter","streak":0,'
+            '"completedToday":false,"lastCompleted":null}]',
+      });
+      await tester.pumpWidget(app(const HabitsScreen()));
+      await tester.pumpAndSettle();
+
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      // The tick box of a habit carries the habit's name.
+      expect(
+          tester.getSemantics(find.byType(Checkbox).first),
+          isSemantics(
+              label: 'Run', hasCheckedState: true, isChecked: true));
+      semantics.dispose();
+    });
+
     testWidgets('an empty list explains how to add a habit', (tester) async {
       SharedPreferences.setMockInitialValues({'habits': '[]'});
       await tester.pumpWidget(app(const HabitsScreen()));
