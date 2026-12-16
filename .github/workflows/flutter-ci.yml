@@ -60,6 +60,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+          # Keeps what Gradle downloads between runs. Without it every run
+          # fetches the whole Android build from Maven Central, which at
+          # times refuses GitHub's shared runners (429 Too Many Requests).
+          cache: gradle
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
