@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:momentum/config/brand.dart';
@@ -135,17 +135,33 @@ class AndroidHomeWidgetBridge implements HomeWidgetBridge {
 final homeWidgetBridgeProvider =
     Provider<HomeWidgetBridge>((ref) => const NoHomeWidgetBridge());
 
-/// Keeps the home screen widget in step with habits and the app language.
+/// Keeps the home screen widget in step with habits and the app language,
+/// and brings it up to date on return to the app: the day may have changed
+/// while the app was away, or the phone's language, with no habit touched.
+/// The widget is given two weeks of quotes at a time, so someone who opens
+/// the app without ticking anything must not run out of them either.
 final homeWidgetSyncProvider = Provider<void>((ref) {
   final bridge = ref.watch(homeWidgetBridgeProvider);
+  final clock = ref.watch(habitsClockProvider);
   void push() {
     bridge.update(buildWidgetSnapshot(
       habits: ref.read(habitsProvider),
-      now: DateTime.now(),
+      now: clock(),
       languageCode: languageFor(ref.read(localeProvider)),
     ));
   }
 
   ref.listen(habitsProvider, (_, _) => push());
   ref.listen(localeProvider, (_, _) => push());
+  var disposed = false;
+  final lifecycle = AppLifecycleListener(onResume: () {
+    // Not from a list that is still being read.
+    ref.read(habitsProvider.notifier).ready.then((_) {
+      if (!disposed) push();
+    });
+  });
+  ref.onDispose(() {
+    disposed = true;
+    lifecycle.dispose();
+  });
 });

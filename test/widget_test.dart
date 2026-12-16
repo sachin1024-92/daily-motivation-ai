@@ -6,6 +6,7 @@ import 'package:momentum/providers/focus_provider.dart';
 import 'package:momentum/providers/habits_provider.dart';
 import 'package:momentum/providers/pro_provider.dart';
 import 'package:momentum/screens/ai_chat_screen.dart';
+import 'package:momentum/services/home_widget_bridge.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/fakes.dart';
@@ -109,6 +110,59 @@ void main() {
 
     expect(store.restores, asked + 1);
     expect(container.read(proProvider), isFalse);
+  });
+
+  testWidgets('the home screen widget follows the habits',
+      (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final now = DateTime(2030, 1, 1, 9);
+    final bridge = FakeHomeWidgetBridge();
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        homeWidgetBridgeProvider.overrideWithValue(bridge),
+        habitsClockProvider.overrideWithValue(() => now),
+      ],
+      child: const MomentumApp(),
+    ));
+    await tester.pumpAndSettle();
+    expect(bridge.snapshots.last.day, '2030-01-01');
+    expect(bridge.snapshots.last.habitsLine, '0/3 habits today');
+
+    final container =
+        ProviderScope.containerOf(tester.element(find.byType(MainNavigation)));
+    await container.read(habitsProvider.notifier).toggleHabit('1');
+    await tester.pumpAndSettle();
+    expect(bridge.snapshots.last.habitsLine, '1/3 habits today');
+    expect(bridge.snapshots.last.streakLine, 'Best streak: 1 day 🔥');
+  });
+
+  testWidgets(
+      'the home screen widget is brought up to date on return to the app',
+      (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
+    var now = DateTime(2030, 1, 1, 9);
+    final bridge = FakeHomeWidgetBridge();
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        homeWidgetBridgeProvider.overrideWithValue(bridge),
+        habitsClockProvider.overrideWithValue(() => now),
+      ],
+      child: const MomentumApp(),
+    ));
+    await tester.pumpAndSettle();
+    expect(bridge.snapshots.last.day, '2030-01-01');
+    expect(bridge.snapshots.last.quotes.keys.last, '2030-01-14');
+    final given = bridge.snapshots.length;
+
+    // The next morning. Nothing was ticked, so no habit has changed.
+    now = DateTime(2030, 1, 2, 9);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+
+    expect(bridge.snapshots.length, given + 1);
+    expect(bridge.snapshots.last.day, '2030-01-02');
+    expect(bridge.snapshots.last.quotes.keys.last, '2030-01-15');
   });
 
   testWidgets('a tab is not built until it is first opened',
