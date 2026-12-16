@@ -271,6 +271,53 @@ void main() {
     });
   });
 
+  group('how long a reminder holds', () {
+    test("a quote, until the next day's quote is due", () {
+      const settings =
+          ReminderSettings(quoteEnabled: true, quoteHour: 6, quoteMinute: 45);
+      final quotes = plan(settings, now: DateTime(2026, 12, 30, 5));
+      expect(quotes.first.when, DateTime(2026, 12, 30, 6, 45));
+      expect(quotes.first.expires, DateTime(2026, 12, 31, 6, 45));
+      // Over the end of the year too.
+      expect(quotes[1].expires, DateTime(2027, 1, 1, 6, 45));
+      for (var i = 0; i + 1 < quotes.length; i++) {
+        expect(quotes[i].expires, quotes[i + 1].when);
+      }
+    });
+
+    test('a check-in, until its day is over', () {
+      final checkIns = plan(habitOn, habits: [openToday('1', 2)]);
+      expect(checkIns.first.when, DateTime(2026, 11, 28, 20));
+      expect(checkIns.first.expires, DateTime(2026, 11, 29));
+      // The last day of the month.
+      expect(checkIns[2].when, DateTime(2026, 11, 30, 20));
+      expect(checkIns[2].expires, DateTime(2026, 12, 1));
+    });
+
+    test("today's check-in has nothing left to say once every habit is ticked",
+        () {
+      final id = reminderId(ReminderKind.habit, lateNight);
+      expect(
+          finishedCheckIn([doneToday('1', 3), doneToday('2', 1)], lateNight),
+          id);
+      expect(finishedCheckIn([doneToday('1', 3), openToday('2', 1)], lateNight),
+          isNull);
+      // Nothing to check in on at all.
+      expect(finishedCheckIn(const [], lateNight), id);
+    });
+
+    test('a tick from yesterday does not finish today', () {
+      const staleTick = Habit(
+          id: '1',
+          title: 'Read',
+          description: '',
+          streak: 4,
+          completedToday: true,
+          lastCompleted: yesterday);
+      expect(finishedCheckIn([staleTick], early), isNull);
+    });
+  });
+
   group('ids and payloads', () {
     test('ids are unique within a plan', () {
       final reminders = plan(bothOn, habits: [openToday('1', 1)]);

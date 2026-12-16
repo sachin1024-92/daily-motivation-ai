@@ -83,6 +83,9 @@ void main() {
         id: reminderId(kind, when),
         kind: kind,
         when: when,
+        expires: kind == ReminderKind.quote
+            ? when.add(const Duration(days: 1))
+            : DateTime(when.year, when.month, when.day + 1),
         title: kind == ReminderKind.quote
             ? quoteReminderTitle
             : habitReminderTitle,
@@ -214,6 +217,45 @@ void main() {
       await scheduler.reschedule(const []);
       expect(callsTo('cancel').map((c) => (c.arguments as Map)['id']), [21]);
       expect(callsTo('zonedSchedule'), isEmpty);
+    });
+
+    test('each reminder is taken down by Android once it no longer holds',
+        () async {
+      await scheduler.reschedule([
+        // Until the next day's quote.
+        PlannedReminder(
+          id: 1,
+          kind: ReminderKind.quote,
+          when: DateTime(2030, 1, 1, 8),
+          expires: DateTime(2030, 1, 2, 8),
+          title: quoteReminderTitle,
+          body: 'A quote',
+        ),
+        // Until midnight.
+        PlannedReminder(
+          id: 2,
+          kind: ReminderKind.habit,
+          when: DateTime(2030, 1, 1, 20, 30),
+          expires: DateTime(2030, 1, 2),
+          title: habitReminderTitle,
+          body: '1 habit left today',
+        ),
+      ]);
+
+      final timeouts = [
+        for (final call in callsTo('zonedSchedule'))
+          ((call.arguments as Map)['platformSpecifics'] as Map)['timeoutAfter'],
+      ];
+      expect(timeouts, [
+        const Duration(hours: 24).inMilliseconds,
+        const Duration(hours: 3, minutes: 30).inMilliseconds,
+      ]);
+    });
+
+    test('dismiss takes down that reminder and no other', () async {
+      await scheduler.dismiss(20302);
+      expect(callsTo('cancel').map((c) => (c.arguments as Map)['id']), [20302]);
+      expect(callsTo('cancelAll'), isEmpty);
     });
 
     test('skips reminders that are already due', () async {

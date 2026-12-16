@@ -52,7 +52,10 @@ and settings on your phone.
 - **Reminders.** An optional daily quote notification and an evening habit
   check-in that only fires while habits are still unticked. They are scheduled
   on the phone with inexact alarms (no exact-alarm permission) and survive a
-  reboot. Notification permission is asked for when a reminder is switched on.
+  reboot. A reminder left on show is taken down once it is out of date: a
+  quote when the next day's is due, a check-in when its day is over or the
+  last habit is ticked. Notification permission is asked for when a reminder
+  is switched on.
 - **Settings.** Language, reminder times, dark mode, Momentum Pro, the
   on-device model (where the phone has one), the widget, ad privacy choices
   (where required), and links to the privacy policy and terms.

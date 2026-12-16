@@ -65,6 +65,9 @@ class _AskingScheduler implements ReminderScheduler {
 
   @override
   Future<void> reschedule(List<PlannedReminder> reminders) async {}
+
+  @override
+  Future<void> dismiss(int id) async {}
 }
 
 String _today() {

@@ -17,6 +17,9 @@ abstract class ReminderScheduler {
 
   /// Replaces every pending reminder this app scheduled with [reminders].
   Future<void> reschedule(List<PlannedReminder> reminders);
+
+  /// Takes the reminder with this [id] down if it is on show.
+  Future<void> dismiss(int id);
 }
 
 /// Used where notifications are unavailable: widget tests, unsupported
@@ -35,4 +38,7 @@ class NoopReminderScheduler implements ReminderScheduler {
 
   @override
   Future<void> reschedule(List<PlannedReminder> reminders) async {}
+
+  @override
+  Future<void> dismiss(int id) async {}
 }

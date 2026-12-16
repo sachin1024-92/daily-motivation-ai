@@ -176,6 +176,9 @@ class NotificationReminderScheduler implements ReminderScheduler {
     }
   }
 
+  @override
+  Future<void> dismiss(int id) => _plugin.cancel(id: id);
+
   NotificationDetails _detailsFor(PlannedReminder reminder) {
     final (channelId, channelName, channelDescription) =
         switch (reminder.kind) {
@@ -190,12 +193,17 @@ class NotificationReminderScheduler implements ReminderScheduler {
           'An evening nudge while habits are still unticked',
         ),
     };
+    // Android takes the notification down by itself after this long, so
+    // yesterday's quote does not sit under today's, and a check-in does not
+    // go on saying "left today" about a day that is over.
+    final onShow = reminder.expires.difference(reminder.when);
     return NotificationDetails(
       android: AndroidNotificationDetails(
         channelId,
         channelName,
         channelDescription: channelDescription,
         category: AndroidNotificationCategory.reminder,
+        timeoutAfter: onShow > Duration.zero ? onShow.inMilliseconds : null,
         styleInformation: BigTextStyleInformation(reminder.body),
       ),
       iOS: const DarwinNotificationDetails(),

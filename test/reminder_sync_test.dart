@@ -115,6 +115,100 @@ void main() {
     });
   });
 
+  group('a check-in that is already on show', () {
+    // 21:00, an hour after the check-in said "2 habits left today".
+    final evening = DateTime(2026, 11, 28, 21);
+    final checkIn = reminderId(ReminderKind.habit, evening);
+    const first = Habit(
+        id: '1',
+        title: 'Read',
+        description: '',
+        streak: 5,
+        lastCompleted: '2026-11-27');
+    const second = Habit(
+        id: '2',
+        title: 'Walk',
+        description: '',
+        streak: 9,
+        lastCompleted: '2026-11-27');
+
+    late FakeReminderScheduler scheduler;
+    late List<Habit> habits;
+    late DateTime now;
+    late ReminderSync sync;
+
+    setUp(() {
+      scheduler = FakeReminderScheduler();
+      habits = [first, second];
+      now = evening;
+      sync = ReminderSync(
+        scheduler: scheduler,
+        readSettings: () => const ReminderSettings(habitEnabled: true),
+        readHabits: () => habits,
+        clock: () => now,
+      );
+    });
+
+    test('stays while a habit is still open', () async {
+      await sync.start();
+      habits = [toggleHabitFor(first, now), second];
+      await sync.resync();
+      expect(scheduler.dismissed, isEmpty);
+    });
+
+    test('is taken down when the last habit is ticked', () async {
+      await sync.start();
+      habits = [toggleHabitFor(first, now), second];
+      await sync.resync();
+      habits = [habits.first, toggleHabitFor(second, now)];
+      await sync.resync();
+      expect(scheduler.dismissed, [checkIn]);
+    });
+
+    test('is taken down even when ticking changes nothing in the plan',
+        () async {
+      // The longer streak is ticked first, so tomorrow's wording is settled
+      // before the last habit is ticked.
+      habits = [first, toggleHabitFor(second, now)];
+      await sync.start();
+      final plans = scheduler.reschedules.length;
+      habits = [toggleHabitFor(first, now), habits.last];
+      await sync.resync();
+      expect(scheduler.reschedules, hasLength(plans));
+      expect(scheduler.dismissed, [checkIn]);
+    });
+
+    test('is taken down once, not on every pass', () async {
+      habits = [toggleHabitFor(first, now), toggleHabitFor(second, now)];
+      await sync.start();
+      await sync.resync();
+      now = now.add(const Duration(minutes: 30));
+      await sync.resync();
+      expect(scheduler.dismissed, [checkIn]);
+    });
+
+    test('is asked for again after the scheduler failed', () async {
+      habits = [toggleHabitFor(first, now), toggleHabitFor(second, now)];
+      scheduler.failWith = StateError('plugin gone');
+      await sync.start();
+      expect(scheduler.dismissed, isEmpty);
+
+      scheduler.failWith = null;
+      await sync.resync();
+      expect(scheduler.dismissed, [checkIn]);
+    });
+
+    test('a habit unticked and ticked again takes it down again', () async {
+      habits = [toggleHabitFor(first, now), toggleHabitFor(second, now)];
+      await sync.start();
+      habits = [habits.first, toggleHabitFor(habits.last, now)];
+      await sync.resync();
+      habits = [habits.first, toggleHabitFor(habits.last, now)];
+      await sync.resync();
+      expect(scheduler.dismissed, [checkIn, checkIn]);
+    });
+  });
+
   group('reminderSyncProvider', () {
     late FakeReminderScheduler scheduler;
     late DateTime now;
@@ -146,9 +240,11 @@ void main() {
           isEmpty);
     });
 
-    test('waits for the saved habits before planning', () async {
-      // 21:00, with the one habit still open. A saved entry that cannot be
-      // read makes reading the habits take longer than reading the settings.
+    test('waits for the saved habits before planning or taking anything down',
+        () async {
+      // 21:00: the check-in has been on show for an hour, and the one habit
+      // is still open. A saved entry that cannot be read makes reading the
+      // habits take longer than reading the settings.
       now = DateTime(now.year, now.month, now.day, 21);
       SharedPreferences.setMockInitialValues({
         'reminderHabitEnabled': true,
@@ -165,6 +261,7 @@ void main() {
       container.read(reminderSyncProvider);
       await pumpEventQueue();
 
+      expect(scheduler.dismissed, isEmpty);
       // One plan, made with the habit in it.
       expect(scheduler.reschedules, hasLength(1));
       expect(scheduler.scheduled.first.body,

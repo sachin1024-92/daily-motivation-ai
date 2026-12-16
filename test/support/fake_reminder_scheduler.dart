@@ -26,6 +26,9 @@ class FakeReminderScheduler implements ReminderScheduler {
   /// Every plan handed over, oldest first.
   final List<List<PlannedReminder>> reschedules = [];
 
+  /// The ids of the reminders taken off the screen, oldest first.
+  final List<int> dismissed = [];
+
   /// When set, [reschedule] fails with this error.
   Object? failWith;
 
@@ -55,5 +58,12 @@ class FakeReminderScheduler implements ReminderScheduler {
     final error = failWith;
     if (error != null) throw error;
     reschedules.add(List.unmodifiable(reminders));
+  }
+
+  @override
+  Future<void> dismiss(int id) async {
+    final error = failWith;
+    if (error != null) throw error;
+    dismissed.add(id);
   }
 }
