@@ -90,7 +90,7 @@ jobs:
       # here instead of going unnoticed; raise it as coverage grows.
       - name: Check test coverage
         run: |
-          awk -v floor=75 '
+          awk -v floor=85 '
             /^SF:/ { skip = ($0 ~ /lib\/l10n\/app_localizations/ || $0 ~ /lib\/data\/quotes_data\.dart/) }
             /^LF:/ && !skip { split($0, a, ":"); found += a[2] }
             /^LH:/ && !skip { split($0, a, ":"); hit += a[2] }
