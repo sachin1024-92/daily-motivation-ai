@@ -4,8 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:momentum/main.dart';
 import 'package:momentum/providers/focus_provider.dart';
 import 'package:momentum/providers/habits_provider.dart';
+import 'package:momentum/providers/pro_provider.dart';
 import 'package:momentum/screens/ai_chat_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/fakes.dart';
 
 void main() {
   testWidgets('App starts and shows navigation', (WidgetTester tester) async {
@@ -82,6 +85,30 @@ void main() {
 
     expect(container.read(focusProvider).isRunning, isFalse);
     expect(container.read(focusProvider).completedOn(now), 1);
+  });
+
+  testWidgets('Momentum Pro is checked again on return to the app',
+      (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final store = FakeProStore(owned: true);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [proStoreProvider.overrideWithValue(store)],
+      child: const MomentumApp(),
+    ));
+    await tester.pumpAndSettle();
+    final container =
+        ProviderScope.containerOf(tester.element(find.byType(MainNavigation)));
+    expect(container.read(proProvider), isTrue);
+    final asked = store.restores;
+
+    // The subscription ends while the app waits in the background.
+    store.owned = false;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+
+    expect(store.restores, asked + 1);
+    expect(container.read(proProvider), isFalse);
   });
 
   testWidgets('a tab is not built until it is first opened',

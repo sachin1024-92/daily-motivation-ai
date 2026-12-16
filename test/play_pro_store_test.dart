@@ -9,6 +9,8 @@
 import 'dart:async';
 
 import 'package:fake_async/fake_async.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:in_app_purchase_android/billing_client_wrappers.dart';
@@ -180,7 +182,7 @@ Future<bool?> _savedPro() async =>
     (await SharedPreferences.getInstance()).getBool('proEntitled');
 
 void main() {
-  // The plugin's message channels need a binding.
+  // The plugin's message channels and AppLifecycleListener need a binding.
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('asking Google Play what the account owns', () {
@@ -423,6 +425,34 @@ void main() {
       expect(await rig.store.restore(), isTrue);
       await pumpEventQueue();
       expect(rig.play.acknowledged, ['token-1']);
+    });
+
+    test('one that failed is tried again on return to the app', () async {
+      SharedPreferences.setMockInitialValues({});
+      final rig = _Rig();
+      final container = ProviderContainer(
+          overrides: [proStoreProvider.overrideWithValue(rig.store)]);
+      container.read(proSyncProvider);
+      await container.read(proProvider.notifier).ready;
+
+      rig.play.acknowledgeAnswer = PlatformBillingResponse.serviceUnavailable;
+      rig.playReports(PlatformBillingResponse.ok, [_purchase()]);
+      await pumpEventQueue();
+      expect(container.read(proProvider), isTrue);
+      expect(rig.play.acknowledged, isEmpty);
+
+      // Later the person comes back to the app. Google refunds a purchase
+      // that stays unacknowledged for 3 days.
+      rig.play.acknowledgeAnswer = PlatformBillingResponse.ok;
+      rig.play.subs = [_purchase()];
+      final binding = TestWidgetsFlutterBinding.instance;
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await pumpEventQueue();
+
+      expect(rig.play.acknowledged, ['token-1']);
+      expect(container.read(proProvider), isTrue);
+      container.dispose();
     });
 
     test('is asked for once while Google Play has not answered', () async {

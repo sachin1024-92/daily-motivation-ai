@@ -52,6 +52,9 @@ class FakeProStore implements ProStore {
 
   /// What a restore reports; null means the store cannot be reached.
   bool? owned;
+
+  /// How many times the store has been asked what the account owns.
+  int restores = 0;
   List<ProOffer> plans;
   bool buyOpens = true;
   final bought = <String>[];
@@ -72,7 +75,10 @@ class FakeProStore implements ProStore {
   }
 
   @override
-  Future<bool?> restore() async => owned;
+  Future<bool?> restore() async {
+    restores++;
+    return owned;
+  }
 
   @override
   void dispose() => _entitlement.close();

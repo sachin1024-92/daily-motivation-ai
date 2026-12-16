@@ -177,8 +177,9 @@ accounts; steps are in [docs/PLAY_STORE.md](docs/PLAY_STORE.md#earning-money).
   product and its monthly and yearly base plans in Play Console. Plain plans
   only: an offer with a free trial or an introductory price is left out of
   the plan list. A purchase that is still waiting for payment does not
-  unlock Pro. The app asks Google Play what the account owns at each start;
-  when Play does not answer, the last known answer stands.
+  unlock Pro. The app asks Google Play what the account owns at each start
+  and each return to the app; when Play does not answer, the last known
+  answer stands.
 
 Known limit: Pro is decided on the phone from what Google Play reports. There
 is no server-side receipt check yet, so a modified phone could fake it. Add

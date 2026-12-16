@@ -77,6 +77,8 @@ class MomentumApp extends ConsumerWidget {
     ref.watch(habitsDaySyncProvider);
     // Catches the focus timer up on return to the app, on any tab.
     ref.watch(focusSyncProvider);
+    // Asks Google Play about Momentum Pro again on return to the app.
+    ref.watch(proSyncProvider);
     // Keeps scheduled reminders in step with settings and habits.
     ref.watch(reminderSyncProvider);
     // Keeps the home screen widget in step with habits.
