@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -193,6 +194,42 @@ void main() {
       expect(share.texts.single, endsWith(Brand.playStoreUrl));
       // PNG files start with these bytes.
       expect(share.images.single?.sublist(0, 4), [0x89, 0x50, 0x4E, 0x47]);
+    });
+
+    testWidgets('the shared picture has no see-through corners',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final share = FakeShareService();
+      await tester.pumpWidget(app(const HomeScreen(),
+          overrides: [shareServiceProvider.overrideWithValue(share)]));
+      await tester.pumpAndSettle();
+
+      late int width;
+      late int height;
+      late List<int> pixels;
+      await tester.runAsync(() async {
+        await tester.tap(find.text('Share quote'));
+        for (var i = 0; i < 50 && share.texts.isEmpty; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        }
+        final codec = await ui.instantiateImageCodec(share.images.single!);
+        final image = (await codec.getNextFrame()).image;
+        width = image.width;
+        height = image.height;
+        pixels = (await image.toByteData(format: ui.ImageByteFormat.rawRgba))!
+            .buffer
+            .asUint8List();
+        image.dispose();
+      });
+      await tester.pumpAndSettle();
+
+      // How solid the picture is at a point: 255 is fully solid.
+      int solid(int x, int y) => pixels[(y * width + x) * 4 + 3];
+      expect(solid(0, 0), 255);
+      expect(solid(width - 1, 0), 255);
+      expect(solid(0, height - 1), 255);
+      expect(solid(width - 1, height - 1), 255);
+      expect(solid(width ~/ 2, height ~/ 2), 255);
     });
 
     testWidgets('says so when the share sheet cannot open', (tester) async {

@@ -147,11 +147,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             // Drawn inside its own boundary so it can be shared as a picture.
             RepaintBoundary(
               key: _quoteCardKey,
-              child: QuoteCard(
-                label: l10n.quoteOfTheDay,
-                text: quote.textFor(language),
-                author: quote.authorFor(language),
-                source: language == 'hi' ? quote.sourceHi : quote.source,
+              // The page's colour behind the card's round corners. Without
+              // it the corners of the shared picture are see-through, and
+              // many apps show that as black.
+              child: ColoredBox(
+                color: Theme.of(context).scaffoldBackgroundColor,
+                child: QuoteCard(
+                  label: l10n.quoteOfTheDay,
+                  text: quote.textFor(language),
+                  author: quote.authorFor(language),
+                  source: language == 'hi' ? quote.sourceHi : quote.source,
+                ),
               ),
             ),
             Align(
