@@ -68,7 +68,7 @@ class AdMobAdsService implements AdsService {
   Future<bool> _start() async {
     if (effectiveUnitId.isEmpty) return false;
     try {
-      await _gatherConsent().timeout(const Duration(seconds: 30));
+      await _gatherConsent();
       if (!await ConsentInformation.instance.canRequestAds()) return false;
       await MobileAds.instance.initialize();
       return true;
@@ -86,9 +86,15 @@ class AdMobAdsService implements AdsService {
       if (!done.isCompleted) done.complete();
     }
 
+    // Only the question to Google's servers is timed. Once the form is on
+    // screen the person may take as long as they like over it: giving up
+    // on them after half a minute left the app without ads for that run,
+    // whatever they then answered.
+    final noAnswer = Timer(const Duration(seconds: 30), finish);
     ConsentInformation.instance.requestConsentInfoUpdate(
       ConsentRequestParameters(),
       () async {
+        noAnswer.cancel();
         try {
           await ConsentForm.loadAndShowConsentFormIfRequired((error) {
             if (error != null) {
@@ -104,6 +110,7 @@ class AdMobAdsService implements AdsService {
       (error) {
         // Offline, for example. Consent from an earlier run still counts.
         debugPrint('Consent update failed: ${error.message}');
+        noAnswer.cancel();
         finish();
       },
     );
