@@ -18,8 +18,16 @@ final shareServiceProvider =
 class SystemShareService implements ShareService {
   const SystemShareService();
 
+  /// Whether the share sheet is being opened or is open.
+  static bool _open = false;
+
   @override
   Future<bool> share({required String text, Uint8List? png}) async {
+    // A second tap before the sheet has covered the app would put a second
+    // sheet on top of the first, and the plugin would then report the first
+    // one as not opened.
+    if (_open) return true;
+    _open = true;
     try {
       XFile? image;
       if (png != null) {
@@ -38,6 +46,8 @@ class SystemShareService implements ShareService {
     } catch (e) {
       debugPrint('Sharing failed: $e');
       return false;
+    } finally {
+      _open = false;
     }
   }
 }
