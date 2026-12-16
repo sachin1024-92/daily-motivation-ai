@@ -157,6 +157,8 @@ class _AdMobBanner extends StatefulWidget {
 class _AdMobBannerState extends State<_AdMobBanner> {
   BannerAd? _ad;
   bool _loaded = false;
+  Timer? _tryAgain;
+  int _failures = 0;
 
   @override
   void initState() {
@@ -165,30 +167,59 @@ class _AdMobBannerState extends State<_AdMobBanner> {
   }
 
   Future<void> _load() async {
-    final size =
-        await AdSize.getLargeAnchoredAdaptiveBannerAdSize(
-            widget.width.truncate());
-    if (!mounted || size == null) return;
-    final ad = BannerAd(
-      adUnitId: widget.unitId,
-      size: size,
-      request: const AdRequest(),
-      listener: BannerAdListener(
-        onAdLoaded: (_) {
-          if (mounted) setState(() => _loaded = true);
-        },
-        onAdFailedToLoad: (ad, error) {
-          debugPrint('Banner did not load: ${error.message}');
-          ad.dispose();
-        },
-      ),
-    );
-    _ad = ad;
-    await ad.load();
+    BannerAd? ad;
+    try {
+      final size = await AdSize.getLargeAnchoredAdaptiveBannerAdSize(
+          widget.width.truncate());
+      if (!mounted) return;
+      if (size != null) {
+        ad = BannerAd(
+          adUnitId: widget.unitId,
+          size: size,
+          request: const AdRequest(),
+          listener: BannerAdListener(
+            onAdLoaded: (_) {
+              if (mounted) setState(() => _loaded = true);
+            },
+            onAdFailedToLoad: (ad, error) {
+              debugPrint('Banner did not load: ${error.message}');
+              // A banner on show refreshes itself. When a refresh finds no
+              // ad, the SDK keeps the one it has and tries again later, so
+              // that banner must stay.
+              if (!_loaded) _failed(ad);
+            },
+          ),
+        );
+        _ad = ad;
+        await ad.load();
+        return;
+      }
+    } catch (e) {
+      debugPrint('Banner did not load: $e');
+      if (_loaded) return;
+    }
+    _failed(ad);
+  }
+
+  /// [ad] did not load: no network, or no ad to show. It is null when the
+  /// phone could not even say how big a banner should be. Asks again after
+  /// a minute, then two, four, eight, and from then on every sixteen: a
+  /// screen left open does not stay without a banner, and a phone with no
+  /// network is not asked all the time.
+  void _failed(Ad? ad) {
+    if (!identical(_ad, ad)) return;
+    _ad = null;
+    ad?.dispose();
+    if (!mounted) return;
+    final wait = Duration(minutes: 1 << _failures.clamp(0, 4));
+    _failures++;
+    _tryAgain?.cancel();
+    _tryAgain = Timer(wait, _load);
   }
 
   @override
   void dispose() {
+    _tryAgain?.cancel();
     _ad?.dispose();
     super.dispose();
   }
