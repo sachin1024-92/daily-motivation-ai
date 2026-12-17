@@ -60,9 +60,15 @@ agreements.
 ## Before the first upload
 
 1. **Play Console account (you).** Sign in at play.google.com/console, pay the
-   one-time USD 25 fee and complete identity verification. Google verifies
-   your email addresses and phone number with one-time codes and links the
-   account to a Google payments profile in your real name.
+   one-time USD 25 fee and complete identity verification. You must be 18 or
+   older. The fee is paid by credit or debit card (prepaid cards are not
+   accepted), and Google may ask for a government ID in the same legal name
+   as the card. Google verifies your email addresses and phone number with
+   one-time codes and links the account to a Google payments profile in your
+   real name. A personal account also has to confirm a real Android phone
+   (Android 10 or later, not rooted) with the Play Console mobile app before
+   it can publish
+   ([Google's page](https://support.google.com/googleplay/android-developer/answer/14316361)).
    **What becomes public:** for a personal account Google shows your legal
    name, your country and the developer email address on Google Play, and
    your full address as soon as the account sells anything, which Momentum
