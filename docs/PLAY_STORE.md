@@ -21,6 +21,9 @@ agreements.
 - CI builds a test APK on every push. When the four signing secrets below are
   set, it also builds a signed App Bundle (`.aab`) for Play.
 - A privacy policy and terms, in English and Hindi, in [`website/`](../website).
+- A **Report** button under every AI reply in the coach chat, which Google
+  Play requires (see "AI-generated content" below). Reports arrive in the
+  coach server's log.
 
 ## Google Play rules that apply now
 
@@ -39,6 +42,16 @@ agreements.
 - **Subscriptions.** The purchase screen must show the price and that it
   renews until cancelled, and offer a way to restore; the Momentum Pro screen
   does.
+- **AI-generated content.** An app in which chatting with an AI is a central
+  feature must let people report an offensive reply to the developer without
+  leaving the app, and the developer is expected to use the reports
+  ([policy](https://support.google.com/googleplay/android-developer/answer/13985936)).
+  The coach is one of four tabs and the main reason to buy Momentum Pro, so
+  treat it as covered. Every reply a model wrote has a Report button; the
+  report (that reply and a reason, never what the person typed) goes to the
+  coach server, and you read reports in its log
+  ([how](../server/README.md#reports-of-coach-replies)). The button needs the
+  coach server: see "Do not ship".
 - **Closed testing (you).** Personal developer accounts created after
   13 November 2023 must run a closed test with at least 12 testers for 14 days
   before they can apply for production. This is the longest step, so start it
@@ -154,6 +167,13 @@ build was given `ADMOB_BANNER_ID` / `COACH_API_URL`.
   fraud prevention. Use
   [Google's AdMob data disclosure guide](https://developers.google.com/admob/android/privacy/play-data-disclosure)
   for the exact boxes.
+- **Reported coach replies (collected, kept up to 30 days):** when someone
+  taps Report under an AI reply, that reply, the reason they chose, which
+  model wrote it and the app's language go to the coach server's log. What
+  they typed is not sent. Declare it under the same "Messages > Other in-app
+  messages" entry. Because reports are kept, that entry is no longer
+  "processed ephemerally", and it gains the purpose "Fraud prevention,
+  security, and compliance".
 - **Purchases:** handled by Google Play. Declare "Purchase history":
   collected by Google Play Billing for app functionality; the app itself only
   learns whether the subscription is active.
@@ -217,5 +237,11 @@ plan. Options while the code repo stays private:
 
 - An xAI or other AI-provider key inside the app. The app only knows the coach
   server's URL. The key lives on the server (see `server/README.md`).
+- A build without `COACH_API_URL` under the current store listing. Most
+  phones would then get only the built-in notes where the listing promises
+  an AI coach, and a phone with Gemini Nano would get AI replies with no
+  Report button, because reports go to the coach server. Deploy the server
+  first, or take the AI coach out of the listing and out of Momentum Pro for
+  that release.
 - A release built without `key.properties`. It's signed with the debug key,
   and Play rejects it.

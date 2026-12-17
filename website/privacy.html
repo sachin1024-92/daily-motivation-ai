@@ -97,6 +97,8 @@
 <p><strong>Safety message.</strong> If a message contains words that suggest you may be thinking of harming yourself, the app shows a fixed message with emergency and helpline numbers instead of an AI reply. This check happens on your phone, and that message is not sent to the live coach.</p>
 <p><strong>Live AI coach.</strong> The live coach answers a few messages a day in the free version, and without that limit with Momentum Pro. When you send a message to the live coach, your chat messages are sent over the internet to the Momentum coach server, which forwards them to xAI (Grok) to generate a reply. The reply is then sent back to your phone.</p>
 <p>We do not store your chat messages on our server beyond the brief processing needed to get a reply, and we don't use them for advertising or sell them. xAI processes the messages to generate the reply under its own terms and <a href="https://x.ai/legal/privacy-policy">privacy policy</a>.</p>
+<!-- TODO(owner): reported replies stay in the coach server's log for as long as your host keeps logs (Google Cloud: 30 days unless you change it). Change "30 days" in the next paragraph, in both languages, if yours differs. -->
+<p><strong>Reporting a reply.</strong> Every reply written by AI has a Report button under it. If you use it, that one reply, the reason you choose, which coach wrote it (the live coach or the one on your phone) and the app's language are sent to the Momentum coach server, so that we can see what went wrong and improve the coach. This is the only time a reply from the on-device coach leaves your phone. Your own messages are never sent with a report. We keep reported replies for up to 30 days.</p>
 <p>Please don't share sensitive personal information in the chat — for example passwords, ID numbers, financial details or health information.</p></div>
 <div class="hi" lang="hi"><p>चैट स्क्रीन हमेशा बताती है कि जवाब कौन दे रहा है: “ऑफ़लाइन मोड”, “ऑन-डिवाइस AI” या “लाइव कोच”।</p>
 <p><strong>बिल्ट-इन कोच।</strong> जब आप ऑफ़लाइन हों, या कोई AI कोच उपलब्ध न हो, तब कोच ऐप में पहले से मौजूद जवाब देता है। ये बातचीत आपके डिवाइस पर ही रहती है।</p>
@@ -104,6 +106,7 @@
 <p><strong>सुरक्षा संदेश।</strong> अगर किसी मैसेज में ऐसे शब्द हों जिनसे लगे कि आप ख़ुद को नुक़सान पहुँचाने के बारे में सोच रहे हैं, तो ऐप AI जवाब की जगह आपातकालीन और हेल्पलाइन नंबरों वाला एक तय संदेश दिखाता है। यह जाँच आपके फ़ोन पर होती है, और वह मैसेज लाइव कोच को नहीं भेजा जाता।</p>
 <p><strong>लाइव AI कोच।</strong> फ़्री वर्ज़न में लाइव कोच रोज़ कुछ मैसेज का जवाब देता है, और Momentum Pro में यह सीमा नहीं रहती। जब आप लाइव कोच को मैसेज भेजते हैं, तो आपके चैट मैसेज इंटरनेट के ज़रिए Momentum कोच सर्वर पर भेजे जाते हैं, जो जवाब बनाने के लिए उन्हें xAI (Grok) को आगे भेजता है। फिर जवाब आपके फ़ोन पर वापस आता है।</p>
 <p>जवाब पाने के लिए ज़रूरी थोड़ी-सी प्रोसेसिंग के अलावा हम आपके चैट मैसेज अपने सर्वर पर नहीं रखते, और न ही उन्हें विज्ञापन के लिए इस्तेमाल करते हैं या बेचते हैं। xAI जवाब बनाने के लिए मैसेज को अपनी शर्तों और <a href="https://x.ai/legal/privacy-policy">गोपनीयता नीति</a> के तहत प्रोसेस करता है।</p>
+<p><strong>जवाब की रिपोर्ट।</strong> AI के लिखे हर जवाब के नीचे “रिपोर्ट करें” बटन होता है। इसे इस्तेमाल करने पर वही एक जवाब, आपका चुना हुआ कारण, जवाब किस कोच ने लिखा (लाइव कोच या आपके फ़ोन वाला) और ऐप की भाषा Momentum कोच सर्वर पर भेजी जाती है, ताकि हम देख सकें कि क्या ग़लत हुआ और कोच को बेहतर बना सकें। सिर्फ़ इसी स्थिति में ऑन-डिवाइस कोच का कोई जवाब आपके फ़ोन से बाहर जाता है। रिपोर्ट के साथ आपके अपने मैसेज कभी नहीं भेजे जाते। रिपोर्ट किए गए जवाब हम ज़्यादा से ज़्यादा 30 दिन तक रखते हैं।</p>
 <p>कृपया चैट में संवेदनशील निजी जानकारी साझा न करें — जैसे पासवर्ड, पहचान-पत्र नंबर, आर्थिक जानकारी या स्वास्थ्य से जुड़ी बातें।</p></div>
 </section>
 
@@ -138,8 +141,8 @@
 
 <section id="sharing" style="padding:0">
 <h2><span class="en">Sharing and selling</span><span class="hi" lang="hi">जानकारी साझा करना और बेचना</span></h2>
-<div class="en"><p>We do not sell your personal information. Information leaves your device only in the ways described above: chat messages you send to the live AI coach (passed to xAI to generate a reply), information collected by Google AdMob in the free version, and purchase handling by Google Play. We may disclose information if the law requires it.</p></div>
-<div class="hi" lang="hi"><p>हम आपकी निजी जानकारी नहीं बेचते। जानकारी आपके डिवाइस से सिर्फ़ ऊपर बताए गए तरीकों से बाहर जाती है: लाइव AI कोच को भेजे गए चैट मैसेज (जवाब बनाने के लिए xAI को भेजे जाते हैं), फ़्री वर्ज़न में Google AdMob द्वारा जमा की गई जानकारी, और Google Play द्वारा ख़रीदारी का प्रबंधन। क़ानून की माँग होने पर हम जानकारी साझा कर सकते हैं।</p></div>
+<div class="en"><p>We do not sell your personal information. Information leaves your device only in the ways described above: chat messages you send to the live AI coach (passed to xAI to generate a reply), a coach reply you choose to report, information collected by Google AdMob in the free version, and purchase handling by Google Play. We may disclose information if the law requires it.</p></div>
+<div class="hi" lang="hi"><p>हम आपकी निजी जानकारी नहीं बेचते। जानकारी आपके डिवाइस से सिर्फ़ ऊपर बताए गए तरीकों से बाहर जाती है: लाइव AI कोच को भेजे गए चैट मैसेज (जवाब बनाने के लिए xAI को भेजे जाते हैं), कोच का वह जवाब जिसकी आप रिपोर्ट करते हैं, फ़्री वर्ज़न में Google AdMob द्वारा जमा की गई जानकारी, और Google Play द्वारा ख़रीदारी का प्रबंधन। क़ानून की माँग होने पर हम जानकारी साझा कर सकते हैं।</p></div>
 </section>
 
 <section id="children" style="padding:0">

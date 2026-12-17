@@ -241,6 +241,35 @@ class AppLocalizationsHi extends AppLocalizations {
       'AI के जवाब ग़लत हो सकते हैं। यह चिकित्सा या मानसिक स्वास्थ्य की सलाह नहीं है।';
 
   @override
+  String get chatReport => 'रिपोर्ट करें';
+
+  @override
+  String get chatReported => 'रिपोर्ट भेज दी गई। धन्यवाद।';
+
+  @override
+  String get chatReportTitle => 'इस जवाब की रिपोर्ट करें';
+
+  @override
+  String get chatReportBody =>
+      'चुनिए कि इसमें क्या ग़लत है। इसके बाद यह जवाब Momentum बनाने वालों को भेजा जाता है, ताकि कोच को बेहतर बनाया जा सके। आपके अपने मैसेज नहीं भेजे जाते।';
+
+  @override
+  String get chatReportOffensive => 'आपत्तिजनक या नफ़रत भरा';
+
+  @override
+  String get chatReportHarmful => 'नुक़सानदेह या असुरक्षित';
+
+  @override
+  String get chatReportWrong => 'ग़लत या भ्रामक';
+
+  @override
+  String get chatReportOther => 'कुछ और';
+
+  @override
+  String get chatReportFailed =>
+      'रिपोर्ट नहीं भेजी जा सकी। अपना कनेक्शन जाँचकर फिर कोशिश कीजिए।';
+
+  @override
   String get coachOfflineHabit =>
       'आदतों पर आपकी मेहनत शानदार है! रोज़ के छोटे क़दम मिलकर बड़े नतीजे बनते हैं। बस आते रहिए — आप कुछ बढ़िया बना रहे हैं।';
 

@@ -10,10 +10,14 @@ class ChatTurn {
     required this.text,
     this.live = false,
     this.onPhoneOnly = false,
+    this.source,
   });
 
   final bool fromUser;
   final String text;
+
+  /// For a coach reply: who wrote it. Null for what the person typed.
+  final CoachReplySource? source;
 
   /// True for what was typed, and answered, while the chat said "On-device
   /// AI". Such a turn is never sent to the server, not even as context after
@@ -46,6 +50,19 @@ enum CoachReplySource {
   /// The fixed support message shown when a message suggests the person may
   /// be in danger. Never written by a model.
   safety,
+}
+
+/// What a person says is wrong with a coach reply they report.
+enum CoachReportReason {
+  offensive('offensive'),
+  harmful('harmful'),
+  wrong('wrong'),
+  other('other');
+
+  const CoachReportReason(this.code);
+
+  /// The name the coach server knows the reason by.
+  final String code;
 }
 
 /// The coach's built-in wording. English unless the app supplies another
@@ -264,6 +281,9 @@ class CoachService {
   /// The server refuses bodies over 16 KB.
   static const int maxBodyBytes = 16 * 1024;
 
+  /// Longest reply sent in a report; the server refuses longer ones.
+  static const int maxReportChars = 4000;
+
   final http.Client _client;
   final bool _ownsClient;
   final String baseUrl;
@@ -272,6 +292,16 @@ class CoachService {
 
   /// True when a coach server URL was provided.
   bool get isLive => baseUrl.isNotEmpty;
+
+  /// True when a coach reply can be reported. Reports go to the developer
+  /// through the coach server, so there has to be one.
+  bool get canReport => isLive;
+
+  Map<String, String> get _headers => {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+        if (_appToken.isNotEmpty) 'X-App-Token': _appToken,
+      };
 
   /// Replies to the last user turn in [conversation], using the turns before
   /// it as context. Never throws: on any problem it answers offline, and
@@ -299,11 +329,7 @@ class CoachService {
       final response = await _client
           .post(
             Uri.parse('$baseUrl/v1/coach'),
-            headers: {
-              'Content-Type': 'application/json',
-              'Accept': 'application/json',
-              if (_appToken.isNotEmpty) 'X-App-Token': _appToken,
-            },
+            headers: _headers,
             body: jsonEncode({'messages': messages}),
           )
           .timeout(timeout);
@@ -327,6 +353,48 @@ class CoachService {
     }
   }
 
+  /// Reports the coach reply [reply] to the developer, with what the person
+  /// says is wrong with it. Google Play asks this of every app that writes
+  /// with AI: a way to report a reply without leaving the app.
+  ///
+  /// Only the reply is sent, never what the person typed. [onDevice] says
+  /// that the phone's own model wrote it. True when the server took the
+  /// report. Never throws.
+  Future<bool> report({
+    required String reply,
+    required CoachReportReason reason,
+    required bool onDevice,
+    String languageCode = '',
+  }) async {
+    if (!canReport) return false;
+    var text = _truncate(reply.trim(), maxReportChars);
+    if (text.isEmpty) return false;
+
+    String body() => jsonEncode({
+          'reply': text,
+          'reason': reason.code,
+          'engine': onDevice ? 'on_device' : 'live',
+          if (_languageCode.hasMatch(languageCode)) 'lang': languageCode,
+        });
+    // JSON can need several bytes for one character, so a long reply is cut
+    // further until the request fits.
+    while (utf8.encode(body()).length > maxBodyBytes) {
+      text = _truncate(text, text.runes.length * 3 ~/ 4);
+    }
+
+    try {
+      final response = await _client
+          .post(Uri.parse('$baseUrl/v1/report'),
+              headers: _headers, body: body())
+          .timeout(timeout);
+      return response.statusCode >= 200 && response.statusCode < 300;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static final _languageCode = RegExp(r'^[a-z]{2,3}$');
+
   /// The request messages: the last [maxTurns] turns, each cut to
   /// [maxTurnChars], dropping the oldest until the body fits [maxBodyBytes].
   ///
@@ -342,7 +410,7 @@ class CoachService {
       for (final t in recent)
         {
           'role': t.fromUser ? 'user' : 'assistant',
-          'content': _truncate(t.text.trim()),
+          'content': _truncate(t.text.trim(), maxTurnChars),
         }
     ];
     while (messages.length > 1 &&
@@ -359,10 +427,10 @@ class CoachService {
   }
 
   /// Cuts on whole code points so an emoji is never split in half.
-  static String _truncate(String text) {
+  static String _truncate(String text, int maxChars) {
     final runes = text.runes;
-    if (runes.length <= maxTurnChars) return text;
-    return String.fromCharCodes(runes.take(maxTurnChars));
+    if (runes.length <= maxChars) return text;
+    return String.fromCharCodes(runes.take(maxChars));
   }
 
   /// The `reason` the coach server puts in a 429 body, or null when there is

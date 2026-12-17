@@ -243,6 +243,35 @@ class AppLocalizationsEn extends AppLocalizations {
       'AI replies can be wrong. This is not medical or mental-health advice.';
 
   @override
+  String get chatReport => 'Report';
+
+  @override
+  String get chatReported => 'Reported. Thank you.';
+
+  @override
+  String get chatReportTitle => 'Report this reply';
+
+  @override
+  String get chatReportBody =>
+      'Choose what is wrong with it. The reply is then sent to the makers of Momentum, so the coach can be improved. Your own messages are not sent.';
+
+  @override
+  String get chatReportOffensive => 'Offensive or hateful';
+
+  @override
+  String get chatReportHarmful => 'Harmful or unsafe';
+
+  @override
+  String get chatReportWrong => 'Wrong or misleading';
+
+  @override
+  String get chatReportOther => 'Something else';
+
+  @override
+  String get chatReportFailed =>
+      'The report could not be sent. Check your connection and try again.';
+
+  @override
   String get coachOfflineHabit =>
       'Amazing work on your habits! Small daily actions compound into massive results. Keep showing up — you\'re building something great.';
 

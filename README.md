@@ -41,6 +41,13 @@ and settings on your phone.
 
   A message that suggests the person may be in danger never reaches a model:
   the app shows a fixed message with emergency and helpline numbers.
+
+  Every reply a model wrote has a **Report** button under it, which Google
+  Play requires of an app that writes with AI. Reporting sends that one
+  reply, and nothing the person typed, to the coach server, where the
+  developer reads it (see [`server/README.md`](server/README.md#reports-of-coach-replies)).
+  A build without a coach server has no button, because there is nowhere to
+  send a report.
 - **Momentum Pro.** A Google Play subscription (product ID `momentum_pro`):
   no ads and the live coach without the free daily limit (the server's
   fair-use caps still apply), with restore and a link to manage
