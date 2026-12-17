@@ -38,7 +38,7 @@ QUOTES YOU CAN TRUST
 AN AI COACH THAT RESPECTS YOUR PRIVACY
 • Ask for motivation, habit advice or focus tips
 • On phones with Google's built-in Gemini Nano, the free coach writes its replies on your phone, and those messages never leave it
-• The live coach (on other phones, and with Momentum Pro) is answered by an AI service (xAI's Grok) through our server; our server does not store your messages
+• The live coach (on other phones, and with Momentum Pro) is answered by an AI service (xAI's Grok) through our server. Our server does not store your messages; xAI keeps them for up to 30 days to check for misuse
 • The chat always shows who is answering: Offline mode, On-device AI or Live coach
 • Report any AI reply from inside the chat. Only that reply is sent to us, never what you typed
 • Not a therapist: if a message suggests you may be in danger, the app shows emergency and helpline numbers instead of an AI reply

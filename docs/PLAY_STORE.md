@@ -154,13 +154,15 @@ build was given `ADMOB_BANNER_ID` / `COACH_API_URL`.
   live replies used today, and whether Pro is active.
 - **On-device AI coach:** processed on the phone by Google's on-device model.
   Not collected or shared.
-- **Live coach chat (collected, not stored):** messages are sent to the
-  Momentum coach server, which forwards them to xAI to write a reply. The
-  server doesn't store message contents; Cloud Run's request logs keep the
-  client IP and user agent (30 days by default), and the server keeps IPs in
-  memory only for rate limiting. Declare "Messages > Other in-app messages":
-  collected, processed ephemerally, purpose app functionality, shared with a
-  service provider, encrypted in transit.
+- **Live coach chat (collected; xAI keeps it for 30 days):** messages are
+  sent to the Momentum coach server, which forwards them to xAI to write a
+  reply. The server doesn't store message contents; Cloud Run's request logs
+  keep the client IP and user agent (30 days by default), and the server
+  keeps IPs in memory only for rate limiting. xAI stores API requests and
+  replies for 30 days by default to check for misuse, and doesn't train on
+  them without your permission
+  ([xAI's page](https://docs.grok.com/docs/resources/faq-api/security), read
+  December 2026).
 - **Ads (shared with Google AdMob):** "Device or other IDs" (advertising ID)
   and approximate location derived from IP, plus app interactions and
   diagnostics that the ads SDK gathers. Purpose: advertising, analytics,
@@ -170,10 +172,24 @@ build was given `ADMOB_BANNER_ID` / `COACH_API_URL`.
 - **Reported coach replies (collected, kept up to 30 days):** when someone
   taps Report under an AI reply, that reply, the reason they chose, which
   model wrote it and the app's language go to the coach server's log. What
-  they typed is not sent. Declare it under the same "Messages > Other in-app
-  messages" entry. Because reports are kept, that entry is no longer
-  "processed ephemerally", and it gains the purpose "Fraud prevention,
-  security, and compliance".
+  they typed is not sent.
+- **What to enter for those two.** One data type, "Messages > Other in-app
+  messages" (Google's own example for it is chat content), answered with
+  [Google's definitions](https://support.google.com/googleplay/android-developer/answer/10787469):
+  - Collected: yes.
+  - Shared: no. Google doesn't count handing data to a service provider,
+    "an entity that processes user data on behalf of the developer and based
+    on the developer's instructions", as sharing. xAI is that for as long as
+    you never allow it to train on your API data; if you do, the answer
+    becomes yes.
+  - Processed ephemerally: no. That answer is only for data that is held in
+    memory just long enough to serve the request, and both xAI and the report
+    log keep it for 30 days.
+  - Required or optional: optional. People choose to chat with the live coach
+    and to report a reply, and the rest of the app works without either.
+  - Purposes: "App functionality", and "Fraud prevention, security, and
+    compliance" (xAI's misuse check, and the reports Google Play asks for).
+  - Encrypted in transit: yes.
 - **Purchases:** handled by Google Play. Declare "Purchase history":
   collected by Google Play Billing for app functionality; the app itself only
   learns whether the subscription is active.

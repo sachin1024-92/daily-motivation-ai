@@ -254,7 +254,12 @@ Write the app's privacy policy (and its Google Play Data safety answers) from
 all of the following, not only from what the server logs:
 
 - **Chat messages** are sent to xAI to produce replies. The server does not
-  store them or write them to its logs.
+  store them or write them to its logs. xAI does store them: by default it
+  keeps API requests and replies for 30 days to check for misuse, and does
+  not train on them without permission
+  ([its page](https://docs.grok.com/docs/resources/faq-api/security), read
+  December 2026). A team admin can switch that storage off ("zero data
+  retention") in the xAI console where it is offered.
 - **A reply that a person reports** is written to the server's log with the
   reason they chose, the model that wrote it and the app's language, and
   stays there as long as the log does. What the person typed is not part of

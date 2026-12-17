@@ -59,14 +59,14 @@
 <div class="en"><ul>
 <li>There is no account: you never sign up or log in.</li>
 <li>Your habits, streaks, settings and reminders are stored only on your phone.</li>
-<li>If you use the live AI coach, the chat messages you send go to the Momentum coach server and are passed to xAI (Grok) to write a reply. We don't keep them after the reply is generated.</li>
+<li>If you use the live AI coach, the chat messages you send go to the Momentum coach server and are passed to xAI (Grok) to write a reply. We don't keep them after the reply is generated; xAI keeps them for up to 30 days to check for misuse.</li>
 <li>The free version shows ads from Google AdMob, which may use your device's advertising ID.</li>
 <li>Momentum Pro payments are handled by Google Play. We never see your card or bank details.</li>
 </ul></div>
 <div class="hi" lang="hi"><ul>
 <li>कोई अकाउंट नहीं है: आपको कभी साइन-अप या लॉगिन नहीं करना पड़ता।</li>
 <li>आपकी आदतें, स्ट्रीक, सेटिंग्स और रिमाइंडर सिर्फ़ आपके फ़ोन में सेव रहते हैं।</li>
-<li>अगर आप लाइव AI कोच का उपयोग करते हैं, तो आपके भेजे गए चैट मैसेज Momentum कोच सर्वर पर जाते हैं और जवाब लिखने के लिए xAI (Grok) को भेजे जाते हैं। जवाब बनने के बाद हम उन्हें नहीं रखते।</li>
+<li>अगर आप लाइव AI कोच का उपयोग करते हैं, तो आपके भेजे गए चैट मैसेज Momentum कोच सर्वर पर जाते हैं और जवाब लिखने के लिए xAI (Grok) को भेजे जाते हैं। जवाब बनने के बाद हम उन्हें नहीं रखते; xAI ग़लत इस्तेमाल की जाँच के लिए उन्हें ज़्यादा से ज़्यादा 30 दिन तक रखता है।</li>
 <li>फ़्री वर्ज़न में Google AdMob के विज्ञापन दिखते हैं, जो आपके डिवाइस की विज्ञापन आईडी (advertising ID) का उपयोग कर सकते हैं।</li>
 <li>Momentum Pro का भुगतान Google Play संभालता है। हम आपके कार्ड या बैंक की जानकारी कभी नहीं देखते।</li>
 </ul></div>
@@ -96,7 +96,8 @@
 <p><strong>On-device AI coach.</strong> Some phones include Google's on-device AI model (Gemini Nano). On those phones Momentum can ask that model to write the reply. This happens on your phone: your messages are not sent to us, to xAI or to anyone else.</p>
 <p><strong>Safety message.</strong> If a message contains words that suggest you may be thinking of harming yourself, the app shows a fixed message with emergency and helpline numbers instead of an AI reply. This check happens on your phone, and that message is not sent to the live coach.</p>
 <p><strong>Live AI coach.</strong> The live coach answers a few messages a day in the free version, and without that limit with Momentum Pro. When you send a message to the live coach, your chat messages are sent over the internet to the Momentum coach server, which forwards them to xAI (Grok) to generate a reply. The reply is then sent back to your phone.</p>
-<p>We do not store your chat messages on our server beyond the brief processing needed to get a reply, and we don't use them for advertising or sell them. xAI processes the messages to generate the reply under its own terms and <a href="https://x.ai/legal/privacy-policy">privacy policy</a>.</p>
+<!-- TODO(owner): the next paragraph gives xAI's default for API accounts, read in December 2026 at https://docs.grok.com/docs/resources/faq-api/security : requests and replies stored for 30 days, not used for training without permission. Check it again before launch. Change the sentence, in both languages, if you switch on zero data retention in the xAI console or ever allow xAI to train on your API data. -->
+<p>We do not store your chat messages on our server beyond the brief processing needed to get a reply, and we don't use them for advertising or sell them. xAI processes the messages to generate the reply under its own terms and <a href="https://x.ai/legal/privacy-policy">privacy policy</a>. xAI keeps the messages and its reply for up to 30 days to check for misuse, then deletes them, and does not use them to train its AI models.</p>
 <!-- TODO(owner): reported replies stay in the coach server's log for as long as your host keeps logs (Google Cloud: 30 days unless you change it). Change "30 days" in the next paragraph, in both languages, if yours differs. -->
 <p><strong>Reporting a reply.</strong> Every reply written by AI has a Report button under it. If you use it, that one reply, the reason you choose, which coach wrote it (the live coach or the one on your phone) and the app's language are sent to the Momentum coach server, so that we can see what went wrong and improve the coach. This is the only time a reply from the on-device coach leaves your phone. Your own messages are never sent with a report. We keep reported replies for up to 30 days.</p>
 <p>Please don't share sensitive personal information in the chat — for example passwords, ID numbers, financial details or health information.</p></div>
@@ -105,7 +106,7 @@
 <p><strong>ऑन-डिवाइस AI कोच।</strong> कुछ फ़ोन में Google का ऑन-डिवाइस AI मॉडल (Gemini Nano) होता है। ऐसे फ़ोन पर Momentum जवाब लिखने के लिए उसी मॉडल का उपयोग कर सकता है। यह सब आपके फ़ोन पर ही होता है: आपके मैसेज न हमें भेजे जाते हैं, न xAI को, न किसी और को।</p>
 <p><strong>सुरक्षा संदेश।</strong> अगर किसी मैसेज में ऐसे शब्द हों जिनसे लगे कि आप ख़ुद को नुक़सान पहुँचाने के बारे में सोच रहे हैं, तो ऐप AI जवाब की जगह आपातकालीन और हेल्पलाइन नंबरों वाला एक तय संदेश दिखाता है। यह जाँच आपके फ़ोन पर होती है, और वह मैसेज लाइव कोच को नहीं भेजा जाता।</p>
 <p><strong>लाइव AI कोच।</strong> फ़्री वर्ज़न में लाइव कोच रोज़ कुछ मैसेज का जवाब देता है, और Momentum Pro में यह सीमा नहीं रहती। जब आप लाइव कोच को मैसेज भेजते हैं, तो आपके चैट मैसेज इंटरनेट के ज़रिए Momentum कोच सर्वर पर भेजे जाते हैं, जो जवाब बनाने के लिए उन्हें xAI (Grok) को आगे भेजता है। फिर जवाब आपके फ़ोन पर वापस आता है।</p>
-<p>जवाब पाने के लिए ज़रूरी थोड़ी-सी प्रोसेसिंग के अलावा हम आपके चैट मैसेज अपने सर्वर पर नहीं रखते, और न ही उन्हें विज्ञापन के लिए इस्तेमाल करते हैं या बेचते हैं। xAI जवाब बनाने के लिए मैसेज को अपनी शर्तों और <a href="https://x.ai/legal/privacy-policy">गोपनीयता नीति</a> के तहत प्रोसेस करता है।</p>
+<p>जवाब पाने के लिए ज़रूरी थोड़ी-सी प्रोसेसिंग के अलावा हम आपके चैट मैसेज अपने सर्वर पर नहीं रखते, और न ही उन्हें विज्ञापन के लिए इस्तेमाल करते हैं या बेचते हैं। xAI जवाब बनाने के लिए मैसेज को अपनी शर्तों और <a href="https://x.ai/legal/privacy-policy">गोपनीयता नीति</a> के तहत प्रोसेस करता है। xAI ग़लत इस्तेमाल की जाँच के लिए इन मैसेज और अपने जवाब को ज़्यादा से ज़्यादा 30 दिन तक रखता है, फिर मिटा देता है, और इन्हें अपने AI मॉडल को सिखाने (ट्रेनिंग) के लिए इस्तेमाल नहीं करता।</p>
 <p><strong>जवाब की रिपोर्ट।</strong> AI के लिखे हर जवाब के नीचे “रिपोर्ट करें” बटन होता है। इसे इस्तेमाल करने पर वही एक जवाब, आपका चुना हुआ कारण, जवाब किस कोच ने लिखा (लाइव कोच या आपके फ़ोन वाला) और ऐप की भाषा Momentum कोच सर्वर पर भेजी जाती है, ताकि हम देख सकें कि क्या ग़लत हुआ और कोच को बेहतर बना सकें। सिर्फ़ इसी स्थिति में ऑन-डिवाइस कोच का कोई जवाब आपके फ़ोन से बाहर जाता है। रिपोर्ट के साथ आपके अपने मैसेज कभी नहीं भेजे जाते। रिपोर्ट किए गए जवाब हम ज़्यादा से ज़्यादा 30 दिन तक रखते हैं।</p>
 <p>कृपया चैट में संवेदनशील निजी जानकारी साझा न करें — जैसे पासवर्ड, पहचान-पत्र नंबर, आर्थिक जानकारी या स्वास्थ्य से जुड़ी बातें।</p></div>
 </section>
