@@ -60,7 +60,16 @@ agreements.
 ## Before the first upload
 
 1. **Play Console account (you).** Sign in at play.google.com/console, pay the
-   one-time USD 25 fee and complete identity verification.
+   one-time USD 25 fee and complete identity verification. Google verifies
+   your email addresses and phone number with one-time codes and links the
+   account to a Google payments profile in your real name.
+   **What becomes public:** for a personal account Google shows your legal
+   name, your country and the developer email address on Google Play, and
+   your full address as soon as the account sells anything, which Momentum
+   Pro does
+   ([Google's page](https://support.google.com/googleplay/android-developer/answer/13628312)).
+   The address is the one in the payments profile. Decide before you create
+   the subscription whether you accept that.
 2. **Upload key (you).** Create it once and keep it, and its passwords, out of
    the repo:
 
@@ -77,10 +86,17 @@ agreements.
    Play App Signing when you upload it. Back the keystore up somewhere safe:
    if it's lost, you have to go through Google's upload-key reset.
 3. **App id.** `app.momentumcoach` becomes permanent with the first upload.
+   **A new number for every upload:** Play refuses a build whose version
+   code it has already received. Before each further upload, raise the number
+   after the `+` in `version:` in `pubspec.yaml` (`1.0.0+1`, then `1.0.0+2`,
+   and so on).
 4. **Privacy policy URL.** `https://sachin1024-92.github.io/momentum/privacy.html`
-   once the website is live (see "Website hosting" below). First replace the
-   placeholder support email marked `TODO(owner)` in `website/privacy.html`
-   and `website/terms.html`.
+   once the website is live (see "Website hosting" below). The app's own
+   links to the privacy policy and the terms (Settings and the Momentum Pro
+   screen) open the same address, so they do nothing useful until it is.
+   First replace the placeholder support email marked `TODO(owner)` in
+   `tools/site/build_site.py`, set the effective date there to the day the
+   site goes live, and regenerate (`tools/site/README.md`).
 5. **Store listing.** Title, short and full description (English and Hindi),
    a 512×512 icon, a 1024×500 feature graphic and at least 2 phone
    screenshots. The text is ready in [`docs/store-listing/`](store-listing)
