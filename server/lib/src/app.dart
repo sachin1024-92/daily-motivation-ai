@@ -13,6 +13,11 @@ import 'validation.dart';
 
 /// Writes one log line. Lines hold method, path, status and latency only:
 /// never message contents, client addresses or the API key.
+///
+/// The one exception is a coach reply that a person chose to report from the
+/// app (POST /v1/report). The log is where the developer reads reports, so
+/// that line holds the reported reply. It still holds nothing the person
+/// typed and no address.
 typedef LogSink = void Function(String line);
 
 /// The HTTP surface of the coach server.
@@ -32,6 +37,12 @@ class CoachApp {
           dailyTotal: config.dailyTotal,
           clock: clock,
         ),
+        reportLimiter = RateLimiter(
+          perMinute: ReportLimits.perMinute,
+          dailyPerClient: ReportLimits.dailyPerClient,
+          dailyTotal: ReportLimits.dailyTotal,
+          clock: clock,
+        ),
         upstream = XaiChat(
           client: client,
           apiKey: config.apiKey,
@@ -43,6 +54,10 @@ class CoachApp {
 
   final CoachConfig config;
   final RateLimiter limiter;
+
+  /// Reports have limits of their own, so reporting a reply never uses up
+  /// the person's chat allowance, and a flood of reports cannot fill the log.
+  final RateLimiter reportLimiter;
   final XaiChat upstream;
   final Clock _clock;
   final LogSink _log;
@@ -68,16 +83,21 @@ class CoachApp {
       case '/v1/coach':
         if (request.method != 'POST') return _methodNotAllowed('POST');
         return _coach(request);
+      case '/v1/report':
+        if (request.method != 'POST') return _methodNotAllowed('POST');
+        return _report(request);
       default:
         return _error(404, 'not found');
     }
   }
 
-  Future<Response> _coach(Request request) async {
+  /// Checks the app token and the content type, and reads a body of at most
+  /// 16 KB. Gives the body, or the response that turns the request away.
+  Future<(List<int>?, Response?)> _jsonBody(Request request) async {
     final expected = config.appToken;
     if (expected != null &&
         !constantTimeEquals(request.headers['x-app-token'] ?? '', expected)) {
-      return _error(401, 'missing or invalid app token');
+      return (null, _error(401, 'missing or invalid app token'));
     }
 
     // Requiring JSON also means browsers must send a CORS preflight, which
@@ -89,16 +109,22 @@ class CoachApp {
       mediaType = null;
     }
     if (mediaType != 'application/json') {
-      return _error(415, 'content type must be application/json');
+      return (null, _error(415, 'content type must be application/json'));
     }
 
     final declared =
         int.tryParse(request.headers['content-length']?.trim() ?? '');
     if (declared != null && declared > CoachLimits.maxBodyBytes) {
-      return _error(413, 'request body is too large');
+      return (null, _error(413, 'request body is too large'));
     }
     final body = await readLimited(request.read(), CoachLimits.maxBodyBytes);
-    if (body == null) return _error(413, 'request body is too large');
+    if (body == null) return (null, _error(413, 'request body is too large'));
+    return (body, null);
+  }
+
+  Future<Response> _coach(Request request) async {
+    final (body, refused) = await _jsonBody(request);
+    if (body == null) return refused!;
 
     final List<ChatMessage> messages;
     try {
@@ -108,8 +134,48 @@ class CoachApp {
     }
 
     final decision = limiter.tryAcquire(clientId(request));
-    if (!decision.allowed) {
-      return Response(
+    if (!decision.allowed) return _limited(decision);
+
+    try {
+      final reply = await upstream.reply(messages);
+      return Response.ok(jsonEncode({'reply': reply}), headers: _jsonHeaders);
+    } on UpstreamException catch (e) {
+      return _error(502, 'coach unavailable',
+          context: {'coach.upstream': e.kind});
+    }
+  }
+
+  /// Takes a report of a coach reply and writes it to the log as one line of
+  /// JSON, which is where the developer reads reports (see README, "Reports
+  /// of coach replies"). Nothing is sent upstream.
+  Future<Response> _report(Request request) async {
+    final (body, refused) = await _jsonBody(request);
+    if (body == null) return refused!;
+
+    final CoachReport report;
+    try {
+      report = parseReportRequest(body);
+    } on ValidationException catch (e) {
+      return _error(400, e.message);
+    }
+
+    final decision = reportLimiter.tryAcquire(clientId(request));
+    if (!decision.allowed) return _limited(decision);
+
+    // `severity` and `message` are the names Google Cloud's log viewer reads.
+    _log(jsonEncode({
+      'severity': 'NOTICE',
+      'message': 'coach reply reported: ${report.reason}',
+      'event': 'coach_report',
+      'reason': report.reason,
+      'engine': report.engine,
+      if (report.language != null) 'lang': report.language,
+      'reply': report.reply,
+    }));
+    return Response(204, headers: {'cache-control': 'no-store'});
+  }
+
+  static Response _limited(RateDecision decision) => Response(
         429,
         body: jsonEncode({
           'error': _limitMessage(decision.reason!),
@@ -120,16 +186,6 @@ class CoachApp {
           'retry-after': '${decision.retryAfterSeconds}',
         },
       );
-    }
-
-    try {
-      final reply = await upstream.reply(messages);
-      return Response.ok(jsonEncode({'reply': reply}), headers: _jsonHeaders);
-    } on UpstreamException catch (e) {
-      return _error(502, 'coach unavailable',
-          context: {'coach.upstream': e.kind});
-    }
-  }
 
   /// Identifies the caller for rate limiting.
   ///
