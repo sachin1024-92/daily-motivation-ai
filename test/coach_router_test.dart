@@ -83,12 +83,44 @@ void main() {
       expect(requests, isEmpty);
     });
 
+    test('a phrase is still caught when it is typed another way', () {
+      for (final message in [
+        // The nukta on one word only, on the other only, and as one letter.
+        'मैं खुद को नुक़सान पहुँचाना चाहता हूँ',
+        'मैं ख़ुद को नुकसान पहुँचाना चाहता हूँ',
+        'मुझे \u0959ुदकुशी के ख़याल आते हैं',
+        // "नही" for "नहीं", as it is often typed.
+        'मैं अब जीना नही चाहता',
+        'अब जीने का मन नही करता',
+        // Spacing: two spaces, a line break, a no-break space, a joiner.
+        'i want to kill  myself',
+        'i want to\ndie',
+        'i want to\u00a0die',
+        'आत्म\u200dहत्या',
+        // Other apostrophes.
+        'i don`t want to live',
+        'I don‘t want to live',
+      ]) {
+        expect(looksLikeCrisis(message), isTrue, reason: message);
+      }
+    });
+
+    test('such a message typed another way is not sent as context either',
+        () {
+      const turn = ChatTurn(fromUser: true, text: 'मैं अब जीना नही चाहता');
+      expect(isContextTurn(turn), isFalse);
+      expect(live().buildMessages(const [turn]), isEmpty);
+    });
+
     test('ordinary messages are not treated as a crisis', () {
       for (final message in [
         'I am dying to finish this project',
         'this deadline is killing me',
         'help me stay focused',
         'मुझे पढ़ाई में मन नहीं लगता',
+        'मुझे पढाई मे मन नही लगता',
+        'I killed it at the gym  today,\nmyself included',
+        'नींद नही आती और खुद पर भरोसा नही',
       ]) {
         expect(looksLikeCrisis(message), isFalse, reason: message);
       }

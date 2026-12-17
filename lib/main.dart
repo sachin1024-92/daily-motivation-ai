@@ -7,6 +7,7 @@ import 'package:momentum/l10n/app_localizations.dart';
 import 'package:momentum/l10n/l10n_delegates.dart';
 import 'package:momentum/providers/ads_provider.dart';
 import 'package:momentum/providers/focus_provider.dart';
+import 'package:momentum/providers/habits_provider.dart';
 import 'package:momentum/providers/locale_provider.dart';
 import 'package:momentum/providers/on_device_ai_provider.dart';
 import 'package:momentum/providers/pro_provider.dart';
@@ -72,6 +73,12 @@ class MomentumApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeProvider);
+    // Starts a new day for the habits at midnight and on return to the app.
+    ref.watch(habitsDaySyncProvider);
+    // Catches the focus timer up on return to the app, on any tab.
+    ref.watch(focusSyncProvider);
+    // Asks Google Play about Momentum Pro again on return to the app.
+    ref.watch(proSyncProvider);
     // Keeps scheduled reminders in step with settings and habits.
     ref.watch(reminderSyncProvider);
     // Keeps the home screen widget in step with habits.
@@ -111,6 +118,11 @@ class MainNavigation extends StatefulWidget {
 class _MainNavigationState extends State<MainNavigation> {
   int _currentIndex = 0;
 
+  /// The tabs opened so far. A tab is built when it is first opened and
+  /// then kept, so going to another tab and back does not lose a chat, a
+  /// half-typed message or a reply that was still on its way.
+  final _opened = <int>{0};
+
   final List<Widget> _screens = const [
     HomeScreen(),
     HabitsScreen(),
@@ -124,7 +136,16 @@ class _MainNavigationState extends State<MainNavigation> {
     return Scaffold(
       body: Column(
         children: [
-          Expanded(child: _screens[_currentIndex]),
+          Expanded(
+            child: IndexedStack(
+              index: _currentIndex,
+              sizing: StackFit.expand,
+              children: [
+                for (var i = 0; i < _screens.length; i++)
+                  _opened.contains(i) ? _screens[i] : const SizedBox.shrink(),
+              ],
+            ),
+          ),
           // Ads stay off the timer and the chat, where they would distract
           // or sit next to the send button.
           if (_currentIndex < 2) const BannerSlot(),
@@ -132,7 +153,10 @@ class _MainNavigationState extends State<MainNavigation> {
       ),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _currentIndex,
-        onTap: (index) => setState(() => _currentIndex = index),
+        onTap: (index) => setState(() {
+          _currentIndex = index;
+          _opened.add(index);
+        }),
         items: [
           BottomNavigationBarItem(
             icon: const Icon(Icons.home_rounded),

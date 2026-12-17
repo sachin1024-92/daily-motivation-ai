@@ -68,7 +68,7 @@ class AdMobAdsService implements AdsService {
   Future<bool> _start() async {
     if (effectiveUnitId.isEmpty) return false;
     try {
-      await _gatherConsent().timeout(const Duration(seconds: 30));
+      await _gatherConsent();
       if (!await ConsentInformation.instance.canRequestAds()) return false;
       await MobileAds.instance.initialize();
       return true;
@@ -86,9 +86,15 @@ class AdMobAdsService implements AdsService {
       if (!done.isCompleted) done.complete();
     }
 
+    // Only the question to Google's servers is timed. Once the form is on
+    // screen the person may take as long as they like over it: giving up
+    // on them after half a minute left the app without ads for that run,
+    // whatever they then answered.
+    final noAnswer = Timer(const Duration(seconds: 30), finish);
     ConsentInformation.instance.requestConsentInfoUpdate(
       ConsentRequestParameters(),
       () async {
+        noAnswer.cancel();
         try {
           await ConsentForm.loadAndShowConsentFormIfRequired((error) {
             if (error != null) {
@@ -104,6 +110,7 @@ class AdMobAdsService implements AdsService {
       (error) {
         // Offline, for example. Consent from an earlier run still counts.
         debugPrint('Consent update failed: ${error.message}');
+        noAnswer.cancel();
         finish();
       },
     );
@@ -150,6 +157,8 @@ class _AdMobBanner extends StatefulWidget {
 class _AdMobBannerState extends State<_AdMobBanner> {
   BannerAd? _ad;
   bool _loaded = false;
+  Timer? _tryAgain;
+  int _failures = 0;
 
   @override
   void initState() {
@@ -158,30 +167,59 @@ class _AdMobBannerState extends State<_AdMobBanner> {
   }
 
   Future<void> _load() async {
-    final size =
-        await AdSize.getLargeAnchoredAdaptiveBannerAdSize(
-            widget.width.truncate());
-    if (!mounted || size == null) return;
-    final ad = BannerAd(
-      adUnitId: widget.unitId,
-      size: size,
-      request: const AdRequest(),
-      listener: BannerAdListener(
-        onAdLoaded: (_) {
-          if (mounted) setState(() => _loaded = true);
-        },
-        onAdFailedToLoad: (ad, error) {
-          debugPrint('Banner did not load: ${error.message}');
-          ad.dispose();
-        },
-      ),
-    );
-    _ad = ad;
-    await ad.load();
+    BannerAd? ad;
+    try {
+      final size = await AdSize.getLargeAnchoredAdaptiveBannerAdSize(
+          widget.width.truncate());
+      if (!mounted) return;
+      if (size != null) {
+        ad = BannerAd(
+          adUnitId: widget.unitId,
+          size: size,
+          request: const AdRequest(),
+          listener: BannerAdListener(
+            onAdLoaded: (_) {
+              if (mounted) setState(() => _loaded = true);
+            },
+            onAdFailedToLoad: (ad, error) {
+              debugPrint('Banner did not load: ${error.message}');
+              // A banner on show refreshes itself. When a refresh finds no
+              // ad, the SDK keeps the one it has and tries again later, so
+              // that banner must stay.
+              if (!_loaded) _failed(ad);
+            },
+          ),
+        );
+        _ad = ad;
+        await ad.load();
+        return;
+      }
+    } catch (e) {
+      debugPrint('Banner did not load: $e');
+      if (_loaded) return;
+    }
+    _failed(ad);
+  }
+
+  /// [ad] did not load: no network, or no ad to show. It is null when the
+  /// phone could not even say how big a banner should be. Asks again after
+  /// a minute, then two, four, eight, and from then on every sixteen: a
+  /// screen left open does not stay without a banner, and a phone with no
+  /// network is not asked all the time.
+  void _failed(Ad? ad) {
+    if (!identical(_ad, ad)) return;
+    _ad = null;
+    ad?.dispose();
+    if (!mounted) return;
+    final wait = Duration(minutes: 1 << _failures.clamp(0, 4));
+    _failures++;
+    _tryAgain?.cancel();
+    _tryAgain = Timer(wait, _load);
   }
 
   @override
   void dispose() {
+    _tryAgain?.cancel();
     _ad?.dispose();
     super.dispose();
   }

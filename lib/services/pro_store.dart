@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:in_app_purchase_android/billing_client_wrappers.dart';
 import 'package:in_app_purchase_android/in_app_purchase_android.dart';
+import 'package:in_app_purchase_platform_interface/in_app_purchase_platform_interface.dart'
+    show InAppPurchasePlatform;
 
 /// One way to pay for Momentum Pro, for example the monthly or yearly plan.
 class ProOffer {
@@ -27,7 +29,8 @@ class ProOffer {
 /// The store that sells Momentum Pro. The app only ever talks to this, so
 /// tests and platforms without a store never touch the billing plugin.
 abstract class ProStore {
-  /// Emits whether this account owns Momentum Pro, each time the store says.
+  /// Emits whether this account owns Momentum Pro when the store reports it
+  /// unasked: a purchase made while the app is running arrives here.
   Stream<bool> get entitlement;
 
   /// The plans on sale; empty when the store or the product is unavailable.
@@ -38,7 +41,7 @@ abstract class ProStore {
   Future<bool> buy(String offerId);
 
   /// Asks the store what this account owns: true or false, or null when it
-  /// could not be checked (offline, no store).
+  /// could not be checked (no store, or the store did not answer).
   Future<bool?> restore();
 
   void dispose();
@@ -125,37 +128,49 @@ class PlayProStore implements ProStore {
   late final StreamSubscription<List<PurchaseDetails>> _updates;
   final _entitlement = StreamController<bool>.broadcast();
   final _products = <String, ProductDetails>{};
-  Completer<bool>? _restoring;
+
+  /// The purchase tokens being acknowledged right now.
+  final _acknowledging = <String>{};
+
+  /// How many times Google Play has reported a paid purchase on its own.
+  var _paidReports = 0;
 
   @override
   Stream<bool> get entitlement => _entitlement.stream;
 
-  Future<void> _onPurchases(List<PurchaseDetails> purchases) async {
-    var owned = false;
-    for (final purchase in purchases) {
-      if (purchase.productID != productId) continue;
-      final paid = purchaseIsPaid(purchase);
-      if (paid) owned = true;
-      // Google refunds a purchase that is not acknowledged within 3 days.
-      // One still waiting for payment cannot be acknowledged yet.
-      if (paid && purchase.pendingCompletePurchase) {
-        try {
-          await _billing.completePurchase(purchase);
-        } catch (e) {
-          debugPrint('Could not acknowledge the purchase: $e');
-        }
-      }
+  bool _isPaidPro(PurchaseDetails purchase) =>
+      purchase.productID == productId && purchaseIsPaid(purchase);
+
+  /// What Google Play reports on its own while the app is running: a
+  /// purchase just made, or one that has been paid for at last.
+  void _onPurchases(List<PurchaseDetails> purchases) {
+    final paid = purchases.where(_isPaidPro).toList();
+    if (paid.isEmpty) return;
+    _paidReports++;
+    // Pro first: the person has paid, and the acknowledgement can take a
+    // while.
+    _entitlement.add(true);
+    for (final purchase in paid) {
+      unawaited(_acknowledge(purchase));
     }
-    final restoring = _restoring;
-    final isRestoreBatch =
-        purchases.every((p) => p.status == PurchaseStatus.restored);
-    if (restoring != null && !restoring.isCompleted && isRestoreBatch) {
-      // A restore reports everything the account owns, even when that is
-      // nothing, so this batch is the full answer.
-      restoring.complete(owned);
-      _entitlement.add(owned);
-    } else if (owned) {
-      _entitlement.add(true);
+  }
+
+  /// Tells Google Play that the purchase arrived: Google refunds one that is
+  /// not acknowledged within 3 days. One still waiting for payment cannot be
+  /// acknowledged yet.
+  ///
+  /// If this fails, Play goes on reporting the purchase as unacknowledged and
+  /// the next [restore] tries again.
+  Future<void> _acknowledge(PurchaseDetails purchase) async {
+    if (!purchase.pendingCompletePurchase) return;
+    final token = purchase.verificationData.serverVerificationData;
+    if (!_acknowledging.add(token)) return;
+    try {
+      await _billing.completePurchase(purchase);
+    } catch (e) {
+      debugPrint('Could not acknowledge the purchase: $e');
+    } finally {
+      _acknowledging.remove(token);
     }
   }
 
@@ -200,17 +215,62 @@ class PlayProStore implements ProStore {
 
   @override
   Future<bool?> restore() async {
-    final waiting = _restoring = Completer<bool>();
+    final paidReports = _paidReports;
+    bool? owned;
     try {
-      if (!await _billing.isAvailable()) return null;
-      await _billing.restorePurchases();
-      return await waiting.future.timeout(const Duration(seconds: 10));
+      owned = await _askPlay().timeout(const Duration(seconds: 10));
     } catch (e) {
       debugPrint('Could not check purchases: $e');
-      return null;
-    } finally {
-      if (identical(_restoring, waiting)) _restoring = null;
     }
+    // A purchase reported while the question was out is newer than the
+    // answer to it.
+    if (owned != true && _paidReports != paidReports) return true;
+    return owned;
+  }
+
+  /// Asks Google Play what this account owns: true or false, or null when
+  /// Play did not answer.
+  ///
+  /// The plugin's own restore cannot tell "nothing" from "no answer". When
+  /// Play fails the query (service unavailable or disconnected, a network
+  /// error) the plugin reports success and the same empty list as for an
+  /// account that owns nothing, and a subscriber would lose Pro until the
+  /// next check that works. Play's real answer is only on the billing
+  /// client's result.
+  Future<bool?> _askPlay() async {
+    if (!await _billing.isAvailable()) return null;
+    final platform =
+        InAppPurchasePlatform.instance as InAppPurchaseAndroidPlatform;
+    // The plugin gives no other way to the billing client it holds, and a
+    // second client would take over its purchase updates.
+    // ignore: invalid_use_of_visible_for_testing_member
+    final play = platform.billingClientManager;
+    var answered = true;
+    var owned = false;
+    // The product is a subscription, but nothing here depends on that.
+    for (final type in const [ProductType.subs, ProductType.inapp]) {
+      final PurchasesResultWrapper answer;
+      try {
+        answer =
+            await play.runWithClient((client) => client.queryPurchases(type));
+      } catch (e) {
+        debugPrint('Could not ask Google Play for purchases: $e');
+        answered = false;
+        continue;
+      }
+      if (answer.billingResult.responseCode != BillingResponse.ok) {
+        answered = false;
+        continue;
+      }
+      for (final purchase in answer.purchasesList
+          .expand(GooglePlayPurchaseDetails.fromPurchase)) {
+        if (!_isPaidPro(purchase)) continue;
+        owned = true;
+        unawaited(_acknowledge(purchase));
+      }
+    }
+    if (owned) return true;
+    return answered ? false : null;
   }
 
   @override

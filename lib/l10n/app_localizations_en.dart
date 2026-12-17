@@ -128,6 +128,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get habitsEmpty => 'No habits yet. Tap + to add one.';
 
   @override
+  String habitDeleted(String title) {
+    return '\"$title\" deleted';
+  }
+
+  @override
+  String get undo => 'Undo';
+
+  @override
   String get shareStreak => 'Share streak';
 
   @override
@@ -228,8 +236,40 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatHint => 'Ask for motivation, habit advice, or focus tips...';
 
   @override
+  String get chatSend => 'Send';
+
+  @override
   String get chatDisclaimer =>
       'AI replies can be wrong. This is not medical or mental-health advice.';
+
+  @override
+  String get chatReport => 'Report';
+
+  @override
+  String get chatReported => 'Reported. Thank you.';
+
+  @override
+  String get chatReportTitle => 'Report this reply';
+
+  @override
+  String get chatReportBody =>
+      'Choose what is wrong with it. The reply is then sent to the makers of Momentum, so the coach can be improved. Your own messages are not sent.';
+
+  @override
+  String get chatReportOffensive => 'Offensive or hateful';
+
+  @override
+  String get chatReportHarmful => 'Harmful or unsafe';
+
+  @override
+  String get chatReportWrong => 'Wrong or misleading';
+
+  @override
+  String get chatReportOther => 'Something else';
+
+  @override
+  String get chatReportFailed =>
+      'The report could not be sent. Check your connection and try again.';
 
   @override
   String get coachOfflineHabit =>

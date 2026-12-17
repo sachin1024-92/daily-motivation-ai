@@ -21,6 +21,11 @@ class PlannedReminder {
   final int id;
   final ReminderKind kind;
   final DateTime when;
+
+  /// When what it says is no longer so: the next day's quote is due, or the
+  /// day of a check-in is over. If it is still on show then, it is taken
+  /// down.
+  final DateTime expires;
   final String title;
   final String body;
 
@@ -28,6 +33,7 @@ class PlannedReminder {
     required this.id,
     required this.kind,
     required this.when,
+    required this.expires,
     required this.title,
     required this.body,
   });
@@ -40,11 +46,12 @@ class PlannedReminder {
       other.id == id &&
       other.kind == kind &&
       other.when == when &&
+      other.expires == expires &&
       other.title == title &&
       other.body == body;
 
   @override
-  int get hashCode => Object.hash(id, kind, when, title, body);
+  int get hashCode => Object.hash(id, kind, when, expires, title, body);
 
   @override
   String toString() => 'PlannedReminder($id, ${kind.name}, $when, "$body")';
@@ -93,6 +100,14 @@ class ReminderText {
   final String languageCode;
 }
 
+/// The id of today's check-in once it has nothing left to say at [now],
+/// because no habit is waiting to be ticked; null while one is. A check-in
+/// that is already on show is out of date from then on.
+int? finishedCheckIn(List<Habit> habits, DateTime now) {
+  final open = habits.any((h) => !rolloverHabit(h, now).completedToday);
+  return open ? null : reminderId(ReminderKind.habit, now);
+}
+
 /// Plans one-off notifications for today and the next [days] - 1 days.
 ///
 /// A slot is only planned while its time is still after [now]. The app
@@ -126,6 +141,8 @@ List<PlannedReminder> planReminders({
           id: reminderId(ReminderKind.quote, day),
           kind: ReminderKind.quote,
           when: when,
+          expires: DateTime(day.year, day.month, day.day + 1,
+              settings.quoteHour, settings.quoteMinute),
           title: text.quoteTitle,
           body: '“${quote.textFor(text.languageCode)}” — '
               '${quote.authorFor(text.languageCode)}',
@@ -149,6 +166,7 @@ List<PlannedReminder> planReminders({
           id: reminderId(ReminderKind.habit, day),
           kind: ReminderKind.habit,
           when: when,
+          expires: DateTime(day.year, day.month, day.day + 1),
           title: text.habitTitle,
           body: text.habitBody(open.length, streaks.fold(0, max)),
         ));

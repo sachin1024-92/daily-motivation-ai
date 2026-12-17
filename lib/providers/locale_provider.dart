@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -8,12 +9,20 @@ const supportedLanguageCodes = ['en', 'hi'];
 
 const appLanguageKey = 'appLanguage';
 
-/// The language the app shows for [setting]: the chosen one, or the phone's
-/// language when it is supported, or English.
-String languageFor(Locale? setting) {
-  final code =
-      (setting ?? PlatformDispatcher.instance.locale).languageCode;
-  return supportedLanguageCodes.contains(code) ? code : 'en';
+/// The language the app shows for [setting]: the chosen one, or the first
+/// of the phone's languages that the app is translated into, or English.
+///
+/// Chosen the way the screens choose theirs, so that reminders, the home
+/// screen widget and the starter habits are in the language of the screens.
+/// A phone set to Marathi, then Hindi, shows the app in Hindi.
+/// [phoneLanguages] is the phone's list, in the person's order.
+String languageFor(Locale? setting, {List<Locale>? phoneLanguages}) {
+  final wanted = setting == null
+      ? phoneLanguages ?? PlatformDispatcher.instance.locales
+      : [setting];
+  return basicLocaleListResolution(
+          wanted, [for (final code in supportedLanguageCodes) Locale(code)])
+      .languageCode;
 }
 
 /// The saved language choice, or null for "follow the phone".

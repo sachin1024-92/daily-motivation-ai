@@ -290,6 +290,18 @@ abstract class AppLocalizations {
   /// **'No habits yet. Tap + to add one.'**
   String get habitsEmpty;
 
+  /// No description provided for @habitDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'\"{title}\" deleted'**
+  String habitDeleted(String title);
+
+  /// No description provided for @undo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get undo;
+
   /// No description provided for @shareStreak.
   ///
   /// In en, this message translates to:
@@ -470,11 +482,71 @@ abstract class AppLocalizations {
   /// **'Ask for motivation, habit advice, or focus tips...'**
   String get chatHint;
 
+  /// No description provided for @chatSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get chatSend;
+
   /// No description provided for @chatDisclaimer.
   ///
   /// In en, this message translates to:
   /// **'AI replies can be wrong. This is not medical or mental-health advice.'**
   String get chatDisclaimer;
+
+  /// No description provided for @chatReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Report'**
+  String get chatReport;
+
+  /// No description provided for @chatReported.
+  ///
+  /// In en, this message translates to:
+  /// **'Reported. Thank you.'**
+  String get chatReported;
+
+  /// No description provided for @chatReportTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Report this reply'**
+  String get chatReportTitle;
+
+  /// No description provided for @chatReportBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose what is wrong with it. The reply is then sent to the makers of Momentum, so the coach can be improved. Your own messages are not sent.'**
+  String get chatReportBody;
+
+  /// No description provided for @chatReportOffensive.
+  ///
+  /// In en, this message translates to:
+  /// **'Offensive or hateful'**
+  String get chatReportOffensive;
+
+  /// No description provided for @chatReportHarmful.
+  ///
+  /// In en, this message translates to:
+  /// **'Harmful or unsafe'**
+  String get chatReportHarmful;
+
+  /// No description provided for @chatReportWrong.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong or misleading'**
+  String get chatReportWrong;
+
+  /// No description provided for @chatReportOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Something else'**
+  String get chatReportOther;
+
+  /// No description provided for @chatReportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The report could not be sent. Check your connection and try again.'**
+  String get chatReportFailed;
 
   /// No description provided for @coachOfflineHabit.
   ///

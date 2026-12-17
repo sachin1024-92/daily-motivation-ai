@@ -9,6 +9,14 @@ DayPart dayPartFor(DateTime now) {
   return DayPart.evening;
 }
 
+/// When the part of the day after the one [now] is in begins: noon, 17:00
+/// or midnight.
+DateTime nextDayPartStart(DateTime now) => switch (dayPartFor(now)) {
+      DayPart.morning => DateTime(now.year, now.month, now.day, 12),
+      DayPart.afternoon => DateTime(now.year, now.month, now.day, 17),
+      DayPart.evening => DateTime(now.year, now.month, now.day + 1),
+    };
+
 /// The Home screen greeting for the local time [now], in English.
 String greetingFor(DateTime now) => switch (dayPartFor(now)) {
       DayPart.morning => 'Good morning',

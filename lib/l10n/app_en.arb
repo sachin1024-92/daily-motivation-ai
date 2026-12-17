@@ -73,6 +73,15 @@
   "habitTitleHint": "Habit title",
   "habitDescriptionHint": "Description (optional)",
   "habitsEmpty": "No habits yet. Tap + to add one.",
+  "habitDeleted": "\"{title}\" deleted",
+  "@habitDeleted": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "undo": "Undo",
   "shareStreak": "Share streak",
   "shareStreakText": "I'm on a {count}-day streak with \"{title}\" 🔥\n\nTracking it with Momentum: {url}",
   "@shareStreakText": {
@@ -137,7 +146,17 @@
   "chipOnDevice": "On-device AI",
   "chipOffline": "Offline mode",
   "chatHint": "Ask for motivation, habit advice, or focus tips...",
+  "chatSend": "Send",
   "chatDisclaimer": "AI replies can be wrong. This is not medical or mental-health advice.",
+  "chatReport": "Report",
+  "chatReported": "Reported. Thank you.",
+  "chatReportTitle": "Report this reply",
+  "chatReportBody": "Choose what is wrong with it. The reply is then sent to the makers of Momentum, so the coach can be improved. Your own messages are not sent.",
+  "chatReportOffensive": "Offensive or hateful",
+  "chatReportHarmful": "Harmful or unsafe",
+  "chatReportWrong": "Wrong or misleading",
+  "chatReportOther": "Something else",
+  "chatReportFailed": "The report could not be sent. Check your connection and try again.",
   "coachOfflineHabit": "Amazing work on your habits! Small daily actions compound into massive results. Keep showing up — you're building something great.",
   "coachOfflineFocus": "Deep focus is your superpower. One focused session at a time. You're making progress even when it feels slow.",
   "coachOfflineGeneral": "Today is a new opportunity to move closer to your goals. You are capable, resilient, and worthy of success. Let's make it count!",

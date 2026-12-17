@@ -14,22 +14,36 @@ class FocusScreen extends ConsumerStatefulWidget {
   ConsumerState<FocusScreen> createState() => _FocusScreenState();
 }
 
-class _FocusScreenState extends ConsumerState<FocusScreen>
-    with WidgetsBindingObserver {
+class _FocusScreenState extends ConsumerState<FocusScreen> {
   Timer? _repaint;
+  Timer? _atMidnight;
+  late final AppLifecycleListener _lifecycle;
+  bool _starting = false;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
+    // "Sessions today" is worked out when the screen is drawn, so draw it
+    // again when the day may have changed: on return to the app, and at
+    // midnight while it stays open.
+    _lifecycle = AppLifecycleListener(onResume: _dayMayHaveChanged);
+    _armMidnight();
   }
 
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    // Timers may not fire in the background; catch up on return.
-    if (state == AppLifecycleState.resumed) {
-      ref.read(focusProvider.notifier).resync();
-    }
+  void _dayMayHaveChanged() {
+    if (!mounted) return;
+    setState(() {});
+    _armMidnight();
+  }
+
+  void _armMidnight() {
+    _atMidnight?.cancel();
+    final now = ref.read(focusClockProvider)();
+    final tomorrow = DateTime(now.year, now.month, now.day + 1);
+    // A second late, so the new day has certainly begun.
+    _atMidnight = Timer(
+        tomorrow.difference(now) + const Duration(seconds: 1),
+        _dayMayHaveChanged);
   }
 
   /// Redraws once a second, only while a session is counting down.
@@ -45,24 +59,34 @@ class _FocusScreenState extends ConsumerState<FocusScreen>
   }
 
   Future<void> _start() async {
-    final l10n = AppLocalizations.of(context);
-    // The countdown shows as a notification; ask once, and carry on in the
-    // app whatever the answer.
-    final scheduler = ref.read(reminderSchedulerProvider);
-    if (scheduler.isAvailable && !await scheduler.notificationsEnabled()) {
-      await scheduler.requestPermission();
+    // A second tap while the permission question is still open would start
+    // the session before the answer, and so without its notification.
+    if (_starting) return;
+    _starting = true;
+    try {
+      final l10n = AppLocalizations.of(context);
+      final notifier = ref.read(focusProvider.notifier);
+      // The countdown shows as a notification; ask once, and carry on in
+      // the app whatever the answer.
+      final scheduler = ref.read(reminderSchedulerProvider);
+      if (scheduler.isAvailable && !await scheduler.notificationsEnabled()) {
+        await scheduler.requestPermission();
+      }
+      await notifier.start(FocusNotificationText(
+        title: l10n.focusNotificationTitle,
+        text: l10n.focusNotificationText,
+        doneTitle: l10n.focusDoneTitle,
+        doneText: l10n.focusDoneText,
+      ));
+    } finally {
+      _starting = false;
     }
-    await ref.read(focusProvider.notifier).start(FocusNotificationText(
-          title: l10n.focusNotificationTitle,
-          text: l10n.focusNotificationText,
-          doneTitle: l10n.focusDoneTitle,
-          doneText: l10n.focusDoneText,
-        ));
   }
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
+    _lifecycle.dispose();
+    _atMidnight?.cancel();
     _repaint?.cancel();
     super.dispose();
   }
@@ -70,6 +94,8 @@ class _FocusScreenState extends ConsumerState<FocusScreen>
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    // Catches the timer up when the app comes back to the front.
+    ref.watch(focusSyncProvider);
     final focus = ref.watch(focusProvider);
     final notifier = ref.read(focusProvider.notifier);
     final now = ref.watch(focusClockProvider)();

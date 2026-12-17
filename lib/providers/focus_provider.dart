@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:momentum/models/habit.dart';
@@ -89,6 +90,15 @@ final focusProvider = StateNotifierProvider<FocusNotifier, FocusState>((ref) {
   );
 });
 
+/// Catches the timer up whenever the app comes back to the front, whatever
+/// screen is showing: its own timers do not run while the phone sleeps.
+/// MomentumApp watches this for as long as the app runs.
+final focusSyncProvider = Provider<void>((ref) {
+  final notifier = ref.watch(focusProvider.notifier);
+  final lifecycle = AppLifecycleListener(onResume: notifier.resync);
+  ref.onDispose(lifecycle.dispose);
+});
+
 /// The focus timer. A session is stored as the moment it ends, not as a
 /// count of seconds, so it stays right when the app is in the background,
 /// the phone sleeps or the app is restarted.
@@ -106,10 +116,15 @@ class FocusNotifier extends StateNotifier<FocusState> {
   static const _pausedKey = 'focusPausedSeconds';
   static const _doneDayKey = 'focusDoneDay';
   static const _doneCountKey = 'focusDoneCount';
+  static const _noteKey = 'focusNote';
 
   final DateTime Function() _clock;
   final FocusNotifications notifications;
   Timer? _timer;
+
+  /// The wording of the running session's notifications, kept so they can
+  /// be shown again after a restart.
+  FocusNotificationText? _text;
 
   /// Completes once the saved timer has been read.
   late final Future<void> ready;
@@ -123,22 +138,37 @@ class FocusNotifier extends StateNotifier<FocusState> {
       final doneDay = prefs.get(_doneDayKey);
       final doneCount = prefs.get(_doneCountKey);
       if (!mounted) return;
+      final length = minutes is int && focusLengths.contains(minutes)
+          ? minutes
+          : defaultFocusMinutes;
       state = FocusState(
-        minutes: minutes is int && focusLengths.contains(minutes)
-            ? minutes
-            : defaultFocusMinutes,
+        minutes: length,
         endsAt: endsAt is int
             ? DateTime.fromMillisecondsSinceEpoch(endsAt)
             : null,
         pausedRemaining:
             endsAt is! int && paused is int && paused > 0
-                ? Duration(seconds: paused)
+                ? _atMost(Duration(seconds: paused), length)
                 : null,
         doneDay: doneDay is String ? doneDay : null,
         doneCount: doneCount is int && doneCount > 0 ? doneCount : 0,
       );
+      final note = prefs.get(_noteKey);
+      if (note is List && note.length == 4 && note.every((e) => e is String)) {
+        _text = FocusNotificationText(
+          title: note[0] as String,
+          text: note[1] as String,
+          doneTitle: note[2] as String,
+          doneText: note[3] as String,
+        );
+      }
       // A session that ended while the app was closed still counts.
+      final saved = state.endsAt;
       _arm();
+      // A reboot or a force stop removes the countdown notification and the
+      // alarm for the end; put them back for a session still under way.
+      // (When the end time had to be corrected, that already did it.)
+      if (state.endsAt == saved) _showRunning();
     } catch (_) {
       // Start from a fresh timer.
     }
@@ -168,22 +198,61 @@ class FocusNotifier extends StateNotifier<FocusState> {
     }
   }
 
+  Future<void> _saveText(FocusNotificationText text) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(
+          _noteKey, [text.title, text.text, text.doneTitle, text.doneText]);
+    } catch (_) {
+      // The notification is then simply not restored after a restart.
+    }
+  }
+
+  /// Shows the countdown notification for the running session, if any.
+  void _showRunning() {
+    final endsAt = state.endsAt;
+    final text = _text;
+    if (endsAt == null || text == null) return;
+    unawaited(notifications.showRunning(endsAt, text));
+  }
+
   /// Completes the session now if its end has passed; otherwise sets a
   /// timer for the end.
   void _arm() {
     _timer?.cancel();
-    final endsAt = state.endsAt;
+    var endsAt = state.endsAt;
     if (endsAt == null) return;
-    final left = endsAt.difference(_clock());
+    final now = _clock();
+    final longest = Duration(minutes: state.minutes);
+    if (endsAt.difference(now) > longest) {
+      // The phone's clock was put back. Count down from the session's
+      // length rather than for hours.
+      endsAt = now.add(longest);
+      state = state.copyWith(endsAt: endsAt);
+      _save();
+      _showRunning();
+    }
+    final end = endsAt;
+    final left = end.difference(now);
     if (left <= Duration.zero) {
-      _complete(endsAt);
+      // Found out late, with the app in front of the person: nothing to
+      // announce, and an alarm still waiting would only ring later.
+      if (_complete(end)) unawaited(notifications.cancel());
     } else {
-      _timer = Timer(left, () => _complete(endsAt));
+      _timer = Timer(left, () {
+        // The app saw the end itself: say so now, not when the alarm does.
+        final text = _text;
+        if (_complete(end) && text != null) {
+          unawaited(notifications.showDone(end, text));
+        }
+      });
     }
   }
 
-  void _complete(DateTime endedAt) {
-    if (!mounted || state.endsAt != endedAt) return;
+  /// Counts the session that ended at [endedAt]. False if that session is
+  /// no longer the one under way.
+  bool _complete(DateTime endedAt) {
+    if (!mounted || state.endsAt != endedAt) return false;
     // Counted on the day the session ended.
     final day = dayKey(endedAt);
     state = state.copyWith(
@@ -193,6 +262,14 @@ class FocusNotifier extends StateNotifier<FocusState> {
       justCompleted: true,
     );
     _save();
+    return true;
+  }
+
+  /// No session has more time left than its length, whatever the phone's
+  /// clock says: that only happens when the clock has been put back.
+  static Duration _atMost(Duration left, int minutes) {
+    final longest = Duration(minutes: minutes);
+    return left > longest ? longest : left;
   }
 
   /// Picks the session length. Ignored while a session is under way.
@@ -214,9 +291,15 @@ class FocusNotifier extends StateNotifier<FocusState> {
       doneDay: state.doneDay,
       doneCount: state.doneCount,
     );
+    _text = text;
     _arm();
     await _save();
-    await notifications.showRunning(endsAt, text);
+    await _saveText(text);
+    // Not if it was paused or reset in the meantime: that has already
+    // cleared the notification, and this would put it back.
+    if (mounted && state.endsAt == endsAt) {
+      await notifications.showRunning(endsAt, text);
+    }
   }
 
   Future<void> pause() async {
@@ -225,12 +308,12 @@ class FocusNotifier extends StateNotifier<FocusState> {
     _timer?.cancel();
     final left = endsAt.difference(_clock());
     if (left <= Duration.zero) {
-      _complete(endsAt);
+      if (_complete(endsAt)) await notifications.cancel();
       return;
     }
     state = FocusState(
       minutes: state.minutes,
-      pausedRemaining: left,
+      pausedRemaining: _atMost(left, state.minutes),
       doneDay: state.doneDay,
       doneCount: state.doneCount,
     );
@@ -240,6 +323,9 @@ class FocusNotifier extends StateNotifier<FocusState> {
 
   Future<void> reset() async {
     _timer?.cancel();
+    // A session whose time is already up was done in full; it counts.
+    final endsAt = state.endsAt;
+    if (endsAt != null && !endsAt.isAfter(_clock())) _complete(endsAt);
     state = state.copyWith(clearSession: true, justCompleted: false);
     await _save();
     await notifications.cancel();
@@ -247,7 +333,9 @@ class FocusNotifier extends StateNotifier<FocusState> {
 
   /// Catches up after the app was in the background, where timers may not
   /// have fired.
-  void resync() => _arm();
+  void resync() {
+    if (mounted) _arm();
+  }
 
   @override
   void dispose() {

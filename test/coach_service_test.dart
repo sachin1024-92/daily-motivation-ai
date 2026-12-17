@@ -269,4 +269,141 @@ void main() {
         baseUrl: 'http://[not a url');
     expect((await s.reply([user('hi')])).source, CoachReplySource.unavailable);
   });
+
+  group('reporting a reply', () {
+    Map<String, dynamic> sentBody() =>
+        jsonDecode(sent.last.body) as Map<String, dynamic>;
+
+    test('request shape: POST <base>/v1/report with JSON and the app token',
+        () async {
+      final s = service((_) async => http.Response('', 204),
+          baseUrl: '$coachUrl/', appToken: 'app-token-123');
+      expect(s.canReport, isTrue);
+
+      final ok = await s.report(
+        reply: '  Something a model wrote.  ',
+        reason: CoachReportReason.offensive,
+        onDevice: false,
+        languageCode: 'hi',
+      );
+
+      expect(ok, isTrue);
+      expect(sent.single.method, 'POST');
+      expect(sent.single.url.toString(), '$coachUrl/v1/report');
+      expect(sent.single.headers['Content-Type'], startsWith('application/json'));
+      expect(sent.single.headers['X-App-Token'], 'app-token-123');
+      // Exactly these fields: nothing the person typed can be in a report.
+      expect(sentBody(), {
+        'reply': 'Something a model wrote.',
+        'reason': 'offensive',
+        'engine': 'live',
+        'lang': 'hi',
+      });
+    });
+
+    test('says when the phone\'s own model wrote the reply', () async {
+      final s = service((_) async => http.Response('', 204));
+      await s.report(
+          reply: 'From the phone.',
+          reason: CoachReportReason.wrong,
+          onDevice: true,
+          languageCode: 'en');
+      expect(sentBody()['engine'], 'on_device');
+      expect(sentBody()['reason'], 'wrong');
+    });
+
+    test('each reason is sent under the name the server knows', () {
+      expect(CoachReportReason.values.map((r) => r.code),
+          ['offensive', 'harmful', 'wrong', 'other']);
+    });
+
+    test('a language the server would refuse is left out', () async {
+      final s = service((_) async => http.Response('', 204));
+      for (final language in ['', 'EN', 'english', 'e']) {
+        await s.report(
+            reply: 'A reply.',
+            reason: CoachReportReason.other,
+            onDevice: false,
+            languageCode: language);
+        expect(sentBody().containsKey('lang'), isFalse, reason: '"$language"');
+      }
+    });
+
+    test('with no coach server there is nowhere to report to', () async {
+      final s = service((_) async => http.Response('', 204), baseUrl: '');
+      expect(s.canReport, isFalse);
+      final ok = await s.report(
+          reply: 'A reply.', reason: CoachReportReason.other, onDevice: true);
+      expect(ok, isFalse);
+      expect(sent, isEmpty);
+    });
+
+    test('an empty reply is not sent', () async {
+      final s = service((_) async => http.Response('', 204));
+      final ok = await s.report(
+          reply: '   ', reason: CoachReportReason.other, onDevice: false);
+      expect(ok, isFalse);
+      expect(sent, isEmpty);
+    });
+
+    test('false when the server refuses the report or cannot be reached',
+        () async {
+      for (final status in [400, 401, 413, 429, 500, 502]) {
+        final s = service((_) async => json({'error': 'no'}, status));
+        expect(
+            await s.report(
+                reply: 'A reply.',
+                reason: CoachReportReason.other,
+                onDevice: false),
+            isFalse,
+            reason: 'status $status');
+      }
+      final offline = service((_) async => throw Exception('no network'));
+      expect(
+          await offline.report(
+              reply: 'A reply.',
+              reason: CoachReportReason.other,
+              onDevice: false),
+          isFalse);
+    });
+
+    test('false when the server does not answer in time', () async {
+      final never = Completer<http.Response>();
+      final s = service((_) => never.future,
+          timeout: const Duration(milliseconds: 20));
+      expect(
+          await s.report(
+              reply: 'A reply.',
+              reason: CoachReportReason.other,
+              onDevice: false),
+          isFalse);
+    });
+
+    test('a very long reply is cut to 4000 characters, never inside an emoji',
+        () async {
+      final s = service((_) async => http.Response('', 204));
+      await s.report(
+          reply: '🙂' * 5000,
+          reason: CoachReportReason.other,
+          onDevice: false);
+      final reply = sentBody()['reply'] as String;
+      expect(reply.runes.length, CoachService.maxReportChars);
+      expect(reply.runes.toSet(), {'🙂'.runes.single});
+    });
+
+    test('a reply that needs many bytes is cut until the request fits 16 KB',
+        () async {
+      final s = service((_) async => http.Response('', 204));
+      // A control character takes six bytes in JSON.
+      await s.report(
+          reply: 'a${'\u0001' * 3998}z',
+          reason: CoachReportReason.other,
+          onDevice: false);
+      expect(utf8.encode(sent.single.body).length,
+          lessThanOrEqualTo(CoachService.maxBodyBytes));
+      final reply = sentBody()['reply'] as String;
+      expect(reply, startsWith('a\u0001'));
+      expect(reply.runes.length, greaterThan(2000));
+    });
+  });
 }

@@ -16,6 +16,9 @@ The server:
   (plus the upstream status code when xAI fails). The server's own log lines
   never contain message contents, client addresses or the key; see
   [Privacy](#privacy) for what the hosting platform records;
+- takes reports of coach replies from the app and writes each one to the log,
+  where you read them (see [Reports of coach replies](#reports-of-coach-replies)).
+  This is the one case where a log line holds what a model wrote;
 - on SIGTERM (a redeploy, or Cloud Run scaling down) stops taking new
   connections and answers the requests already in progress before it exits,
   waiting at most about 9 s, inside the 10 s that Cloud Run and `docker stop`
@@ -42,6 +45,27 @@ The server:
 | `415 {"error": "..."}` | Content type is not `application/json` |
 | `429 {"error": "...", "reason": "..."}` + `Retry-After` | A rate limit was hit. `reason` is `minute` (per-client minute limit), `client_daily` (per-client daily limit) or `global_daily` (`DAILY_LIMIT_TOTAL`), so the app can say which |
 | `502 {"error": "coach unavailable"}` | xAI failed, timed out or answered strangely. Its response is never passed on |
+
+`POST /v1/report` with `Content-Type: application/json` takes a report of a
+coach reply. The app sends one when a person taps **Report** under a reply
+and chooses what is wrong with it:
+
+```json
+{"reply": "The reply as it was shown", "reason": "offensive",
+ "engine": "live", "lang": "en"}
+```
+
+`reason` is `offensive`, `harmful`, `wrong` or `other`. `engine` says which
+model wrote the reply: `live` (xAI, through this server) or `on_device` (the
+phone's own model). `lang` is optional. Nothing the person typed is part of a
+report, and a body with any other field is refused.
+
+| Answer | When |
+| --- | --- |
+| `204` (no body) | The report was written to the log |
+| `400 {"error": "..."}` | Not a JSON object; no reply, or one over 4000 characters; an unknown reason or engine; unknown fields |
+| `401`, `413`, `415` | As for `/v1/coach` |
+| `429 {"error": "...", "reason": "..."}` + `Retry-After` | More than 5 reports a minute or 30 a day from one client, or 1000 a day in total. These limits are separate from the chat limits and are not configurable |
 
 `GET /healthz` answers `200 ok`.
 
@@ -93,7 +117,7 @@ All settings are environment variables.
 | `GROK_MODEL` | `grok-4.7` | Model id. `grok-4.7` is the chat model xAI recommends at docs.x.ai/docs/models (checked November 2026) |
 | `GROK_REASONING_EFFORT` | `low` | Sent as `reasoning_effort`. Current Grok models always reason and bill those tokens, and a pep talk needs little thought. `none` works only with `grok-4.3`; set `omit` to leave the field out for models that reject it |
 | `PORT` | `8080` | Listening port. Cloud Run sets this itself |
-| `APP_TOKEN` | (off) | If set, `POST /v1/coach` requires the header `X-App-Token` with this value (compared in constant time). Build the app with `--dart-define=COACH_APP_TOKEN=...` |
+| `APP_TOKEN` | (off) | If set, `POST /v1/coach` and `POST /v1/report` require the header `X-App-Token` with this value (compared in constant time). Build the app with `--dart-define=COACH_APP_TOKEN=...` |
 | `RATE_LIMIT_PER_MINUTE` | `10` | Requests per client in any 60 s window |
 | `DAILY_LIMIT_PER_CLIENT` | `100` | Requests per client per UTC day |
 | `DAILY_LIMIT_TOTAL` | `2000` | Requests to xAI per UTC day from all clients together: the cost ceiling |
@@ -192,13 +216,54 @@ To rotate the xAI key, add a new secret version
   time, so on days that reach the default ceiling expect a few US dollars a
   month on top.
 
+## Reports of coach replies
+
+Google Play requires an app that writes with AI to let people report a reply
+without leaving the app, and expects the developer to use the reports
+([AI-Generated Content policy](https://support.google.com/googleplay/android-developer/answer/13985936)).
+In Momentum that is the **Report** button under each AI reply, and this
+server is where the reports arrive. Each one is a line of JSON on standard
+output:
+
+```json
+{"severity":"NOTICE","message":"coach reply reported: offensive","event":"coach_report","reason":"offensive","engine":"live","lang":"en","reply":"..."}
+```
+
+On Cloud Run, read them in the Google Cloud console under **Logging > Logs
+Explorer** with this query, or from a terminal:
+
+```sh
+gcloud logging read 'resource.labels.service_name="momentum-coach" AND jsonPayload.event="coach_report"' \
+  --limit 50 --format 'table(timestamp, jsonPayload.reason, jsonPayload.engine, jsonPayload.reply)'
+```
+
+To be told when one arrives, create a log-based alert on the same query
+(**Logging > Logs Explorer > Create alert**) with your email as the
+notification channel. Look at reports regularly. When a reply was wrong for a
+reason you can fix, change the instructions in `lib/src/system_prompt.dart`
+(live coach) or `onDeviceSystemPrompt` in the app's
+`lib/services/coach_router.dart` (on-device coach).
+
+Reports are kept for as long as the log is: 30 days by default on Google
+Cloud. The app's privacy policy says "up to 30 days"; change one or the other
+if you set a different retention.
+
 ## Privacy
 
 Write the app's privacy policy (and its Google Play Data safety answers) from
 all of the following, not only from what the server logs:
 
 - **Chat messages** are sent to xAI to produce replies. The server does not
-  store them or write them to its logs.
+  store them or write them to its logs. xAI does store them: by default it
+  keeps API requests and replies for 30 days to check for misuse, and does
+  not train on them without permission
+  ([its page](https://docs.grok.com/docs/resources/faq-api/security), read
+  December 2026). A team admin can switch that storage off ("zero data
+  retention") in the xAI console where it is offered.
+- **A reply that a person reports** is written to the server's log with the
+  reason they chose, the model that wrote it and the app's language, and
+  stays there as long as the log does. What the person typed is not part of
+  a report. The reply itself can repeat something they typed.
 - **IP addresses are held in memory for rate limiting.** The server keys its
   limits on each caller's IP address (for IPv6, its /64 network). It keeps
   the address of every client seen today, with its request count, until the

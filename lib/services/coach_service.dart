@@ -10,10 +10,14 @@ class ChatTurn {
     required this.text,
     this.live = false,
     this.onPhoneOnly = false,
+    this.source,
   });
 
   final bool fromUser;
   final String text;
+
+  /// For a coach reply: who wrote it. Null for what the person typed.
+  final CoachReplySource? source;
 
   /// True for what was typed, and answered, while the chat said "On-device
   /// AI". Such a turn is never sent to the server, not even as context after
@@ -46,6 +50,19 @@ enum CoachReplySource {
   /// The fixed support message shown when a message suggests the person may
   /// be in danger. Never written by a model.
   safety,
+}
+
+/// What a person says is wrong with a coach reply they report.
+enum CoachReportReason {
+  offensive('offensive'),
+  harmful('harmful'),
+  wrong('wrong'),
+  other('other');
+
+  const CoachReportReason(this.code);
+
+  /// The name the coach server knows the reason by.
+  final String code;
 }
 
 /// The coach's built-in wording. English unless the app supplies another
@@ -154,9 +171,73 @@ const _crisisPhrases = [
 ];
 
 /// True when [text] contains a phrase from the crisis list.
+///
+/// Both are compared in a folded form, so a phrase is still found when it is
+/// typed with extra spaces or a line break, with another kind of apostrophe,
+/// or in Hindi without the nukta, anusvara or chandrabindu (people often
+/// leave them out: नही for नहीं, खुद for ख़ुद).
 bool looksLikeCrisis(String text) {
-  final lower = text.toLowerCase().replaceAll('’', "'");
-  return _crisisPhrases.any(lower.contains);
+  final folded = _fold(text);
+  return _foldedCrisisPhrases.any(folded.contains);
+}
+
+final _foldedCrisisPhrases = _crisisPhrases.map(_fold).toSet().toList();
+
+/// Devanagari letters with a built-in nukta, and the plain letter each one
+/// is folded to. Keyboards produce either these or the letter followed by a
+/// separate nukta.
+const _nuktaLetters = {
+  0x0958: 0x0915, // क़ to क
+  0x0959: 0x0916, // ख़ to ख
+  0x095A: 0x0917, // ग़ to ग
+  0x095B: 0x091C, // ज़ to ज
+  0x095C: 0x0921, // ड़ to ड
+  0x095D: 0x0922, // ढ़ to ढ
+  0x095E: 0x092B, // फ़ to फ
+  0x095F: 0x092F, // य़ to य
+};
+
+/// Left out before matching: the Hindi nukta, chandrabindu and anusvara, and
+/// characters that take no space (zero-width space and joiners, soft hyphen).
+const _ignored = {
+  0x093C, 0x0901, 0x0902, 0x00AD, 0x200B, 0x200C, 0x200D, 0x2060, 0xFEFF, //
+};
+
+/// Every apostrophe-like mark a keyboard may put in "don't".
+const _apostrophes = {0x2019, 0x2018, 0x0060, 0x00B4, 0x02BC, 0xFF07};
+
+bool _isSpace(int rune) =>
+    rune == 0x20 ||
+    (rune >= 0x09 && rune <= 0x0D) ||
+    rune == 0x85 ||
+    rune == 0xA0 ||
+    rune == 0x1680 ||
+    (rune >= 0x2000 && rune <= 0x200A) ||
+    rune == 0x2028 ||
+    rune == 0x2029 ||
+    rune == 0x202F ||
+    rune == 0x205F ||
+    rune == 0x3000;
+
+/// [text] in lower case with one plain space between words, plain
+/// apostrophes, and without the marks in [_ignored].
+String _fold(String text) {
+  final out = StringBuffer();
+  var spaceDue = false;
+  for (final rune in text.toLowerCase().runes) {
+    if (_isSpace(rune)) {
+      spaceDue = out.isNotEmpty;
+      continue;
+    }
+    if (_ignored.contains(rune)) continue;
+    if (spaceDue) {
+      out.write(' ');
+      spaceDue = false;
+    }
+    out.writeCharCode(
+        _apostrophes.contains(rune) ? 0x27 : _nuktaLetters[rune] ?? rune);
+  }
+  return out.toString();
 }
 
 class CoachReply {
@@ -200,6 +281,9 @@ class CoachService {
   /// The server refuses bodies over 16 KB.
   static const int maxBodyBytes = 16 * 1024;
 
+  /// Longest reply sent in a report; the server refuses longer ones.
+  static const int maxReportChars = 4000;
+
   final http.Client _client;
   final bool _ownsClient;
   final String baseUrl;
@@ -208,6 +292,16 @@ class CoachService {
 
   /// True when a coach server URL was provided.
   bool get isLive => baseUrl.isNotEmpty;
+
+  /// True when a coach reply can be reported. Reports go to the developer
+  /// through the coach server, so there has to be one.
+  bool get canReport => isLive;
+
+  Map<String, String> get _headers => {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+        if (_appToken.isNotEmpty) 'X-App-Token': _appToken,
+      };
 
   /// Replies to the last user turn in [conversation], using the turns before
   /// it as context. Never throws: on any problem it answers offline, and
@@ -235,11 +329,7 @@ class CoachService {
       final response = await _client
           .post(
             Uri.parse('$baseUrl/v1/coach'),
-            headers: {
-              'Content-Type': 'application/json',
-              'Accept': 'application/json',
-              if (_appToken.isNotEmpty) 'X-App-Token': _appToken,
-            },
+            headers: _headers,
             body: jsonEncode({'messages': messages}),
           )
           .timeout(timeout);
@@ -263,6 +353,48 @@ class CoachService {
     }
   }
 
+  /// Reports the coach reply [reply] to the developer, with what the person
+  /// says is wrong with it. Google Play asks this of every app that writes
+  /// with AI: a way to report a reply without leaving the app.
+  ///
+  /// Only the reply is sent, never what the person typed. [onDevice] says
+  /// that the phone's own model wrote it. True when the server took the
+  /// report. Never throws.
+  Future<bool> report({
+    required String reply,
+    required CoachReportReason reason,
+    required bool onDevice,
+    String languageCode = '',
+  }) async {
+    if (!canReport) return false;
+    var text = _truncate(reply.trim(), maxReportChars);
+    if (text.isEmpty) return false;
+
+    String body() => jsonEncode({
+          'reply': text,
+          'reason': reason.code,
+          'engine': onDevice ? 'on_device' : 'live',
+          if (_languageCode.hasMatch(languageCode)) 'lang': languageCode,
+        });
+    // JSON can need several bytes for one character, so a long reply is cut
+    // further until the request fits.
+    while (utf8.encode(body()).length > maxBodyBytes) {
+      text = _truncate(text, text.runes.length * 3 ~/ 4);
+    }
+
+    try {
+      final response = await _client
+          .post(Uri.parse('$baseUrl/v1/report'),
+              headers: _headers, body: body())
+          .timeout(timeout);
+      return response.statusCode >= 200 && response.statusCode < 300;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static final _languageCode = RegExp(r'^[a-z]{2,3}$');
+
   /// The request messages: the last [maxTurns] turns, each cut to
   /// [maxTurnChars], dropping the oldest until the body fits [maxBodyBytes].
   ///
@@ -278,7 +410,7 @@ class CoachService {
       for (final t in recent)
         {
           'role': t.fromUser ? 'user' : 'assistant',
-          'content': _truncate(t.text.trim()),
+          'content': _truncate(t.text.trim(), maxTurnChars),
         }
     ];
     while (messages.length > 1 &&
@@ -295,10 +427,10 @@ class CoachService {
   }
 
   /// Cuts on whole code points so an emoji is never split in half.
-  static String _truncate(String text) {
+  static String _truncate(String text, int maxChars) {
     final runes = text.runes;
-    if (runes.length <= maxTurnChars) return text;
-    return String.fromCharCodes(runes.take(maxTurnChars));
+    if (runes.length <= maxChars) return text;
+    return String.fromCharCodes(runes.take(maxChars));
   }
 
   /// The `reason` the coach server puts in a 429 body, or null when there is
@@ -314,7 +446,6 @@ class CoachService {
   }
 }
 
-/// The text of the last thing the user said in [conversation], or ''.
 /// Whether [turn] may be given to a model as part of the conversation:
 /// what the person wrote and what a model answered, but not built-in notes
 /// and not a message that was answered with the support message.
@@ -323,6 +454,7 @@ bool isContextTurn(ChatTurn turn) =>
     turn.text.trim().isNotEmpty &&
     !(turn.fromUser && looksLikeCrisis(turn.text));
 
+/// The text of the last thing the user said in [conversation], or ''.
 String lastUserText(List<ChatTurn> conversation) => conversation
     .lastWhere((t) => t.fromUser,
         orElse: () => const ChatTurn(fromUser: true, text: ''))

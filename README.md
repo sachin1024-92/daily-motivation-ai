@@ -26,7 +26,10 @@ and settings on your phone.
 - **Focus timer.** 15, 25 or 50 minutes, with pause and reset. A session is
   stored as the moment it ends, so it survives leaving or restarting the app.
   While it runs, an ongoing notification counts down; on Android 16 it asks
-  to be a Live Update (lock screen and status bar chip).
+  to be a Live Update (lock screen and status bar chip). When the time is up
+  a second notification says so: at once if the app is awake, otherwise from
+  an alarm, which Android 12 and later may deliver late on a sleeping phone
+  (see "Still missing" in `docs/PLAY_STORE.md`).
 - **AI coach.** A short chat about motivation, habits and focus, answered by
   whichever of these is available, and labelled as such:
   - *On-device AI*: Gemini Nano through ML Kit's Prompt API, on phones that
@@ -38,6 +41,13 @@ and settings on your phone.
 
   A message that suggests the person may be in danger never reaches a model:
   the app shows a fixed message with emergency and helpline numbers.
+
+  Every reply a model wrote has a **Report** button under it, which Google
+  Play requires of an app that writes with AI. Reporting sends that one
+  reply, and nothing the person typed, to the coach server, where the
+  developer reads it (see [`server/README.md`](server/README.md#reports-of-coach-replies)).
+  A build without a coach server has no button, because there is nowhere to
+  send a report.
 - **Momentum Pro.** A Google Play subscription (product ID `momentum_pro`):
   no ads and the live coach without the free daily limit (the server's
   fair-use caps still apply), with restore and a link to manage
@@ -49,7 +59,10 @@ and settings on your phone.
 - **Reminders.** An optional daily quote notification and an evening habit
   check-in that only fires while habits are still unticked. They are scheduled
   on the phone with inexact alarms (no exact-alarm permission) and survive a
-  reboot. Notification permission is asked for when a reminder is switched on.
+  reboot. A reminder left on show is taken down once it is out of date: a
+  quote when the next day's is due, a check-in when its day is over or the
+  last habit is ticked. Notification permission is asked for when a reminder
+  is switched on.
 - **Settings.** Language, reminder times, dark mode, Momentum Pro, the
   on-device model (where the phone has one), the widget, ad privacy choices
   (where required), and links to the privacy policy and terms.
@@ -93,8 +106,9 @@ flutter run            # on a device or emulator
 ```
 
 The Android build uses the Flutter 3.50.1 template defaults: compileSdk and
-targetSdk 36 (what Google Play requires from 31 August 2026), minSdk 24, AGP
-9.3.1, Kotlin 2.4.20 and Gradle 9.5.
+targetSdk 36 (what Google Play requires from 31 August 2026), AGP 9.3.1,
+Kotlin 2.4.20 and Gradle 9.5. The one change is minSdk 26 (Android 8.0),
+which the on-device model needs; Flutter's own default is 24.
 
 ### Running with the live coach
 
@@ -128,10 +142,15 @@ key and wiring it into CI is described in
 
 | Workflow | Runs on | Does |
 |---|---|---|
-| `flutter-ci.yml` | pushes to `main` or `momentum` and PRs to `main` touching the app | Flutter 3.50.1, Java 21: `flutter analyze` (any issue fails), `flutter test`, a release APK artifact, and a signed App Bundle artifact when the four signing secrets are set. |
-| `server-ci.yml` | changes under `server/` | `dart analyze`, `dart test`, and a Docker build of the server image. |
-| `secret-scan.yml` | every push and PR to `main` | Fails if something that looks like an API key, token, private key, keystore or `.env` file is committed. |
-| `pages.yml` | changes under `website/` | Publishes `website/` to GitHub Pages. |
+| `flutter-ci.yml` | pushes and PRs to `main` or `momentum` that touch the app | Flutter 3.50.1, Java 21: `flutter pub get --enforce-lockfile`, `flutter analyze` (any issue fails), `flutter test --coverage` with a floor on line coverage, a release APK artifact, and a signed App Bundle artifact when the signing secrets are set. |
+| `server-ci.yml` | pushes and PRs to `main` or `momentum` that touch `server/` | `dart pub get --enforce-lockfile`, `dart analyze`, `dart test`, and a Docker build of the server image. |
+| `secret-scan.yml` | every push and PR to `main` or `momentum` | Fails if something that looks like an API key, token, private key, keystore or `.env` file is committed. |
+| `pages.yml` | pushes to `main` that change `website/` | Publishes `website/` to GitHub Pages. |
+
+Dependabot ([`.github/dependabot.yml`](.github/dependabot.yml)) opens weekly
+pull requests for newer versions of the app's and the server's packages, the
+Android build plugins and the Actions used above. GitHub reads that file from
+the default branch only.
 
 ## Website
 
@@ -168,7 +187,9 @@ accounts; steps are in [docs/PLAY_STORE.md](docs/PLAY_STORE.md#earning-money).
   product and its monthly and yearly base plans in Play Console. Plain plans
   only: an offer with a free trial or an introductory price is left out of
   the plan list. A purchase that is still waiting for payment does not
-  unlock Pro.
+  unlock Pro. The app asks Google Play what the account owns at each start
+  and each return to the app; when Play does not answer, the last known
+  answer stands.
 
 Known limit: Pro is decided on the phone from what Google Play reports. There
 is no server-side receipt check yet, so a modified phone could fake it. Add

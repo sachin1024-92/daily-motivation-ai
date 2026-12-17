@@ -30,6 +30,7 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   in_app_purchase_android: ^0.5.5
+  in_app_purchase_platform_interface: ^1.4.1
   cupertino_ui: ^1.1.8
 
   # Firebase (uncomment and configure when ready)

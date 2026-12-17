@@ -24,8 +24,8 @@ final reminderClockProvider = Provider<DateTime Function()>((ref) {
 });
 
 /// Keeps scheduled reminders in step with the settings and habits: re-plans
-/// once settings have loaded, whenever settings or habits change, and when
-/// the app comes back to the foreground (so the rolling window moves on).
+/// once both have loaded, whenever settings or habits change, and when the
+/// app comes back to the foreground (so the rolling window moves on).
 final reminderSyncProvider = Provider<ReminderSync>((ref) {
   final sync = ReminderSync(
     scheduler: ref.watch(reminderSchedulerProvider),
@@ -43,7 +43,12 @@ final reminderSyncProvider = Provider<ReminderSync>((ref) {
     lifecycle.dispose();
     sync.dispose();
   });
-  ref.read(reminderSettingsProvider.notifier).ready.then((_) => sync.start());
+  // Not before the saved habits have been read: until then the list is
+  // empty, and planning from it would drop every check-in.
+  Future.wait([
+    ref.read(reminderSettingsProvider.notifier).ready,
+    ref.read(habitsProvider.notifier).ready,
+  ]).then((_) => sync.start());
   return sync;
 });
 
@@ -77,6 +82,7 @@ class ReminderSync {
   bool _running = false;
   Future<void> _pass = Future.value();
   List<PlannedReminder>? _applied;
+  int? _dismissed;
 
   /// Begins scheduling. Requests made before this are remembered, not lost.
   Future<void> start() {
@@ -103,19 +109,30 @@ class ReminderSync {
       while (_dirty && !_disposed) {
         _dirty = false;
         try {
+          final now = clock();
+          final habits = readHabits();
           final plan = planReminders(
             settings: readSettings(),
-            now: clock(),
-            habits: readHabits(),
+            now: now,
+            habits: habits,
             quotes: quotes,
             text: readText?.call() ?? const ReminderText(),
           );
-          if (_applied != null && listEquals(plan, _applied)) continue;
-          await scheduler.reschedule(plan);
+          // Today's check-in may be on show already. With the last habit
+          // ticked, "1 habit left today" is no longer so.
+          final finished = finishedCheckIn(habits, now);
+          final planned = _applied != null && listEquals(plan, _applied);
+          if (planned && finished == _dismissed) continue;
+          if (!planned) await scheduler.reschedule(plan);
           _applied = plan;
+          if (finished != null && finished != _dismissed) {
+            await scheduler.dismiss(finished);
+          }
+          _dismissed = finished;
         } catch (e) {
           // Try again from scratch on the next change or app resume.
           _applied = null;
+          _dismissed = null;
           debugPrint('Could not schedule reminders: $e');
         }
       }

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:momentum/l10n/app_localizations.dart';
+import 'package:momentum/l10n/l10n_delegates.dart';
 import 'package:momentum/l10n/l10n_text.dart';
 import 'package:momentum/main.dart';
 import 'package:momentum/models/habit.dart';
@@ -40,6 +41,57 @@ void main() {
     expect(languageFor(const Locale('hi')), 'hi');
     expect(languageFor(const Locale('en')), 'en');
     expect(languageFor(const Locale('fr')), 'en');
+  });
+
+  test('with no choice made, the first of the phone\'s languages that the '
+      'app speaks is used', () {
+    const marathiThenHindi = [
+      Locale('mr', 'IN'),
+      Locale('hi', 'IN'),
+      Locale('en', 'IN'),
+    ];
+    expect(languageFor(null, phoneLanguages: marathiThenHindi), 'hi');
+    expect(
+        languageFor(null,
+            phoneLanguages: const [Locale('en', 'IN'), Locale('hi', 'IN')]),
+        'en');
+    expect(
+        languageFor(null, phoneLanguages: const [Locale('fr'), Locale('de')]),
+        'en');
+    expect(languageFor(null, phoneLanguages: const []), 'en');
+    // A choice made in Settings comes before the phone's list.
+    expect(
+        languageFor(const Locale('en'), phoneLanguages: marathiThenHindi), 'en');
+  });
+
+  testWidgets('reminders and the widget use the language the screens are in',
+      (tester) async {
+    // A phone set to Marathi, then Hindi, then English.
+    const phone = [Locale('mr', 'IN'), Locale('hi', 'IN'), Locale('en', 'IN')];
+    tester.platformDispatcher.localesTestValue = phone;
+    tester.platformDispatcher.localeTestValue = phone.first;
+    addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+    addTearDown(tester.platformDispatcher.clearLocaleTestValue);
+
+    late String onScreen;
+    await tester.pumpWidget(MaterialApp(
+      // As in MomentumApp while the language follows the phone.
+      locale: null,
+      localizationsDelegates: appLocalizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Builder(builder: (context) {
+        onScreen = AppLocalizations.of(context).localeName;
+        return const SizedBox();
+      }),
+    ));
+    await tester.pump();
+
+    expect(onScreen, 'hi');
+    final language =
+        languageFor(null, phoneLanguages: tester.platformDispatcher.locales);
+    expect(language, onScreen);
+    expect(reminderTextFor(language).quoteTitle,
+        isNot(reminderTextFor('en').quoteTitle));
   });
 
   testWidgets('choosing Hindi translates the app and is remembered',

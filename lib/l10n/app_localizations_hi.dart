@@ -126,6 +126,14 @@ class AppLocalizationsHi extends AppLocalizations {
   String get habitsEmpty => 'अभी कोई आदत नहीं है। जोड़ने के लिए + दबाइए।';
 
   @override
+  String habitDeleted(String title) {
+    return '\"$title\" हटा दी गई';
+  }
+
+  @override
+  String get undo => 'वापस लाएँ';
+
+  @override
   String get shareStreak => 'स्ट्रीक शेयर करें';
 
   @override
@@ -226,8 +234,40 @@ class AppLocalizationsHi extends AppLocalizations {
   String get chatHint => 'प्रेरणा, आदतों या फ़ोकस के बारे में पूछिए...';
 
   @override
+  String get chatSend => 'भेजें';
+
+  @override
   String get chatDisclaimer =>
       'AI के जवाब ग़लत हो सकते हैं। यह चिकित्सा या मानसिक स्वास्थ्य की सलाह नहीं है।';
+
+  @override
+  String get chatReport => 'रिपोर्ट करें';
+
+  @override
+  String get chatReported => 'रिपोर्ट भेज दी गई। धन्यवाद।';
+
+  @override
+  String get chatReportTitle => 'इस जवाब की रिपोर्ट करें';
+
+  @override
+  String get chatReportBody =>
+      'चुनिए कि इसमें क्या ग़लत है। इसके बाद यह जवाब Momentum बनाने वालों को भेजा जाता है, ताकि कोच को बेहतर बनाया जा सके। आपके अपने मैसेज नहीं भेजे जाते।';
+
+  @override
+  String get chatReportOffensive => 'आपत्तिजनक या नफ़रत भरा';
+
+  @override
+  String get chatReportHarmful => 'नुक़सानदेह या असुरक्षित';
+
+  @override
+  String get chatReportWrong => 'ग़लत या भ्रामक';
+
+  @override
+  String get chatReportOther => 'कुछ और';
+
+  @override
+  String get chatReportFailed =>
+      'रिपोर्ट नहीं भेजी जा सकी। अपना कनेक्शन जाँचकर फिर कोशिश कीजिए।';
 
   @override
   String get coachOfflineHabit =>
