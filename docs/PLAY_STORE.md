@@ -18,7 +18,7 @@ agreements.
 - Release signing from `android/key.properties` (git-ignored). Without that
   file, release builds fall back to the debug key: fine for testing, but they
   can't be uploaded to Play.
-- CI builds a test APK on every push. When the four signing secrets below are
+- CI builds a test APK on every push. When the signing secrets below are
   set, it also builds a signed App Bundle (`.aab`) for Play.
 - A privacy policy and terms, in English and Hindi, in [`website/`](../website).
 - A **Report** button under every AI reply in the coach chat, which Google
@@ -70,8 +70,12 @@ agreements.
    ([Google's page](https://support.google.com/googleplay/android-developer/answer/13628312)).
    The address is the one in the payments profile. Decide before you create
    the subscription whether you accept that.
-2. **Upload key (you).** Create it once and keep it, and its passwords, out of
-   the repo:
+2. **Upload key (you).** Create it once, on your own computer, and keep it
+   and its password out of the repo. `keytool` comes with Android Studio and
+   with any Java development kit. It asks for a password and a few details
+   about you.
+
+   Linux or macOS:
 
    ```bash
    keytool -genkeypair -v -keystore upload-keystore.jks -alias upload \
@@ -79,12 +83,26 @@ agreements.
    base64 -w0 upload-keystore.jks > upload-keystore.b64   # macOS: base64 -i upload-keystore.jks
    ```
 
+   Windows, in PowerShell. If `keytool` is not found, run
+   `winget install EclipseAdoptium.Temurin.21.JDK` first and open a new
+   window:
+
+   ```powershell
+   keytool -genkeypair -v -keystore upload-keystore.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000
+   [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\upload-keystore.jks")) | Set-Clipboard
+   ```
+
+   The second line puts the encoded key on the clipboard, ready to paste.
+
    In GitHub, open **Settings → Secrets and variables → Actions** and add:
-   `ANDROID_KEYSTORE_BASE64` (the contents of the `.b64` file),
-   `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` (`upload`) and
-   `ANDROID_KEY_PASSWORD`. The next CI run attaches a signed `.aab`. Turn on
-   Play App Signing when you upload it. Back the keystore up somewhere safe:
-   if it's lost, you have to go through Google's upload-key reset.
+   `ANDROID_KEYSTORE_BASE64` (the contents of the `.b64` file, or what is on
+   the clipboard), `ANDROID_KEYSTORE_PASSWORD` (the password you gave
+   keytool) and `ANDROID_KEY_ALIAS` (`upload`). `ANDROID_KEY_PASSWORD` is
+   only for a key with a password of its own; keytool gives a new key the
+   keystore's password, so leave it out. The next CI run attaches a signed
+   `.aab`, or names the secret that is wrong. Turn on Play App Signing when
+   you upload it. Back the keystore up somewhere safe: if it's lost, you have
+   to go through Google's upload-key reset.
 3. **App id.** `app.momentumcoach` becomes permanent with the first upload.
    **A new number for every upload:** Play refuses a build whose version
    code it has already received. Before each further upload, raise the number

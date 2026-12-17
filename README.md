@@ -142,7 +142,7 @@ key and wiring it into CI is described in
 
 | Workflow | Runs on | Does |
 |---|---|---|
-| `flutter-ci.yml` | pushes and PRs to `main` or `momentum` that touch the app | Flutter 3.50.1, Java 21: `flutter pub get --enforce-lockfile`, `flutter analyze` (any issue fails), `flutter test --coverage` with a floor on line coverage, a release APK artifact, and a signed App Bundle artifact when the four signing secrets are set. |
+| `flutter-ci.yml` | pushes and PRs to `main` or `momentum` that touch the app | Flutter 3.50.1, Java 21: `flutter pub get --enforce-lockfile`, `flutter analyze` (any issue fails), `flutter test --coverage` with a floor on line coverage, a release APK artifact, and a signed App Bundle artifact when the signing secrets are set. |
 | `server-ci.yml` | pushes and PRs to `main` or `momentum` that touch `server/` | `dart pub get --enforce-lockfile`, `dart analyze`, `dart test`, and a Docker build of the server image. |
 | `secret-scan.yml` | every push and PR to `main` or `momentum` | Fails if something that looks like an API key, token, private key, keystore or `.env` file is committed. |
 | `pages.yml` | pushes to `main` that change `website/` | Publishes `website/` to GitHub Pages. |

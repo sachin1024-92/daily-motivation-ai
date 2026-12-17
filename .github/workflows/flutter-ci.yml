@@ -34,8 +34,10 @@ jobs:
     name: Analyze, test, build APK
     runs-on: ubuntu-latest
     env:
-      # Optional. Set all four as repository secrets to get a Play-ready signed
+      # Optional. Set these as repository secrets to get a Play-ready signed
       # App Bundle; without them CI still builds a test APK with the debug key.
+      # ANDROID_KEY_PASSWORD may be left out when the key has the keystore's
+      # password, as a key made with keytool does.
       ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -101,15 +103,36 @@ jobs:
               if (pct < floor) { print "::error::Test coverage is below the floor."; exit 1 }
             }' coverage/lcov.info
 
+      # Each mistake in the secrets is named here. Left to the build, it shows
+      # up minutes later as an error from deep inside Gradle.
       - name: Write signing config from secrets
         if: env.ANDROID_KEYSTORE_BASE64 != ''
         run: |
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/upload-keystore.jks"
+          keystore="$RUNNER_TEMP/upload-keystore.jks"
+          # A key encoded on Windows has line endings that base64 refuses.
+          if ! printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' \
+              | base64 --decode > "$keystore"; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 is not base64 text. Encode the keystore again as docs/PLAY_STORE.md (step 2) shows."
+            exit 1
+          fi
+          if ! keytool -list -keystore "$keystore" \
+              -storepass:env ANDROID_KEYSTORE_PASSWORD > /dev/null 2>&1; then
+            echo "::error::ANDROID_KEYSTORE_PASSWORD does not open the keystore in ANDROID_KEYSTORE_BASE64."
+            exit 1
+          fi
+          if ! keytool -list -keystore "$keystore" \
+              -storepass:env ANDROID_KEYSTORE_PASSWORD \
+              -alias "$ANDROID_KEY_ALIAS" > /dev/null 2>&1; then
+            echo "::error::The keystore has no key named by ANDROID_KEY_ALIAS."
+            exit 1
+          fi
+          # keytool gives a new key the keystore's own password, so the fourth
+          # secret may be left out.
           {
-            echo "storeFile=$RUNNER_TEMP/upload-keystore.jks"
+            echo "storeFile=$keystore"
             echo "storePassword=$ANDROID_KEYSTORE_PASSWORD"
             echo "keyAlias=$ANDROID_KEY_ALIAS"
-            echo "keyPassword=$ANDROID_KEY_PASSWORD"
+            echo "keyPassword=${ANDROID_KEY_PASSWORD:-$ANDROID_KEYSTORE_PASSWORD}"
           } > android/key.properties
 
       - name: Build release APK
