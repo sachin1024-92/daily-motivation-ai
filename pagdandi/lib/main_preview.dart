@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 
 import 'app.dart';
 import 'bootstrap.dart';
-import 'core/app_state.dart';
 import 'core/theme/tokens.dart';
+import 'data/demo.dart';
 
 /// Entry point of the web preview (`flutter build web -t lib/main_preview.dart`).
 ///
@@ -15,7 +15,7 @@ import 'core/theme/tokens.dart';
 /// usual.
 void main() {
   bootstrap();
-  runApp(PreviewFrame(child: PagdandiApp(state: AppState())));
+  runApp(PreviewFrame(child: PagdandiApp(state: Demo.seedState())));
 }
 
 /// Shows [child] full-size on narrow windows and inside a centred phone
