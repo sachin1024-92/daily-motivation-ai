@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Foreground of the adaptive launcher icon: the ivory trail and marigold
+     dot of the Pagdandi mark. The path data comes from BrandGlyph in
+     lib/widgets/brand.dart (trailPathData and dotPathData); the group maps
+     its 100-unit grid onto the 72 dp visible area of the 108 dp canvas,
+     which keeps every point inside the 66 dp safe zone.
+     test/widgets/design_system_test.dart checks both. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:translateX="18"
+        android:translateY="18"
+        android:scaleX="0.72"
+        android:scaleY="0.72">
+        <path
+            android:name="trail"
+            android:fillColor="#FAF6EE"
+            android:pathData="M21.62 83 Q50.24 81.96 80.42 70.15 A5.5 5.5 0 0 0 83.65 63.08 A5.5 5.5 0 0 0 76.58 59.85 Q47.97 70 21.38 70 A6.5 6.5 0 0 0 15 76.62 A6.5 6.5 0 0 0 21.62 83 Z M80.48 59.87 Q57.84 51.67 36.96 47.6 A4.5 4.5 0 0 0 31.6 51.04 A4.5 4.5 0 0 0 35.04 56.4 Q54.95 61.27 76.52 70.13 A5.5 5.5 0 0 0 83.63 66.98 A5.5 5.5 0 0 0 80.48 59.87 Z M38.42 55.79 Q49 48.56 58.46 35.81 A3.75 3.75 0 0 0 57.81 30.54 A3.75 3.75 0 0 0 52.54 31.19 Q43.37 42.38 33.58 48.21 A4.5 4.5 0 0 0 32.21 54.42 A4.5 4.5 0 0 0 38.42 55.79 Z" />
+        <path
+            android:name="dot"
+            android:fillColor="#F0A428"
+            android:pathData="M61 20.5 A6.5 6.5 0 1 0 74 20.5 A6.5 6.5 0 1 0 61 20.5 Z" />
+    </group>
+</vector>

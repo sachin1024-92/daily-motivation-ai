@@ -100,10 +100,10 @@ void _conifer(
   _poly(path, p);
 }
 
-/// Draws shapes given in unit coordinates around an origin, scaled by [k],
-/// optionally mirrored ([dir] = -1) and tilted to sit on a slope.
+/// Draws shapes given in unit coordinates around an origin, scaled by [k]
+/// and optionally tilted to sit on a slope.
 class _Pen {
-  _Pen(this.path, this.ox, this.oy, this.k, {this.dir = 1, double angle = 0})
+  _Pen(this.path, this.ox, this.oy, this.k, {double angle = 0})
     : _c = math.cos(angle),
       _s = math.sin(angle);
 
@@ -111,13 +111,12 @@ class _Pen {
   final double ox;
   final double oy;
   final double k;
-  final double dir;
   final double _c;
   final double _s;
 
-  double x(double u, double v) => ox + (dir * u * _c - v * _s) * k;
+  double x(double u, double v) => ox + (u * _c - v * _s) * k;
 
-  double y(double u, double v) => oy + (dir * u * _s + v * _c) * k;
+  double y(double u, double v) => oy + (u * _s + v * _c) * k;
 
   void limb(double u0, double v0, double u1, double v1, double r0, [double? r1]) =>
       _limb(path, x(u0, v0), y(u0, v0), x(u1, v1), y(u1, v1), r0 * k, (r1 ?? r0) * k);

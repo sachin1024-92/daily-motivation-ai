@@ -11,6 +11,7 @@ class _TimeLook {
     required this.cloud,
     required this.ramp,
     required this.weight,
+    double? nearWeight,
     this.warmA = 0,
     this.warmB = 0,
     this.chroma = 1,
@@ -19,7 +20,7 @@ class _TimeLook {
     required this.snowShade,
     required this.light,
     required this.haze,
-  });
+  }) : nearWeight = nearWeight ?? weight;
 
   /// Sky gradient from the top edge down to the horizon.
   final List<Color> sky;
@@ -33,9 +34,12 @@ class _TimeLook {
   final Color cloud;
 
   /// Five land tones, farthest ridge to nearest, that the biome's own
-  /// colours are pulled towards by [weight] (0 = untouched daylight).
+  /// colours are pulled towards by [weight] for the farthest ridge and
+  /// [nearWeight] for the nearest (0 = untouched daylight). Low light
+  /// swallows distant country but leaves near ground its own colour.
   final List<Color> ramp;
   final double weight;
+  final double nearWeight;
 
   /// Colour cast applied to local colour before it is pulled towards the
   /// ramp: a shift along Oklab's red-green and yellow-blue axes and a chroma
@@ -59,28 +63,34 @@ class _TimeLook {
 
 const Map<ScenicTime, _TimeLook> _timeLooks = <ScenicTime, _TimeLook>{
   ScenicTime.dawn: _TimeLook(
+    // Cooler than the golden hour: lilac overhead, rose, then a pale band
+    // of first light along the horizon.
     sky: <Color>[
-      Color(0xFFE79C8C),
-      Color(0xFFF1B598),
-      Color(0xFFF9D3A9),
-      Color(0xFFFCEBC2),
+      Color(0xFFB9A3C8),
+      Color(0xFFE2AFBA),
+      Color(0xFFF6CDB8),
+      Color(0xFFFBEACB),
     ],
     stops: <double>[0, 0.42, 0.78, 1],
     disc: Color(0xFFFFF7DE),
     glow: Color(0xFFFFEBBE),
     glowAlpha: 0.8,
     cloud: Color(0xFFFFE9D6),
+    // Cool blue-green rather than lavender, so that green country mixes
+    // towards sage instead of grey.
     ramp: <Color>[
-      Color(0xFFC9A9B8),
-      Color(0xFF9A93B3),
-      Color(0xFF62788F),
-      Color(0xFF375363),
-      Color(0xFF1F3644),
+      Color(0xFFC6AFC6),
+      Color(0xFFA2A8C4),
+      Color(0xFF79A09F),
+      Color(0xFF3F6762),
+      Color(0xFF213A48),
     ],
-    weight: 0.44,
-    warmA: 0.012,
-    warmB: -0.034,
-    chroma: 0.78,
+    // Light enough a pull that greens stay fresh sage, not grey.
+    weight: 0.42,
+    nearWeight: 0.22,
+    warmA: 0.01,
+    warmB: -0.012,
+    chroma: 1.0,
     snow: Color(0xFFFFE6D8),
     snowShade: Color(0xFFB7AFCB),
     light: Color(0xFFF6C9B5),
@@ -123,21 +133,25 @@ const Map<ScenicTime, _TimeLook> _timeLooks = <ScenicTime, _TimeLook>{
     glow: Color(0xFFFFE7A6),
     glowAlpha: 0.85,
     cloud: Color(0xFFFFE9BD),
+    // The sun is low and in front of the viewer: distant ridges dissolve
+    // into apricot haze while near ground keeps most of its own colour, so
+    // greens stay green instead of turning to mustard.
+    // The middle tones lean dusty rose rather than tan and the near ones
+    // green-grey rather than olive: green pulled towards tan is mustard.
     ramp: <Color>[
-      Color(0xFFF2BF8A),
-      Color(0xFFE3A05C),
-      Color(0xFFC47A2E),
-      Color(0xFF8A4E1E),
-      Color(0xFF4A2A12),
+      Color(0xFFF3C49C),
+      Color(0xFFDEA287),
+      Color(0xFFA98676),
+      Color(0xFF4A5C4C),
+      Color(0xFF26302A),
     ],
-    weight: 0.36,
-    warmA: 0.03,
-    warmB: 0.05,
+    weight: 0.55,
+    nearWeight: 0.2,
     chroma: 1.04,
-    snow: Color(0xFFFFE8C2),
-    snowShade: Color(0xFFCD9E96),
-    light: Color(0xFFF9BE66),
-    haze: Color(0xFFF7CD95),
+    snow: Color(0xFFFFE6C8),
+    snowShade: Color(0xFFCB9A92),
+    light: Color(0xFFF6AE78),
+    haze: Color(0xFFF4C79E),
   ),
   ScenicTime.dusk: _TimeLook(
     sky: <Color>[
@@ -352,8 +366,9 @@ class _Palette {
   bool get isNight => time == ScenicTime.night;
   bool get isDay => time == ScenicTime.day;
 
-  /// How strongly the hour overrides local colour: 0 by day, near 1 at night.
-  double get cast => _look.weight;
+  /// How strongly the hour overrides local colour at depth [d]: 0 by day,
+  /// near 1 at night.
+  double castAt(double d) => _lerp(_look.weight, _look.nearWeight, _clamp01(d));
 
   /// Sky colour at [t]: 0 at the top edge, 1 at the horizon.
   Color skyAt(double t) {
@@ -383,7 +398,7 @@ class _Palette {
   Color ridge(double d) {
     final local = _ramp(_land.ramp, d);
     if (_look.weight <= 0) return local;
-    return _mix(_cast(local), _ramp(_look.ramp, d), _look.weight);
+    return _mix(_cast(local), _ramp(_look.ramp, d), castAt(d));
   }
 
   /// Grades a daylight accent colour (rock, sand, walls, water) for this hour
@@ -397,7 +412,7 @@ class _Palette {
       final glow = lit * _look.litGain;
       final shade = _ramp(_look.ramp, depth);
       final target = _mix(shade, _look.light, glow);
-      c = _mix(_cast(c), target, _look.weight * (1 - 0.4 * glow));
+      c = _mix(_cast(c), target, castAt(depth) * (1 - 0.4 * glow));
     }
     return c;
   }

@@ -75,9 +75,14 @@ extension _Alpine on _SceneBuilder {
         if (v > hgt) hgt = v;
       }
       final j = fbm(stream + 20, x * rough, octaves: octaves, angular: true) - 0.5;
-      final base = floor + 0.1 * noise(stream + 21, x * 4.3) + 0.05 * j;
+      // Between the summits the range sags into rolling saddles; a hard
+      // floor would rule them flat.
+      final base = floor + 0.1 * noise(stream + 21, x * 4.3) + 0.12 * (fbm(stream + 22, x * 1.9, octaves: 2) - 0.5) + 0.05 * j;
       final v = hgt + jag * 2 * j * (0.3 + hgt);
-      return math.max(v, base) / norm;
+      // A soft maximum rounds the foot of each peak into the saddle.
+      const k = 0.06;
+      final d = v - base;
+      return (v + base + math.sqrt(d * d + k * k) - k) / 2 / norm;
     };
   }
 
@@ -247,8 +252,12 @@ extension _Himalaya on _SceneBuilder {
       yf(0.66),
       yf(0.9),
     );
-    final tarnX = widestGap(far, near, w * 0.3, w * 0.7);
-    tarn(0.6, tarnX, crest(near, tarnX) - 5 * s, w * 0.34);
+    // A lake lies in a hollow of the near ridge, which dips and drops its
+    // trees there so that the water shows. It goes where the most of that
+    // hollow is clear of both the far ridge and the foreground knoll.
+    final fore = knoll(280);
+    final tarnW = w * 0.32;
+    final tarnX = hollowLake(0.6, far, near, fore, from: w * 0.46, to: w * 0.86, width: tarnW);
     if (has(ScenicFeature.mist)) mist(0.7, yf(0.64), yf(0.8), strength: 0.8, stream: 2);
 
     final templeX = toPx(0.74);
@@ -261,13 +270,18 @@ extension _Himalaya on _SceneBuilder {
       tiers: 3,
       reach: landH * 0.3,
       haze: 0.12,
-      density: has(ScenicFeature.temple) ? clearings(<(double, double)>[(templeX, 24 * fs)]) : null,
+      density: has(ScenicFeature.temple) || tarnX != null
+          ? clearings(<(double, double)>[
+              if (has(ScenicFeature.temple)) (templeX, 24 * fs),
+              if (tarnX != null) (tarnX, tarnW * 0.5),
+            ])
+          : null,
     );
     temple(nearSheet, near, templeX, 0.8);
 
     // Foreground: a dark knoll on the left, where a figure stands against
     // the pale ranges.
-    foreground(knoll(280), figureAt: 0.3, campAt: 0.6, stupaAt: 0.45);
+    foreground(fore, figureAt: 0.3, campAt: 0.6, stupaAt: 0.45);
   }
 
   /// One snow-capped range: rock, a shaded flank beside every summit, and

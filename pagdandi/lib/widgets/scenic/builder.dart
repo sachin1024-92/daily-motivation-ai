@@ -325,7 +325,9 @@ class _SceneBuilder {
     } else {
       sunX = w * pick(12, 0.2, 0.34);
       final roof = highest(farSkyline, sunX - sunR * 2, sunX + sunR * 2);
-      final wish = tall ? landTop * 0.36 : landTop * 0.62;
+      // Tall backdrops carry type over the top of the sky, so their sun or
+      // moon keeps to the band just above the land.
+      final wish = tall ? landTop * 0.8 : landTop * 0.62;
       sunY = math.max(sunR * 2.3, math.min(wish, roof - sunR * 3));
     }
   }
@@ -355,7 +357,7 @@ class _SceneBuilder {
     final night = time == ScenicTime.night;
     final floor = math.min(horizonY, landTop + landH * 0.35);
     final area = w * floor;
-    var count = tall ? (area / 3600).round().clamp(10, 46) : (area / 800).round().clamp(8, 70);
+    var count = tall ? (area / 5200).round().clamp(10, 30) : (area / 800).round().clamp(8, 70);
     if (!night) count = (count * 0.22).round().clamp(2, 12);
     if (tiny) count = math.min(count, 7);
     final size = math.sqrt(s).clamp(0.6, 1.5);
@@ -450,7 +452,11 @@ class _SceneBuilder {
 
   void _buildClouds() {
     final time = spec.time;
-    final count = tiny ? 1 : (tall ? 2 : 3);
+    // Two to four clouds, fewer in small and tall formats; seeds choose how
+    // many, where they sit and what kind they are.
+    final base = tiny ? 1 : (tall ? 2 : 3);
+    final roll = rnd(30);
+    final count = tiny ? 1 : math.max(1, base + (roll < 0.3 ? -1 : (roll > 0.8 ? 1 : 0)));
     final alpha = switch (time) {
       ScenicTime.dawn => 0.62,
       ScenicTime.day => 0.8,
@@ -459,29 +465,43 @@ class _SceneBuilder {
       ScenicTime.night => 0.3,
     };
     // In tall formats clouds keep to the lower edge of the calm sky.
-    final top = tall ? landTop * 0.62 : h * 0.1;
+    final top = tall ? landTop * 0.58 : h * 0.1;
     final bottom = tall ? landTop * 0.97 : math.max(h * 0.2, math.min(horizonY - h * 0.06, h * 0.46));
-    const slots = <double>[0.66, 0.9, 0.04];
+    final turn = rnd(37);
+    final order = rnd(38) < 0.5;
     for (var i = 0; i < count; i++) {
-      final length = w * pick(31, 0.24, 0.4, i) * (tall ? 0.8 : 1) * (tiny ? 1.4 : 1);
+      final length = w * pick(31, 0.22, 0.4, i) * (tiny ? 1.4 : 1);
       final thick = math.max(length * pick(32, 0.04, 0.055, i), 1.4);
-      var cx = w * (slots[i] + pick(33, -0.06, 0.06, i));
-      var cy = _lerp(top, bottom, (i + 0.2 + 0.6 * rnd(34, i)) / count);
+      // Spread across the width, the whole pattern turned by the seed.
+      final slot = ((i + 0.5 + pick(33, -0.2, 0.2, i)) / count + turn) % 1.0;
+      var cx = w * (slot * 1.1 - 0.05);
+      final row = order ? i : count - 1 - i;
+      var cy = _lerp(top, bottom, (row + 0.2 + 0.6 * rnd(34, i)) / count);
       // Keep the still picture's sun or moon clear of cloud.
-      if ((cx - sunX).abs() < length * 0.5 + sunR * 1.6 && (cy - sunY).abs() < sunR * 1.8 + thick * 2) {
+      if ((cx - sunX).abs() < length * 0.5 + sunR * 1.6 && (cy - sunY).abs() < sunR * 1.8 + thick * 3) {
         cx = sunX + sunR * 2 + length * 0.5;
       }
-      final path = _streakCloud(cx, cy, length, thick, 35 + i);
+      final kind = rnd(36, i);
+      var path = kind < 0.4
+          ? _streakCloud(cx, cy, length, thick, 35 + i)
+          : (kind < 0.78 ? _puffCloud(cx, cy, length * 0.62, 35 + i) : _wispCloud(cx, cy, length * 1.2, thick, 35 + i));
+      // A tall heap must not be cut off by the top edge.
+      final room = path.getBounds().top - h * 0.03;
+      if (room < 0) {
+        path = path.shift(Offset(0, -room));
+        cy -= room;
+      }
+      final reach = kind < 0.4 ? thick * 1.6 : (kind < 0.78 ? length * 0.16 : thick);
       final layer = _Drift(
         0.05 + 0.03 * i,
-        left: -pad - length,
-        span: w + 2 * pad + length,
-        home: cx - length / 2,
+        left: -pad - length * 1.2,
+        span: w + 2 * pad + length * 2.4,
+        home: cx - length * 0.6,
       )..add(
           path,
           fade(
-            cy - thick * 1.6,
-            cy + thick * 1.6,
+            cy - reach,
+            cy + thick * 1.2,
             _alpha(pal.cloud, alpha),
             _alpha(pal.cloud, alpha * 0.6),
           ),
@@ -512,6 +532,40 @@ class _SceneBuilder {
     return path;
   }
 
+  /// A fair-weather heap of round puffs on a flat base, [length] wide,
+  /// tallest a little off its middle.
+  Path _puffCloud(double cx, double cy, double length, int stream) {
+    final puffs = Path();
+    final count = small ? 3 : 4 + (rnd(stream + 40) * 3).floor();
+    final r0 = length / (count * 1.5);
+    final peak = pick(stream + 41, 0.35, 0.65);
+    for (var i = 0; i < count; i++) {
+      final t = (i + 0.5) / count;
+      final x = cx - length / 2 + t * length;
+      final r = r0 * (0.8 + 0.9 * math.max(0.0, 1 - ((t - peak) / 0.55).abs())) * pick(stream + 42, 0.85, 1.15, i);
+      puffs.addOval(Rect.fromCircle(center: Offset(x, cy - r * 0.5), radius: r));
+    }
+    puffs.addRRect(RRect.fromLTRBR(cx - length / 2 - r0 * 0.4, cy - r0 * 0.7, cx + length / 2 + r0 * 0.4, cy + r0 * 0.3, Radius.circular(r0 * 0.5)));
+    final above = Path()..addRect(Rect.fromLTRB(cx - length, cy - length, cx + length, cy + r0 * 0.3));
+    return Path.combine(PathOperation.intersect, puffs, above);
+  }
+
+  /// A long, thin wisp drawn out by the wind: two tapering streaks.
+  Path _wispCloud(double cx, double cy, double length, double thick, int stream) {
+    final path = Path();
+    void streak(double x, double y, double len, double th) {
+      _poly(path, <double>[
+        x - len / 2, y, //
+        x - len * 0.2, y - th * 0.55, x + len * 0.25, y - th * 0.5, x + len / 2, y + th * 0.1,
+        x + len * 0.2, y + th * 0.5, x - len * 0.25, y + th * 0.45,
+      ]);
+    }
+
+    streak(cx, cy, length, thick * 0.9);
+    streak(cx + length * pick(stream + 43, -0.25, 0.25), cy + thick * 1.1, length * pick(stream + 44, 0.45, 0.7), thick * 0.6);
+    return path;
+  }
+
   /// Low mist lying in front of a ridge whose foot is at about [y1].
   void mist(double d, double y0, double y1, {double strength = 1, int stream = 0}) {
     final reach = w * 0.035;
@@ -528,17 +582,24 @@ class _SceneBuilder {
         ),
     );
     if (!tiny) {
-      final bars = Path();
+      // Drifting banks that thin out at both ends rather than stopping.
       final thick = math.max((y1 - y0) * 0.13, 1.2);
+      final bank = _alpha(c, 0.36 * strength);
       for (var i = 0; i < 3; i++) {
         final len = w * pick(42, 0.22, 0.5, stream * 8 + i);
         final x = -pad + rnd(43, stream * 8 + i) * (w + 2 * pad - len);
         final y = _lerp(y0, y1, 0.42 + 0.2 * i);
-        bars.addRRect(
-          RRect.fromLTRBR(x, y - thick / 2, x + len, y + thick / 2, Radius.circular(thick / 2)),
+        layer.add(
+          Path()..addRRect(RRect.fromLTRBR(x, y - thick / 2, x + len, y + thick / 2, Radius.circular(thick / 2))),
+          Paint()
+            ..shader = ui.Gradient.linear(
+              Offset(x, 0),
+              Offset(x + len, 0),
+              <Color>[_alpha(c, 0), bank, bank, _alpha(c, 0)],
+              const <double>[0, 0.3, 0.7, 1],
+            ),
         );
       }
-      layer.add(bars, flat(_alpha(c, 0.34 * strength)));
     }
     land.add(layer);
   }
@@ -552,12 +613,17 @@ class _SceneBuilder {
       case ScenicBiome.sahyadri:
         buildSahyadri();
       case ScenicBiome.satpura:
+        buildSatpura();
       case ScenicBiome.ghats:
+        buildGhats();
       case ScenicBiome.coast:
+        buildCoast();
       case ScenicBiome.desert:
+        buildDesert();
       case ScenicBiome.lakeside:
+        buildLakeside();
       case ScenicBiome.city:
-        buildHimalaya();
+        buildCity();
     }
     _buildSky();
     return _Scene(

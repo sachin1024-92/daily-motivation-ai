@@ -100,3 +100,22 @@ double smoothstep(double a, double b, double x) {
 
 /// Absolute value with the crease at zero rounded off over about [k].
 double softAbs(double x, double k) => math.sqrt(x * x + k * k) - k;
+
+/// The smaller of [a] and [b] with the corner where they cross rounded off
+/// over about [k]: the slope never jumps, and the result is never more than
+/// k / 4 below the true minimum.
+double softMin(double a, double b, double k) {
+  final double m = a < b ? a : b;
+  final double h = k - (a - b).abs();
+  return h > 0 ? m - h * h / (4 * k) : m;
+}
+
+/// [t] held within 0..1, with both corners rounded off over [k] on either
+/// side (k at most 0.5), so that the slope never jumps.
+double softUnit(double t, double k) {
+  if (t <= -k) return 0;
+  if (t < k) return (t + k) * (t + k) / (4 * k);
+  if (t <= 1 - k) return t;
+  if (t < 1 + k) return 1 - (1 + k - t) * (1 + k - t) / (4 * k);
+  return 1;
+}

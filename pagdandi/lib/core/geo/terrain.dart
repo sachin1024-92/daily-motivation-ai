@@ -119,7 +119,12 @@ class Terrain {
   /// is what makes flat ground come out at exactly 0.5.
   static const double _lightAcross = 0.6123724356957945;
 
+  /// Hillshade of ground with the slope [gradient] (dh/dx, dh/dy), exactly as
+  /// [shadeAt] and the grids compute it: 0.5 for flat ground.
+  static double shadeOf(Offset gradient) => _shade(gradient.dx, gradient.dy);
+
   static double _shade(double gx, double gy) {
+    if (!gx.isFinite || !gy.isFinite) return 0.5;
     final double sx = gx * _exaggeration;
     final double sy = gy * _exaggeration;
     final double lit =

@@ -52,7 +52,7 @@ class Relief {
         _slopeGain = 0.38 * (0.8 + 0.35 * r),
         _concave = 0.25 + 0.3 * r,
         _floorSoft = 0.26 * (1 - r) + 0.04,
-        _crestSoft = 0.1 * math.pow(1 - r, 1.5) + 0.012,
+        _crestSoft = 0.13 * math.pow(1 - r, 1.5) + 0.05,
         _gully = 0.05 + 0.5 * math.pow(r, 1.2),
         _detail = 0.004 + 0.012 * r;
 
@@ -103,8 +103,11 @@ class Relief {
         slopes *
         reach *
         (1 - 0.45 * smoothstep(0.3, 0.75, reach));
+    // The gully network is consulted wherever the cut could be non-zero. A
+    // cut-off on small depths, however tempting as a shortcut, leaves a step
+    // in the ground along every valley floor.
     double cut = 0;
-    if (depth > 1e-4) {
+    if (depth > 0) {
       final double n = 1 - softAbs(_fineDistance(qx, qy), 0.02) / 0.19;
       if (n > 0) cut = depth * n * n;
     }
@@ -139,11 +142,13 @@ class Relief {
 
   double _warpX(double px, double py) =>
       1.0 * latticeNoise(px * 0.13 + 31.7, py * 0.13 - 8.3, _sWarp) +
-      0.14 * latticeNoise(px * 0.6 - 3.1, py * 0.6 + 12.9, _sWarp ^ 0x1B873593);
+      0.14 * latticeNoise(px * 0.6 - 3.1, py * 0.6 + 12.9, _sWarp ^ 0x1B873593) +
+      0.035 * latticeNoise(px * 1.4 + 9.2, py * 1.4 - 21.5, _sWarp ^ 0x7FEB352D);
 
   double _warpY(double px, double py) =>
       1.0 * latticeNoise(px * 0.13 - 17.1, py * 0.13 + 42.9, _sWarp ^ 0x5BD1E995) +
-      0.14 * latticeNoise(px * 0.6 + 27.4, py * 0.6 - 6.6, _sWarp ^ 0x2545F491);
+      0.14 * latticeNoise(px * 0.6 + 27.4, py * 0.6 - 6.6, _sWarp ^ 0x2545F491) +
+      0.035 * latticeNoise(px * 1.4 - 14.8, py * 1.4 + 5.3, _sWarp ^ 0x846CA68B);
 
   /// Sum of the landforms at a point given in warped lattice coordinates.
   double _landformsAt(double qx, double qy) {
@@ -201,6 +206,9 @@ class Relief {
   static const int _side = 16;
   static const int _mainStride = 7;
   static const double _jitter = 0.6;
+  static const double _reachSoft = 0.15;
+  static const double _wallFrom = 2.6;
+  static const double _wallTo = 3.2;
 
   final Map<int, Float64List> _mainBlocks = <int, Float64List>{};
   final List<Float64List?> _mainSlot = List<Float64List?>.filled(4, null);
@@ -300,7 +308,9 @@ class Relief {
     double v1 = double.infinity;
     double v2 = double.infinity;
     double v3 = double.infinity;
-    double nearest = double.infinity;
+    double n1 = double.infinity;
+    double n2 = double.infinity;
+    double n3 = double.infinity;
     for (int j = cj - 3; j <= cj + 3; j++) {
       final int lj = j % _side;
       final int bj = (j - lj) ~/ _side;
@@ -312,29 +322,43 @@ class Relief {
         final double ry = qy - block[o + 1];
         final double ex = block[o + 2];
         final double ey = block[o + 3];
-        double t = (rx * ex + ry * ey) * block[o + 4];
-        if (t < 0) {
-          t = 0;
-        } else if (t > 1) {
-          t = 1;
-        }
+        final double along = (rx * ex + ry * ey) * block[o + 4];
+        final double t = along < 0 ? 0 : (along > 1 ? 1 : along);
         final double dx = rx - t * ex;
         final double dy = ry - t * ey;
         final double d = math.sqrt(dx * dx + dy * dy);
-        if (d < nearest) nearest = d;
-        final double e = block[o + 5] + t * block[o + 6];
+        if (d < n1) {
+          n3 = n2;
+          n2 = n1;
+          n1 = d;
+        } else if (d < n2) {
+          n3 = n2;
+          n2 = d;
+        } else if (d < n3) {
+          n3 = d;
+        }
+        // The floor follows the envelope along the stream. Held with a plain
+        // clamp past the ends of the segment it would crease the ground
+        // along the lines through every node, so the ends are rounded off.
+        final double e = block[o + 5] + softUnit(along, 0.25) * block[o + 6];
         // Big rivers in the low country get a flat floor to run on.
-        double wide = (0.45 - e) / 0.3;
-        wide = wide < 0 ? 0 : (wide > 1 ? 1 : wide);
+        final double wide = smoothstep(0.45, 0.15, e);
         double away = d - 0.3 * wide * wide;
         if (away < 0) away = 0;
         away = math.sqrt(away * away + soft * soft) - soft;
-        final double v = _floorLow +
+        double v = _floorLow +
             _floorSpan * e +
             (_slopeBase + _slopeGain * e) *
                 slopes *
                 away *
                 (1 + concave * away);
+        // Every node outside the window is more than 3.2 cells away. Walling
+        // each node off between 2.6 and 3.2 cells means such a node could
+        // never have shaped the ground here, so the window edge never shows.
+        final double r2 = rx * rx + ry * ry;
+        if (r2 > _wallFrom * _wallFrom) {
+          v += smoothstep(_wallFrom, _wallTo, math.sqrt(r2));
+        }
         if (v < v1) {
           v3 = v2;
           v2 = v1;
@@ -347,7 +371,9 @@ class Relief {
         }
       }
     }
-    _lastReach = nearest;
+    // The distance to the nearest stream, without the crease a plain minimum
+    // has where the nearest stream changes (it sets the depth of gullies).
+    _lastReach = math.max(0, softMin(softMin(n1, n2, _reachSoft), n3, _reachSoft));
     // Round the crest where two or three valley sides meet.
     final double k = _crestSoft;
     double h = v1;
@@ -439,11 +465,15 @@ class Relief {
     return block;
   }
 
-  /// Distance to the nearest gully line, in lattice cells.
+  /// Distance to the nearest gully line, in lattice cells, with the crease
+  /// where the nearest line changes rounded off: a plain minimum folds the
+  /// slopes between gullies like crumpled paper.
   double _fineDistance(double qx, double qy) {
     final int ci = (qx * _finePerCell).floor();
     final int cj = (qy * _finePerCell).floor();
-    double nearest = double.infinity;
+    double s1 = double.infinity;
+    double s2 = double.infinity;
+    double s3 = double.infinity;
     for (int j = cj - 2; j <= cj + 2; j++) {
       final int lj = j % _side;
       final int bj = (j - lj) ~/ _side;
@@ -464,9 +494,25 @@ class Relief {
         final double dx = rx - t * ex;
         final double dy = ry - t * ey;
         final double d2 = dx * dx + dy * dy;
-        if (d2 < nearest) nearest = d2;
+        if (d2 < s1) {
+          s3 = s2;
+          s2 = s1;
+          s1 = d2;
+        } else if (d2 < s2) {
+          s3 = s2;
+          s2 = d2;
+        } else if (d2 < s3) {
+          s3 = d2;
+        }
       }
     }
-    return math.sqrt(nearest);
+    final double d = softMin(
+      softMin(math.sqrt(s1), math.sqrt(s2), _gullySoft),
+      math.sqrt(s3),
+      _gullySoft,
+    );
+    return d > 0 ? d : 0;
   }
+
+  static const double _gullySoft = 0.06;
 }

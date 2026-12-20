@@ -23,8 +23,8 @@ enum CircleIconVariant {
 /// button has no text.
 ///
 /// Give it [selected] to make it a toggle (like, save, follow): the icon then
-/// switches to [selectedIcon] in the accent colour and screen readers
-/// announce the state.
+/// switches to [selectedIcon] in the accent colour (on artwork the whole disc
+/// turns geru) and screen readers announce the state.
 class CircleIconButton extends StatelessWidget {
   const CircleIconButton({
     super.key,
@@ -63,6 +63,15 @@ class CircleIconButton extends StatelessWidget {
   /// Adds a soft shadow, for buttons that float over a map or a picture.
   final bool floating;
 
+  /// Icon size for a disc of [size]: stepped rather than proportional, so
+  /// icons land on the sizes they are drawn for.
+  static double iconSizeFor(double size) {
+    if (size < 36) return 18;
+    if (size < 44) return 22;
+    if (size < 52) return 24;
+    return 26;
+  }
+
   @override
   Widget build(BuildContext context) {
     final pg = context.pg;
@@ -70,32 +79,27 @@ class CircleIconButton extends StatelessWidget {
 
     final Color background;
     final Color foreground;
-    final Color accent;
     BorderSide side = BorderSide.none;
     switch (variant) {
       case CircleIconVariant.surface:
         background = pg.surface;
-        foreground = pg.ink;
-        accent = pg.geru;
+        foreground = on ? pg.geru : pg.ink;
         side = BorderSide(color: pg.line);
       case CircleIconVariant.tonal:
         background = on ? pg.geruSoft : pg.surfaceAlt;
-        foreground = pg.ink;
-        accent = pg.onGeruSoft;
+        foreground = on ? pg.onGeruSoft : pg.ink;
       case CircleIconVariant.overlay:
-        background = pg.scrim;
-        foreground = pg.onScrim;
-        // Always over a dark scrim, so the accent comes from the dark palette.
-        accent = PgColors.dark.geru;
+        // A tinted icon would sink into the picture; the whole disc turns.
+        background = on ? pg.geru : pg.overlay;
+        foreground = on ? pg.onGeru : pg.onScrim;
     }
-    final Color iconColor = on ? accent : foreground;
     final bool reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     final Widget button = IconButton(
       onPressed: onPressed,
       tooltip: tooltip,
       isSelected: selected,
-      iconSize: (size * 0.52).roundToDouble(),
+      iconSize: iconSizeFor(size),
       style: ButtonStyle(
         fixedSize: WidgetStatePropertyAll<Size>(Size.square(size)),
         minimumSize: const WidgetStatePropertyAll<Size>(Size.zero),
@@ -113,9 +117,9 @@ class CircleIconButton extends StatelessWidget {
           if (states.contains(WidgetState.disabled)) {
             return foreground.withValues(alpha: 0.38);
           }
-          return iconColor;
+          return foreground;
         }),
-        overlayColor: pgStateLayer(iconColor),
+        overlayColor: pgStateLayer(foreground),
       ),
       icon: AnimatedSwitcher(
         duration: reduceMotion ? Duration.zero : Mo.base,
@@ -136,8 +140,17 @@ class CircleIconButton extends StatelessWidget {
 
     final int badge = badgeCount ?? 0;
     final double box = math.max(size, kMinInteractiveDimension);
-    // The point on the rim of the disc at half past one.
+    // A one-digit badge is centred on the rim of the disc at half past one.
+    // Longer counts grow away from the icon, never across it.
     final double rim = size / 2 * math.sqrt1_2;
+    // On a plain disc the badge is cut out of it by a ring in the colour of
+    // the surface around the button; over a picture there is nothing to
+    // match, so it goes without.
+    final Color? ambient = Material.maybeOf(context)?.color;
+    final Color? ring = variant == CircleIconVariant.overlay
+        ? null
+        : (ambient != null && ambient.a == 1 ? ambient : pg.bg);
+    final double half = _CountBadge.height(ring != null) / 2;
 
     return MergeSemantics(
       child: Semantics(
@@ -160,13 +173,19 @@ class CircleIconButton extends StatelessWidget {
                     ),
                   ),
                 ),
-              button,
+              FocusRing(
+                inset: EdgeInsets.all((box - size) / 2),
+                gap: (box - size) / 2 >= 4 ? 2 : 1,
+                child: button,
+              ),
               if (badge > 0)
-                Positioned(
-                  top: box / 2 - rim - 8,
-                  right: box / 2 - rim - 8,
+                PositionedDirectional(
+                  top: box / 2 - rim - half,
+                  start: box / 2 + rim - half,
                   child: IgnorePointer(
-                    child: ExcludeSemantics(child: _CountBadge(badge)),
+                    child: ExcludeSemantics(
+                      child: _CountBadge(badge, ring: ring),
+                    ),
                   ),
                 ),
             ],
@@ -178,15 +197,23 @@ class CircleIconButton extends StatelessWidget {
 }
 
 class _CountBadge extends StatelessWidget {
-  const _CountBadge(this.count);
+  const _CountBadge(this.count, {this.ring});
   final int count;
+
+  /// Colour of the cut-out ring, or null for none.
+  final Color? ring;
+
+  static const double _pill = 16;
+  static const double _ring = 2;
+
+  static double height(bool ringed) => _pill + (ringed ? 2 * _ring : 0);
 
   @override
   Widget build(BuildContext context) {
     final pg = context.pg;
-    return Container(
-      height: 16,
-      constraints: const BoxConstraints(minWidth: 16),
+    final Widget pill = Container(
+      height: _pill,
+      constraints: const BoxConstraints(minWidth: _pill),
       padding: const EdgeInsets.symmetric(horizontal: 4),
       alignment: Alignment.center,
       decoration: BoxDecoration(
@@ -196,6 +223,7 @@ class _CountBadge extends StatelessWidget {
       child: Text(
         count > 99 ? '99+' : '$count',
         maxLines: 1,
+        softWrap: false,
         // A fixed-size badge: the count is also in the semantics value.
         textScaler: TextScaler.noScaling,
         style: TextStyle(
@@ -207,6 +235,15 @@ class _CountBadge extends StatelessWidget {
           fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
         ),
       ),
+    );
+    final Color? cut = ring;
+    if (cut == null) return pill;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: cut,
+        borderRadius: BorderRadius.circular(Rd.pill),
+      ),
+      child: Padding(padding: const EdgeInsets.all(_ring), child: pill),
     );
   }
 }
@@ -258,8 +295,12 @@ class PgFab extends StatefulWidget {
   State<PgFab> createState() => _PgFabState();
 }
 
-class _PgFabState extends State<PgFab> {
-  bool _pressed = false;
+class _PgFabState extends State<PgFab> with PressTracking<PgFab> {
+  @override
+  void didUpdateWidget(PgFab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.onPressed == null) releasePress();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -330,6 +371,7 @@ class _PgFabState extends State<PgFab> {
                   child: Text(
                     widget.label!,
                     maxLines: 1,
+                    softWrap: false,
                     overflow: TextOverflow.ellipsis,
                     style: tt.titleMedium?.copyWith(color: foreground),
                   ),
@@ -342,33 +384,34 @@ class _PgFabState extends State<PgFab> {
       message: widget.tooltip,
       excludeFromSemantics: true,
       child: PressScale(
-        pressed: _pressed,
+        pressed: pressed,
         scale: 0.94,
-        child: DecoratedBox(
-          decoration: ShapeDecoration(shape: shape, shadows: shadows),
-          child: Material(
-            color: background,
-            shape: shape,
-            clipBehavior: Clip.antiAlias,
-            child: MergeSemantics(
-              child: Semantics(
-                button: true,
-                enabled: enabled,
-                label: widget.tooltip,
-                child: InkWell(
-                  onTap: widget.onPressed,
-                  onHighlightChanged: (bool value) =>
-                      setState(() => _pressed = value),
-                  customBorder: shape,
-                  overlayColor: pgStateLayer(foreground),
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minWidth: widget.size,
-                      minHeight: widget.size,
-                      maxHeight: widget.size,
-                    ),
-                    child: ExcludeSemantics(
-                      child: Center(widthFactor: 1, child: content),
+        child: FocusRing(
+          child: DecoratedBox(
+            decoration: ShapeDecoration(shape: shape, shadows: shadows),
+            child: Material(
+              color: background,
+              shape: shape,
+              clipBehavior: Clip.antiAlias,
+              child: MergeSemantics(
+                child: Semantics(
+                  button: true,
+                  enabled: enabled,
+                  label: widget.tooltip,
+                  child: InkWell(
+                    onTap: widget.onPressed,
+                    onHighlightChanged: trackHighlight,
+                    customBorder: shape,
+                    overlayColor: pgStateLayer(foreground),
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minWidth: widget.size,
+                        minHeight: widget.size,
+                        maxHeight: widget.size,
+                      ),
+                      child: ExcludeSemantics(
+                        child: Center(widthFactor: 1, child: content),
+                      ),
                     ),
                   ),
                 ),

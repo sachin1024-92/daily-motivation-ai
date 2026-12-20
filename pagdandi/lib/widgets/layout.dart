@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:pagdandi/core/theme/tokens.dart';
 import 'package:pagdandi/widgets/buttons.dart';
 
@@ -14,25 +15,155 @@ extension PgTint on PgColors {
     over ?? surface,
   );
 
-  /// Text and icons drawn on top of pictures or a [scrim]: always light.
-  Color get onScrim => PgColors.dark.ink;
+  /// Translucent dark fill for small controls laid over pictures. It is the
+  /// same in both themes, because the picture underneath is.
+  Color get overlay => scrim.withValues(alpha: 0.5);
+
+  /// Text and icons on pictures, on [overlay] and on [scrim]: always light
+  /// (the paper colour in light mode, the ink colour in dark mode).
+  Color get onScrim => isDark ? ink : bg;
 }
 
 /// The house state layer for an `InkWell` or a `ButtonStyle`: a faint wash of
-/// [color] (the content colour) on hover, focus and press.
-WidgetStateProperty<Color?> pgStateLayer(Color color) {
+/// [color] (the content colour) on hover, focus and press. Large surfaces
+/// such as cards pass a [strength] below one so the wash stays a hint.
+WidgetStateProperty<Color?> pgStateLayer(Color color, {double strength = 1}) {
   return WidgetStateProperty.resolveWith((Set<WidgetState> states) {
+    final double alpha;
     if (states.contains(WidgetState.pressed)) {
-      return color.withValues(alpha: 0.12);
+      alpha = 0.10;
+    } else if (states.contains(WidgetState.focused)) {
+      alpha = 0.08;
+    } else if (states.contains(WidgetState.hovered)) {
+      alpha = 0.06;
+    } else {
+      return null;
     }
-    if (states.contains(WidgetState.focused)) {
-      return color.withValues(alpha: 0.16);
-    }
-    if (states.contains(WidgetState.hovered)) {
-      return color.withValues(alpha: 0.07);
-    }
-    return null;
+    return color.withValues(alpha: alpha * strength);
   });
+}
+
+/// Draws the house keyboard-focus ring around [child] while anything inside
+/// it holds keyboard focus. Touch and mouse input never show it.
+///
+/// The ring is drawn [gap] pixels outside the part of the box that [inset]
+/// leaves, with corners that follow [borderRadius], so it hugs what the user
+/// sees (a 40-pixel pill in a 48-pixel tap target, say) rather than the area
+/// that takes taps.
+class FocusRing extends StatefulWidget {
+  const FocusRing({
+    super.key,
+    required this.child,
+    this.borderRadius = const BorderRadius.all(Radius.circular(Rd.pill)),
+    this.inset = EdgeInsets.zero,
+    this.gap = 2,
+    this.color,
+  });
+
+  final Widget child;
+
+  /// Corners of the focused shape. The ring's corners grow by [gap] so the
+  /// two stay concentric.
+  final BorderRadius borderRadius;
+
+  /// How far the visible shape sits inside the child's box on each side.
+  final EdgeInsets inset;
+
+  /// Space between the shape and the ring.
+  final double gap;
+
+  /// Colour of the ring. Defaults to geru.
+  final Color? color;
+
+  /// Thickness of the ring.
+  static const double width = 2;
+
+  @override
+  State<FocusRing> createState() => _FocusRingState();
+}
+
+class _FocusRingState extends State<FocusRing> {
+  bool _focused = false;
+  bool _keyboard = _isKeyboard(FocusManager.instance.highlightMode);
+
+  static bool _isKeyboard(FocusHighlightMode mode) =>
+      mode == FocusHighlightMode.traditional;
+
+  @override
+  void initState() {
+    super.initState();
+    FocusManager.instance.addHighlightModeListener(_onHighlightMode);
+  }
+
+  @override
+  void dispose() {
+    FocusManager.instance.removeHighlightModeListener(_onHighlightMode);
+    super.dispose();
+  }
+
+  void _onHighlightMode(FocusHighlightMode mode) {
+    final keyboard = _isKeyboard(mode);
+    if (keyboard != _keyboard) setState(() => _keyboard = keyboard);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Focus(
+      // Only listens: the focusable thing is inside.
+      canRequestFocus: false,
+      skipTraversal: true,
+      includeSemantics: false,
+      onFocusChange: (bool value) {
+        if (value != _focused) setState(() => _focused = value);
+      },
+      child: CustomPaint(
+        foregroundPainter: _focused && _keyboard
+            ? _FocusRingPainter(
+                borderRadius: widget.borderRadius,
+                inset: widget.inset,
+                gap: widget.gap,
+                color: widget.color ?? context.pg.geru,
+              )
+            : null,
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+class _FocusRingPainter extends CustomPainter {
+  const _FocusRingPainter({
+    required this.borderRadius,
+    required this.inset,
+    required this.gap,
+    required this.color,
+  });
+
+  final BorderRadius borderRadius;
+  final EdgeInsets inset;
+  final double gap;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final grow = gap + FocusRing.width / 2;
+    final rect = inset.deflateRect(Offset.zero & size).inflate(grow);
+    final radius = borderRadius + BorderRadius.circular(grow);
+    canvas.drawRRect(
+      radius.toRRect(rect),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = FocusRing.width
+        ..color = color,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_FocusRingPainter oldDelegate) =>
+      oldDelegate.borderRadius != borderRadius ||
+      oldDelegate.inset != inset ||
+      oldDelegate.gap != gap ||
+      oldDelegate.color != color;
 }
 
 /// A pill inset from the edges of its box. As the `customBorder` of an
@@ -137,6 +268,37 @@ class _PressScaleState extends State<PressScale>
   }
 }
 
+/// Keeps track of whether an ink well is held down, for a state that
+/// squeezes its widget with [PressScale] meanwhile.
+///
+/// Hand [trackHighlight] to `InkWell.onHighlightChanged` and read [pressed]
+/// in `build`. Call [releasePress] from `didUpdateWidget` when the widget
+/// stops taking taps: the ink well then reports the release in the middle of
+/// a build, where a plain `setState` would throw.
+mixin PressTracking<T extends StatefulWidget> on State<T> {
+  bool _pressed = false;
+
+  /// Whether the ink well is held down.
+  bool get pressed => _pressed;
+
+  /// For `InkWell.onHighlightChanged`.
+  void trackHighlight(bool value) {
+    if (value == _pressed) return;
+    _pressed = value;
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      SchedulerBinding.instance.addPostFrameCallback((Duration _) {
+        if (mounted) setState(() {});
+      });
+    } else {
+      setState(() {});
+    }
+  }
+
+  /// Forgets a press, for a widget that was disabled while held down.
+  void releasePress() => _pressed = false;
+}
+
 /// Makes any child tappable with the house press feedback: it shrinks very
 /// slightly while pressed. For cards built from artwork, where a ripple
 /// would be hidden. (A [PgCard] with `onTap` already does this.)
@@ -160,7 +322,7 @@ class Pressable extends StatefulWidget {
   /// Size while pressed, relative to the resting size.
   final double scale;
 
-  /// Shape of the keyboard focus ring; match the child's corners.
+  /// Corners of the child, which the keyboard focus ring follows.
   final BorderRadius borderRadius;
 
   /// Read out by screen readers in place of nothing; the child's own text is
@@ -171,41 +333,34 @@ class Pressable extends StatefulWidget {
   State<Pressable> createState() => _PressableState();
 }
 
-class _PressableState extends State<Pressable> {
-  bool _pressed = false;
-  bool _focused = false;
+class _PressableState extends State<Pressable> with PressTracking<Pressable> {
+  @override
+  void didUpdateWidget(Pressable oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.onTap == null && widget.onLongPress == null) releasePress();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final pg = context.pg;
-    final showRing =
-        _focused &&
-        FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
     return PressScale(
-      pressed: _pressed,
+      pressed: pressed,
       scale: widget.scale,
-      child: Semantics(
-        button: true,
-        enabled: widget.onTap != null,
-        label: widget.semanticLabel,
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            onTap: widget.onTap,
-            onLongPress: widget.onLongPress,
-            onHighlightChanged: (bool value) =>
-                setState(() => _pressed = value),
-            onFocusChange: (bool value) => setState(() => _focused = value),
-            borderRadius: widget.borderRadius,
-            splashFactory: NoSplash.splashFactory,
-            overlayColor: const WidgetStatePropertyAll<Color>(
-              Colors.transparent,
-            ),
-            child: DecoratedBox(
-              position: DecorationPosition.foreground,
-              decoration: BoxDecoration(
-                borderRadius: widget.borderRadius,
-                border: showRing ? Border.all(color: pg.geru, width: 2) : null,
+      child: FocusRing(
+        borderRadius: widget.borderRadius,
+        child: Semantics(
+          button: true,
+          enabled: widget.onTap != null,
+          label: widget.semanticLabel,
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              onTap: widget.onTap,
+              onLongPress: widget.onLongPress,
+              onHighlightChanged: trackHighlight,
+              borderRadius: widget.borderRadius,
+              splashFactory: NoSplash.splashFactory,
+              overlayColor: const WidgetStatePropertyAll<Color>(
+                Colors.transparent,
               ),
               child: widget.child,
             ),
@@ -254,8 +409,12 @@ class PgCard extends StatefulWidget {
   State<PgCard> createState() => _PgCardState();
 }
 
-class _PgCardState extends State<PgCard> {
-  bool _pressed = false;
+class _PgCardState extends State<PgCard> with PressTracking<PgCard> {
+  @override
+  void didUpdateWidget(PgCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.onTap == null && widget.onLongPress == null) releasePress();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -268,9 +427,9 @@ class _PgCardState extends State<PgCard> {
       content = InkWell(
         onTap: widget.onTap,
         onLongPress: widget.onLongPress,
-        onHighlightChanged: (bool value) => setState(() => _pressed = value),
+        onHighlightChanged: trackHighlight,
         borderRadius: radius,
-        overlayColor: pgStateLayer(pg.ink),
+        overlayColor: pgStateLayer(pg.ink, strength: 0.7),
         child: content,
       );
     }
@@ -290,9 +449,16 @@ class _PgCardState extends State<PgCard> {
       return Semantics(label: widget.semanticLabel, child: card);
     }
     return PressScale(
-      pressed: _pressed,
+      pressed: pressed,
       scale: 0.985,
-      child: Semantics(button: true, label: widget.semanticLabel, child: card),
+      child: FocusRing(
+        borderRadius: radius,
+        child: Semantics(
+          button: true,
+          label: widget.semanticLabel,
+          child: card,
+        ),
+      ),
     );
   }
 }
@@ -301,7 +467,8 @@ class _PgCardState extends State<PgCard> {
 ///
 /// It carries the screen's side margin itself, so headers line up across
 /// screens even above full-bleed carousels. Inside an already padded parent
-/// pass `padding: EdgeInsets.zero`.
+/// pass `padding: EdgeInsets.zero`. Every header is at least 48 high, with or
+/// without an action, so the space around it is the same on every screen.
 class SectionHeader extends StatelessWidget {
   const SectionHeader(
     this.title, {
@@ -334,49 +501,65 @@ class SectionHeader extends StatelessWidget {
 
     return Padding(
       padding: padding,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: <Widget>[
-          Expanded(
-            child: Semantics(
-              header: true,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Text(
-                    title,
-                    style: tt.headlineSmall,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Row(
+            // The action sits on the title's baseline, also when a subtitle
+            // makes the block taller.
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: <Widget>[
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Text(
+                        title,
+                        style: tt.headlineSmall,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      if (subtitle != null) ...<Widget>[
+                        const SizedBox(height: 2),
+                        Text(
+                          subtitle!,
+                          style: tt.bodySmall?.copyWith(color: pg.inkSoft),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ],
                   ),
-                  if (subtitle != null) ...<Widget>[
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle!,
-                      style: tt.bodySmall?.copyWith(color: pg.inkSoft),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-          if (hasAction) ...<Widget>[
-            const SizedBox(width: Sp.x2),
-            Transform.translate(
-              offset: const Offset(_actionInset, 0),
-              child: TextButton(
-                onPressed: onAction,
-                style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: _actionInset),
                 ),
-                child: Text(actionLabel!, maxLines: 1),
               ),
-            ),
-          ],
-        ],
+              if (hasAction) ...<Widget>[
+                const SizedBox(width: Sp.x2),
+                Transform.translate(
+                  offset: Offset(
+                    Directionality.of(context) == TextDirection.rtl
+                        ? -_actionInset
+                        : _actionInset,
+                    0,
+                  ),
+                  child: TextButton(
+                    onPressed: onAction,
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: _actionInset,
+                      ),
+                    ),
+                    child: Text(actionLabel!, maxLines: 1, softWrap: false),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -384,6 +567,10 @@ class SectionHeader extends StatelessWidget {
 
 /// What a list shows when it has nothing to show: an icon in a soft disc, a
 /// title, a line of explanation and, optionally, one thing to do about it.
+///
+/// Given a short space (a card, half a screen) it draws a smaller disc and
+/// tighter gaps, so the button stays in view; only when even that does not
+/// fit does it scroll.
 class EmptyState extends StatelessWidget {
   const EmptyState({
     super.key,
@@ -402,52 +589,78 @@ class EmptyState extends StatelessWidget {
   final String? actionLabel;
   final VoidCallback? onAction;
 
+  /// Below this height the compact layout is used. The full layout needs
+  /// about this much with a two-line title and message at a large text size.
+  static const double compactBelow = 420;
+
   @override
   Widget build(BuildContext context) {
     final pg = context.pg;
     final tt = context.tt;
-    return Center(
-      // Scrolls rather than overflows when squeezed into a short space.
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: Sp.x8, vertical: Sp.x6),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 320),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Container(
-                width: 76,
-                height: 76,
-                decoration: BoxDecoration(
-                  color: pg.geruSoft,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(icon, size: 34, color: pg.onGeruSoft),
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final bool compact = constraints.maxHeight < compactBelow;
+        final double disc = compact ? 56 : 76;
+        final double gap = compact ? Sp.x3 : Sp.x5;
+        return Center(
+          // Scrolls rather than overflows when squeezed into a short space.
+          child: SingleChildScrollView(
+            padding: EdgeInsets.symmetric(
+              horizontal: Sp.x8,
+              vertical: compact ? Sp.x4 : Sp.x6,
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 320),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Container(
+                    width: disc,
+                    height: disc,
+                    decoration: BoxDecoration(
+                      color: pg.geruSoft,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(icon, size: disc * 0.45, color: pg.onGeruSoft),
+                  ),
+                  SizedBox(height: gap),
+                  Text(
+                    title,
+                    // The compact title keeps the display face, a size down.
+                    style: compact
+                        ? tt.headlineSmall?.copyWith(
+                            fontSize: tt.titleLarge?.fontSize,
+                          )
+                        : tt.headlineSmall,
+                    textAlign: TextAlign.center,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  if (message != null) ...<Widget>[
+                    const SizedBox(height: Sp.x2),
+                    Text(
+                      message!,
+                      style: tt.bodyMedium?.copyWith(color: pg.inkSoft),
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                  if (actionLabel != null && onAction != null) ...<Widget>[
+                    SizedBox(height: gap),
+                    FilledButton(
+                      onPressed: onAction,
+                      child: Text(
+                        actionLabel!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ],
               ),
-              const SizedBox(height: Sp.x5),
-              Text(
-                title,
-                style: tt.headlineSmall,
-                textAlign: TextAlign.center,
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-              ),
-              if (message != null) ...<Widget>[
-                const SizedBox(height: Sp.x2),
-                Text(
-                  message!,
-                  style: tt.bodyMedium?.copyWith(color: pg.inkSoft),
-                  textAlign: TextAlign.center,
-                ),
-              ],
-              if (actionLabel != null && onAction != null) ...<Widget>[
-                const SizedBox(height: Sp.x5),
-                FilledButton(onPressed: onAction, child: Text(actionLabel!)),
-              ],
-            ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
@@ -615,6 +828,10 @@ Future<T?> showPgSheet<T>(
     isDismissible: dismissible,
     enableDrag: dismissible,
     constraints: const BoxConstraints(maxWidth: 640),
+    // With animations turned off the sheet is simply there, and gone.
+    sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
+        ? AnimationStyle.noAnimation
+        : null,
     builder: (BuildContext sheetContext) => _PgSheet(
       title: title,
       scrollable: scrollable,
@@ -636,6 +853,8 @@ class _PgSheet extends StatelessWidget {
   final bool scrollable;
   final EdgeInsetsGeometry padding;
   final Widget child;
+
+  static const double _closeSize = 36;
 
   @override
   Widget build(BuildContext context) {
@@ -660,9 +879,12 @@ class _PgSheet extends StatelessWidget {
             children: <Widget>[
               if (title != null)
                 Padding(
-                  padding: const EdgeInsets.only(
-                    left: Sp.screen,
-                    right: Sp.x2,
+                  // The close disc, not its larger tap area, sits on the
+                  // margin, in line with the content below.
+                  padding: const EdgeInsetsDirectional.only(
+                    start: Sp.screen,
+                    end:
+                        Sp.screen - (kMinInteractiveDimension - _closeSize) / 2,
                     bottom: Sp.x2,
                   ),
                   child: Row(
@@ -683,7 +905,7 @@ class _PgSheet extends StatelessWidget {
                         icon: Icons.close_rounded,
                         tooltip: 'Close',
                         variant: CircleIconVariant.tonal,
-                        size: 36,
+                        size: _closeSize,
                         onPressed: () => Navigator.of(context).maybePop(),
                       ),
                     ],
@@ -704,19 +926,27 @@ class _PgSheet extends StatelessWidget {
 
 /// Shows a floating snack bar with an optional leading [icon], replacing any
 /// that is still on screen. Needs a Scaffold above [context].
+///
+/// The toast goes away by itself after [duration]: four seconds, or six when
+/// it carries an action, which takes longer to read and reach. While a
+/// screen reader is running, a toast with an action stays until it is used,
+/// so nobody misses the chance to undo.
 ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showPgToast(
   BuildContext context,
   String message, {
   IconData? icon,
   String? actionLabel,
   VoidCallback? onAction,
-  Duration duration = const Duration(seconds: 3),
+  Duration? duration,
 }) {
   final pg = context.pg;
+  final bool hasAction = actionLabel != null && onAction != null;
+  final bool reduceMotion = MediaQuery.disableAnimationsOf(context);
   final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
   return messenger.showSnackBar(
     SnackBar(
-      duration: duration,
+      duration: duration ?? Duration(seconds: hasAction ? 6 : 4),
+      persist: hasAction && MediaQuery.accessibleNavigationOf(context),
       content: Row(
         children: <Widget>[
           if (icon != null) ...<Widget>[
@@ -729,9 +959,11 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showPgToast(
           ),
         ],
       ),
-      action: actionLabel != null && onAction != null
+      action: hasAction
           ? SnackBarAction(label: actionLabel, onPressed: onAction)
           : null,
     ),
+    // With animations turned off the toast is simply there, and gone.
+    snackBarAnimationStyle: reduceMotion ? AnimationStyle.noAnimation : null,
   );
 }

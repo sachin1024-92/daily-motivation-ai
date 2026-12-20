@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Geru, the brand ochre (PgColors.light.geru): the launcher icon tile. -->
+    <color name="ic_launcher_background">#B5452A</color>
+    <!-- The paper colour of the app (PgColors.light.bg), behind the launch
+         logo and behind Flutter while it starts. -->
+    <color name="launch_background">#FAF6EE</color>
+</resources>

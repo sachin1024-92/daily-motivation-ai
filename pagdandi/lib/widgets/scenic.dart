@@ -8,8 +8,14 @@ import 'package:pagdandi/core/scenic_spec.dart';
 
 export 'package:pagdandi/core/scenic_spec.dart';
 
+part 'scenic/biome_city.dart';
+part 'scenic/biome_coast.dart';
+part 'scenic/biome_desert.dart';
+part 'scenic/biome_ghats.dart';
 part 'scenic/biome_himalaya.dart';
+part 'scenic/biome_lakeside.dart';
 part 'scenic/biome_sahyadri.dart';
+part 'scenic/biome_satpura.dart';
 part 'scenic/builder.dart';
 part 'scenic/decor.dart';
 part 'scenic/features.dart';

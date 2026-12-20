@@ -13,17 +13,27 @@ abstract final class BrandGlyph {
   /// Side of the design grid.
   static const double grid = 100;
 
-  /// The destination dot.
-  static const Offset dotCenter = Offset(74.5, 21.5);
+  /// The destination dot, on the line the last leg is climbing along.
+  static const Offset dotCenter = Offset(67.5, 20.5);
+
+  /// Radius of the destination dot.
   static const double dotRadius = 6.5;
 
   // Three legs, each a shallow sag between two turns. The path narrows as it
-  // climbs, so it reads as leading away from you rather than as a letter.
+  // climbs, so it reads as leading away from you rather than as a letter, but
+  // never below 7.5 units, which is still almost two pixels at 24 px. The
+  // upper turn opens upwards instead of mirroring the lower one: two mirrored
+  // turns read as a "<" beside a ">", while this one sends the last leg up
+  // towards the dot. The first leg's tail stays inside the adaptive icon's
+  // safe circle (radius 45.8 on this grid).
   static const List<_Leg> _legs = <_Leg>[
-    _Leg(Offset(22, 77), Offset(50, 75), Offset(77.5, 65), 6.25, 5.25),
-    _Leg(Offset(77.5, 65), Offset(56.5, 58.5), Offset(36, 47), 5.25, 4.25),
-    _Leg(Offset(36, 47), Offset(49.5, 42), Offset(61, 32.5), 4.25, 3.25),
+    _Leg(Offset(21.5, 76.5), Offset(49, 76), Offset(78.5, 65), 6.5, 5.5),
+    _Leg(Offset(78.5, 65), Offset(56.5, 56.5), Offset(36, 52), 5.5, 4.5),
+    _Leg(Offset(36, 52), Offset(46.1, 45.55), Offset(55.5, 33.5), 4.5, 3.75),
   ];
+
+  // Built once: the painter would otherwise rebuild the outline every frame.
+  static final Path _trail = trail();
 
   /// The trail as one closed fill path on the grid.
   static Path trail() {
@@ -61,20 +71,21 @@ abstract final class BrandGlyph {
     return path;
   }
 
+  /// A number for path data: two decimals at most, no trailing zeros.
+  static String _n(double v) {
+    final text = v.toStringAsFixed(2);
+    return text.replaceFirst(RegExp(r'\.?0+$'), '');
+  }
+
   /// The same outline as [trail] in SVG / Android `pathData` syntax, two
   /// decimals, one sub-path per leg.
   static String get trailPathData {
-    String n(double v) {
-      final text = v.toStringAsFixed(2);
-      return text.endsWith('.00') ? text.substring(0, text.length - 3) : text;
-    }
-
-    String p(Offset o) => '${n(o.dx)} ${n(o.dy)}';
+    String p(Offset o) => '${_n(o.dx)} ${_n(o.dy)}';
     final out = StringBuffer();
     for (final leg in _legs) {
       final o = leg.outline();
-      final ra = n(leg.ra);
-      final rb = n(leg.rb);
+      final ra = _n(leg.ra);
+      final rb = _n(leg.rb);
       if (out.isNotEmpty) out.write(' ');
       out.write(
         'M${p(o.startNear)} '
@@ -89,8 +100,18 @@ abstract final class BrandGlyph {
     return out.toString();
   }
 
+  /// The destination dot in the same syntax as [trailPathData]: a circle
+  /// drawn as two half arcs.
+  static String get dotPathData {
+    final r = _n(dotRadius);
+    final y = _n(dotCenter.dy);
+    final left = _n(dotCenter.dx - dotRadius);
+    final right = _n(dotCenter.dx + dotRadius);
+    return 'M$left $y A$r $r 0 1 0 $right $y A$r $r 0 1 0 $left $y Z';
+  }
+
   /// Tight bounds of trail and dot together, on the grid.
-  static Rect get bounds => trail().getBounds().expandToInclude(
+  static final Rect bounds = _trail.getBounds().expandToInclude(
     Rect.fromCircle(center: dotCenter, radius: dotRadius),
   );
 }
@@ -261,7 +282,7 @@ class BrandMarkPainter extends CustomPainter {
     if (glyph == null) {
       canvas.drawPath(tilePath(side), fill..color = PgColors.light.geru);
       canvas.scale(side / BrandGlyph.grid);
-      canvas.drawPath(BrandGlyph.trail(), fill..color = PgColors.light.bg);
+      canvas.drawPath(BrandGlyph._trail, fill..color = PgColors.light.bg);
       canvas.drawCircle(
         BrandGlyph.dotCenter,
         BrandGlyph.dotRadius,
@@ -274,7 +295,7 @@ class BrandMarkPainter extends CustomPainter {
       canvas.scale(scale);
       canvas.translate(-bounds.center.dx, -bounds.center.dy);
       fill.color = glyph;
-      canvas.drawPath(BrandGlyph.trail(), fill);
+      canvas.drawPath(BrandGlyph._trail, fill);
       canvas.drawCircle(BrandGlyph.dotCenter, BrandGlyph.dotRadius, fill);
     }
     canvas.restore();

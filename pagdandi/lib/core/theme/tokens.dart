@@ -402,7 +402,8 @@ abstract final class PgType {
       fontWeight: FontWeight.w900,
       fontSize: size,
       height: 1.0,
-      letterSpacing: lerpDouble(-0.5, -2.0, ((size - 32) / 64).clamp(0, 1)),
+      // Gentle at large sizes: Fraunces Black's 2 and 4 touch under -1.
+      letterSpacing: lerpDouble(-0.2, -0.9, ((size - 32) / 64).clamp(0, 1)),
       color: color ?? context.pg.ink,
     );
   }

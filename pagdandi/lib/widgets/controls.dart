@@ -34,10 +34,7 @@ class PgSegmented<T> extends StatelessWidget {
     required this.segments,
     required this.value,
     required this.onChanged,
-  }) : assert(
-         segments.length >= 2 && segments.length <= 4,
-         'a segmented control takes two to four options',
-       );
+  });
 
   final List<PgSegment<T>> segments;
 
@@ -51,8 +48,51 @@ class PgSegmented<T> extends StatelessWidget {
   static const double _trackHeight = 44;
   static const double _thumbInset = 3;
 
+  /// The sliding thumb. Disabled, it sinks halfway into the track and loses
+  /// its shadow, so the control no longer looks pressable.
+  static BoxDecoration _thumb(PgColors pg, {required bool enabled}) {
+    final radius = BorderRadius.circular(Rd.pill);
+    if (pg.isDark) {
+      // The dark surface is darker than the track and would read as a hole:
+      // the thumb is lifted with ink instead.
+      return BoxDecoration(
+        color: Color.alphaBlend(
+          pg.ink.withValues(alpha: enabled ? 0.12 : 0.05),
+          pg.surfaceAlt,
+        ),
+        borderRadius: radius,
+      );
+    }
+    if (!enabled) {
+      return BoxDecoration(
+        color: Color.alphaBlend(
+          pg.surface.withValues(alpha: 0.5),
+          pg.surfaceAlt,
+        ),
+        borderRadius: radius,
+      );
+    }
+    return BoxDecoration(
+      color: pg.surface,
+      borderRadius: radius,
+      border: Border.all(color: pg.line),
+      boxShadow: <BoxShadow>[
+        BoxShadow(
+          color: pg.shadow.withValues(alpha: pg.shadow.a * 0.6),
+          blurRadius: 5,
+          offset: const Offset(0, 1),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    // Checked here rather than in the constructor so it can stay const.
+    assert(
+      segments.length >= 2 && segments.length <= 4,
+      'a segmented control takes two to four options',
+    );
     final pg = context.pg;
     final tt = context.tt;
     final bool enabled = onChanged != null;
@@ -92,20 +132,7 @@ class PgSegmented<T> extends StatelessWidget {
                             widthFactor: 1 / count,
                             heightFactor: 1,
                             child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: pg.surface,
-                                borderRadius: BorderRadius.circular(Rd.pill),
-                                border: Border.all(color: pg.line),
-                                boxShadow: <BoxShadow>[
-                                  BoxShadow(
-                                    color: pg.shadow.withValues(
-                                      alpha: pg.shadow.a * 0.6,
-                                    ),
-                                    blurRadius: 5,
-                                    offset: const Offset(0, 1),
-                                  ),
-                                ],
-                              ),
+                              decoration: _thumb(pg, enabled: enabled),
                             ),
                           ),
                         ),
@@ -178,35 +205,39 @@ class _SegmentButton extends StatelessWidget {
       selected: selected,
       inMutuallyExclusiveGroup: true,
       label: label,
-      child: InkWell(
-        onTap: onTap,
-        // Keeps hover and focus washes inside the thumb's outline.
-        customBorder: const InsetPill(EdgeInsets.symmetric(vertical: edge)),
-        overlayColor: pgStateLayer(pg.ink),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: Sp.x2),
-          child: Center(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: ExcludeSemantics(
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    if (icon != null) ...<Widget>[
-                      Icon(icon, size: 18, color: color),
-                      const SizedBox(width: 6),
-                    ],
-                    AnimatedDefaultTextStyle(
-                      duration: reduceMotion ? Duration.zero : Mo.fast,
-                      style: style.copyWith(
-                        color: color,
-                        fontWeight: selected
-                            ? FontWeight.w700
-                            : FontWeight.w600,
+      child: FocusRing(
+        inset: const EdgeInsets.symmetric(vertical: edge),
+        gap: 1,
+        child: InkWell(
+          onTap: onTap,
+          // Keeps hover and focus washes inside the thumb's outline.
+          customBorder: const InsetPill(EdgeInsets.symmetric(vertical: edge)),
+          overlayColor: pgStateLayer(pg.ink),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Sp.x2),
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: ExcludeSemantics(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      if (icon != null) ...<Widget>[
+                        Icon(icon, size: 18, color: color),
+                        const SizedBox(width: 6),
+                      ],
+                      AnimatedDefaultTextStyle(
+                        duration: reduceMotion ? Duration.zero : Mo.fast,
+                        style: style.copyWith(
+                          color: color,
+                          fontWeight: selected
+                              ? FontWeight.w700
+                              : FontWeight.w600,
+                        ),
+                        child: Text(label, maxLines: 1, softWrap: false),
                       ),
-                      child: Text(label, maxLines: 1, softWrap: false),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -248,8 +279,12 @@ class RatingStars extends StatelessWidget {
   Widget build(BuildContext context) {
     final pg = context.pg;
     final tt = context.tt;
-    final double shown = (rating.clamp(0, 5) * 2).round() / 2;
-    final bool rated = rating > 0;
+    // An average over no ratings comes out as NaN: treat it as unrated
+    // rather than throwing on the rounding below.
+    final double value = rating.isFinite ? rating.clamp(0.0, 5.0) : 0;
+    final double shown = (value * 2).round() / 2;
+    final bool rated = value > 0;
+    final TextStyle? text = size >= 20 ? tt.labelLarge : tt.labelMedium;
 
     Widget row(Color color) => Row(
       mainAxisSize: MainAxisSize.min,
@@ -263,10 +298,11 @@ class RatingStars extends StatelessWidget {
     if (!rated) {
       spoken = 'Not rated yet';
     } else {
-      final value = rating.toStringAsFixed(1);
+      final written = value.toStringAsFixed(1);
       spoken = count == null
-          ? 'Rated $value out of 5'
-          : 'Rated $value out of 5 by ${Fmt.plural(count!, 'person', 'people')}';
+          ? 'Rated $written out of 5'
+          : 'Rated $written out of 5 by '
+                '${Fmt.plural(count!, 'person', 'people')}';
     }
 
     return Semantics(
@@ -290,9 +326,10 @@ class RatingStars extends StatelessWidget {
             if (showValue && rated) ...<Widget>[
               const SizedBox(width: 6),
               Text(
-                rating.toStringAsFixed(1),
+                value.toStringAsFixed(1),
                 maxLines: 1,
-                style: tt.labelMedium?.copyWith(
+                softWrap: false,
+                style: text?.copyWith(
                   color: pg.ink,
                   fontWeight: FontWeight.w700,
                 ),
@@ -303,7 +340,8 @@ class RatingStars extends StatelessWidget {
               Text(
                 '(${Fmt.compact(count!)})',
                 maxLines: 1,
-                style: tt.labelMedium?.copyWith(
+                softWrap: false,
+                style: text?.copyWith(
                   color: pg.inkFaint,
                   fontWeight: FontWeight.w500,
                 ),
@@ -544,7 +582,8 @@ class ProgressRing extends StatelessWidget {
   /// Colour of the ring under the arc. Defaults to a soft tint of [color].
   final Color? trackColor;
 
-  /// Shown in the middle, e.g. a value over a caption.
+  /// Shown in the middle, e.g. a value over a caption. It is scaled down
+  /// when it does not fit inside the ring, as with large text.
   final Widget? child;
 
   /// What the ring measures, for screen readers. The percentage is added.
@@ -581,7 +620,11 @@ class ProgressRing extends StatelessWidget {
           dimension: size,
           child: Padding(
             padding: EdgeInsets.all(strokeWidth + 4),
-            child: Center(child: child),
+            child: Center(
+              child: child == null
+                  ? null
+                  : FittedBox(fit: BoxFit.scaleDown, child: child),
+            ),
           ),
         ),
       ),
@@ -654,12 +697,13 @@ class MonthBars extends StatefulWidget {
     this.height = 132,
     this.color,
     this.semanticLabel = 'By month',
-  }) : assert(values.length == 12, 'one value for each month');
+  });
 
   /// January to December. Only their proportions matter.
   final List<double> values;
 
-  /// Index (0 to 11) of the bar drawn in the accent colour.
+  /// Index (0 to 11) of the bar drawn in the accent colour; the others step
+  /// back. Null draws every bar in the accent.
   final int? highlight;
 
   /// Text above the highlighted bar.
@@ -689,8 +733,14 @@ class _MonthBarsState extends State<MonthBars>
   );
   List<double> _from = List<double>.filled(12, 0);
   late List<double> _to = _normalised(widget.values);
-  bool _focused = false;
   bool _started = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Checked here rather than in the constructor so it can stay const.
+    assert(widget.values.length == 12, 'one value for each month');
+  }
 
   static List<double> _normalised(List<double> values) {
     final top = values.fold<double>(
@@ -730,6 +780,7 @@ class _MonthBarsState extends State<MonthBars>
   @override
   void didUpdateWidget(MonthBars oldWidget) {
     super.didUpdateWidget(oldWidget);
+    assert(widget.values.length == 12, 'one value for each month');
     if (listEquals(oldWidget.values, widget.values)) return;
     _from = _current;
     _to = _normalised(widget.values);
@@ -787,6 +838,16 @@ class _MonthBarsState extends State<MonthBars>
       color: pg.ink,
       fontWeight: FontWeight.w700,
     );
+    // The months around the highlighted one step back. On a light page a
+    // pale tint of the accent does that; on a dark one any dim tint of a warm
+    // accent turns brown, so the bars go to a grey that keeps only a hint of
+    // its hue.
+    final Color restColor = pg.isDark
+        ? HSLColor.fromColor(accent)
+              .withSaturation(0.16)
+              .withLightness(0.33)
+              .toColor()
+        : Color.alphaBlend(accent.withValues(alpha: 0.26), pg.surface);
     // Room kept free above the tallest bar for the value label.
     final headroom = widget.valueLabel == null
         ? 0.0
@@ -809,10 +870,7 @@ class _MonthBarsState extends State<MonthBars>
                   highlight: highlight,
                   headroom: headroom,
                   color: accent,
-                  restColor: Color.alphaBlend(
-                    accent.withValues(alpha: pg.isDark ? 0.34 : 0.22),
-                    pg.surface,
-                  ),
+                  restColor: restColor,
                   direction: direction,
                 ),
                 child: label == null || highlight == null
@@ -820,7 +878,7 @@ class _MonthBarsState extends State<MonthBars>
                     : CustomSingleChildLayout(
                         delegate: _BarLabelDelegate(
                           index: highlight,
-                          barHeight: heights[highlight],
+                          heights: heights,
                           headroom: headroom,
                           direction: direction,
                         ),
@@ -884,31 +942,34 @@ class _MonthBarsState extends State<MonthBars>
       );
     }
 
-    final showRing =
-        _focused &&
-        FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
+    // As a slider it moves one month at a time, and says where it would go.
+    final bool canIncrease = highlight == null || highlight < 11;
+    final bool canDecrease = highlight == null || highlight > 0;
     return Semantics(
       label: widget.semanticLabel,
       value: spokenValue,
+      increasedValue: highlight != null && canIncrease
+          ? Fmt.monthName(highlight + 2)
+          : null,
+      decreasedValue: highlight != null && canDecrease
+          ? Fmt.monthName(highlight)
+          : null,
       slider: true,
-      onIncrease: () => _pick((highlight ?? -1) + 1),
-      onDecrease: () => _pick((highlight ?? 12) - 1),
-      child: Focus(
-        onKeyEvent: _onKey,
-        onFocusChange: (bool value) => setState(() => _focused = value),
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTapDown: (TapDownDetails details) => _pickAt(details.localPosition),
-          onHorizontalDragStart: (DragStartDetails details) =>
-              _pickAt(details.localPosition),
-          onHorizontalDragUpdate: (DragUpdateDetails details) =>
-              _pickAt(details.localPosition),
-          child: DecoratedBox(
-            position: DecorationPosition.foreground,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(Rd.sm),
-              border: showRing ? Border.all(color: pg.geru, width: 2) : null,
-            ),
+      onIncrease: canIncrease ? () => _pick((highlight ?? -1) + 1) : null,
+      onDecrease: canDecrease ? () => _pick((highlight ?? 12) - 1) : null,
+      child: FocusRing(
+        borderRadius: BorderRadius.circular(Rd.sm),
+        gap: 4,
+        child: Focus(
+          onKeyEvent: _onKey,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapDown: (TapDownDetails details) =>
+                _pickAt(details.localPosition),
+            onHorizontalDragStart: (DragStartDetails details) =>
+                _pickAt(details.localPosition),
+            onHorizontalDragUpdate: (DragUpdateDetails details) =>
+                _pickAt(details.localPosition),
             child: ExcludeSemantics(child: chart),
           ),
         ),
@@ -963,7 +1024,8 @@ class _BarsPainter extends CustomPainter {
           bottomLeft: const Radius.circular(2),
           bottomRight: const Radius.circular(2),
         ),
-        paint..color = i == highlight ? color : restColor,
+        // With no month picked, every bar is data and none steps back.
+        paint..color = highlight == null || i == highlight ? color : restColor,
       );
     }
   }
@@ -978,19 +1040,24 @@ class _BarsPainter extends CustomPainter {
       oldDelegate.direction != direction;
 }
 
-/// Centres the value label over its bar, without letting it leave the chart.
+/// Centres the value label over its bar, without letting it leave the chart
+/// or sit on a taller neighbour that it reaches over.
 class _BarLabelDelegate extends SingleChildLayoutDelegate {
   const _BarLabelDelegate({
     required this.index,
-    required this.barHeight,
+    required this.heights,
     required this.headroom,
     required this.direction,
   });
 
   final int index;
-  final double barHeight;
+
+  /// Every bar's current height, 0 to 1, January first.
+  final List<double> heights;
   final double headroom;
   final TextDirection direction;
+
+  static const double _clearance = 4;
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
@@ -999,21 +1066,28 @@ class _BarLabelDelegate extends SingleChildLayoutDelegate {
   @override
   Offset getPositionForChild(Size size, Size childSize) {
     final cell = size.width / 12;
-    final slot = direction == TextDirection.rtl ? 11 - index : index;
-    final centre = (slot + 0.5) * cell;
+    final barWidth = _BarsPainter.barWidth(cell);
+    int slot(int i) => direction == TextDirection.rtl ? 11 - i : i;
+    final centre = (slot(index) + 0.5) * cell;
     final double x = (centre - childSize.width / 2)
         .clamp(0.0, math.max(0.0, size.width - childSize.width))
         .toDouble();
-    final barTop =
-        size.height - _BarsPainter.barHeight(barHeight, size.height, headroom);
-    final y = math.max(0.0, barTop - childSize.height - 4);
+    // The label sits above the highest bar under any part of it.
+    var top = size.height;
+    for (var i = 0; i < heights.length; i++) {
+      final left = slot(i) * cell + (cell - barWidth) / 2;
+      if (left >= x + childSize.width || left + barWidth <= x) continue;
+      final bar = _BarsPainter.barHeight(heights[i], size.height, headroom);
+      top = math.min(top, size.height - bar);
+    }
+    final y = math.max(0.0, top - childSize.height - _clearance);
     return Offset(x, y);
   }
 
   @override
   bool shouldRelayout(_BarLabelDelegate oldDelegate) =>
       oldDelegate.index != index ||
-      oldDelegate.barHeight != barHeight ||
+      !listEquals(oldDelegate.heights, heights) ||
       oldDelegate.headroom != headroom ||
       oldDelegate.direction != direction;
 }
@@ -1105,9 +1179,9 @@ class ShareBar extends StatelessWidget {
       case Surface.rocky:
         return pg.inkFaint;
       case Surface.forestRoad:
-        return pg.mtb;
+        return pg.pine;
       case Surface.gravel:
-        return pg.warn;
+        return pg.mtb;
       case Surface.asphalt:
         return pg.ink;
       case Surface.steps:
@@ -1126,9 +1200,9 @@ class ShareBar extends StatelessWidget {
       case WayType.mountainPath:
         return pg.geru;
       case WayType.forestTrack:
-        return pg.mtb;
+        return pg.pine;
       case WayType.singletrack:
-        return pg.marigold;
+        return pg.mtb;
       case WayType.cycleway:
         return pg.ride;
       case WayType.road:
@@ -1271,6 +1345,7 @@ class ShareBar extends StatelessWidget {
                           child: Text(
                             parts[i].label,
                             maxLines: 1,
+                            softWrap: false,
                             overflow: TextOverflow.ellipsis,
                             style: tt.labelMedium?.copyWith(
                               color: pg.inkSoft,
@@ -1282,6 +1357,7 @@ class ShareBar extends StatelessWidget {
                         Text(
                           '${percent[i]}%',
                           maxLines: 1,
+                          softWrap: false,
                           style: tt.labelMedium?.copyWith(
                             color: pg.ink,
                             fontWeight: FontWeight.w700,
@@ -1390,8 +1466,8 @@ class PageDots extends StatelessWidget {
   /// Colour of the current page's bar. Defaults to geru.
   final Color? color;
 
-  /// Colour of the other dots. Defaults to the line colour; over pictures
-  /// pass a translucent light colour.
+  /// Colour of the other dots. Defaults to a faint ink; over pictures pass
+  /// a translucent light colour.
   final Color? restColor;
 
   @override
@@ -1411,7 +1487,9 @@ class PageDots extends StatelessWidget {
               width: i == index ? 18 : 6,
               height: 6,
               decoration: BoxDecoration(
-                color: i == index ? (color ?? pg.geru) : (restColor ?? pg.line),
+                color: i == index
+                    ? (color ?? pg.geru)
+                    : (restColor ?? pg.inkFaint.withValues(alpha: 0.35)),
                 borderRadius: BorderRadius.circular(Rd.pill),
               ),
             ),

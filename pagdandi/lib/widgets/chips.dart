@@ -37,6 +37,10 @@ class PgChip extends StatelessWidget {
   /// Height of the visible pill. The chip itself is 48 high to take taps.
   static const double pillHeight = 40;
 
+  static const EdgeInsets _inset = EdgeInsets.symmetric(
+    vertical: (kMinInteractiveDimension - pillHeight) / 2,
+  );
+
   @override
   Widget build(BuildContext context) {
     final pg = context.pg;
@@ -46,15 +50,29 @@ class PgChip extends StatelessWidget {
     final Duration fast = reduceMotion ? Duration.zero : Mo.fast;
 
     final Color tone = accent ?? pg.geru;
-    final Color fill = selected
-        ? (accent == null ? pg.geruSoft : pg.soft(tone))
-        : pg.surfaceAlt;
-    final Color text = !enabled
-        ? pg.inkFaint
-        : (selected && accent == null ? pg.onGeruSoft : pg.ink);
-    final Color leading = !enabled
-        ? pg.inkFaint
-        : (selected || accent != null ? tone : pg.inkSoft);
+    final Color fill;
+    final Color border;
+    final Color text;
+    final Color leading;
+    if (!enabled) {
+      // Flat and faint, half sunk into whatever it sits on; a selected chip
+      // keeps an outline and its check so the state still reads while it
+      // cannot be changed.
+      fill = pg.surfaceAlt.withValues(alpha: 0.5);
+      border = selected ? pg.line : Colors.transparent;
+      text = pg.inkFaint;
+      leading = pg.inkFaint;
+    } else if (selected) {
+      fill = accent == null ? pg.geruSoft : pg.soft(tone);
+      border = tone;
+      text = accent == null ? pg.onGeruSoft : pg.ink;
+      leading = tone;
+    } else {
+      fill = pg.surfaceAlt;
+      border = pg.surfaceAlt;
+      text = pg.ink;
+      leading = accent != null ? tone : pg.inkSoft;
+    }
 
     final bool hasLeading = selected || icon != null;
     final Widget leadingIcon = AnimatedSwitcher(
@@ -72,32 +90,24 @@ class PgChip extends StatelessWidget {
       ),
     );
 
-    final Widget pill = AnimatedContainer(
-      duration: fast,
-      curve: Mo.ease,
-      height: pillHeight,
-      padding: EdgeInsets.only(
-        left: hasLeading ? Sp.x3 : Sp.x4,
-        right: trailingIcon != null ? Sp.x2 + 2 : Sp.x4,
-      ),
-      decoration: BoxDecoration(
-        color: fill,
-        borderRadius: BorderRadius.circular(Rd.pill),
-        border: Border.all(
-          color: selected && enabled ? tone : fill,
-          width: 1.5,
-        ),
+    // At least pillHeight tall, taller only when a very large text size
+    // needs it.
+    final Widget content = ConstrainedBox(
+      constraints: const BoxConstraints(
+        minWidth: kMinInteractiveDimension,
+        minHeight: pillHeight,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
         children: <Widget>[
           AnimatedSize(
             duration: fast,
             curve: Mo.ease,
-            alignment: Alignment.centerLeft,
+            alignment: AlignmentDirectional.centerStart,
             child: hasLeading
                 ? Padding(
-                    padding: const EdgeInsets.only(right: 6),
+                    padding: const EdgeInsetsDirectional.only(end: 6),
                     child: leadingIcon,
                   )
                 : const SizedBox(height: 18),
@@ -106,6 +116,7 @@ class PgChip extends StatelessWidget {
             child: Text(
               label,
               maxLines: 1,
+              softWrap: false,
               overflow: TextOverflow.ellipsis,
               style: tt.labelLarge?.copyWith(color: text),
             ),
@@ -118,6 +129,31 @@ class PgChip extends StatelessWidget {
       ),
     );
 
+    // The fill is painted as ink, under the hover, focus and press washes;
+    // an ordinary decoration would sit on top of them and hide them.
+    final Widget pill = TweenAnimationBuilder<Decoration>(
+      tween: DecorationTween(
+        end: BoxDecoration(
+          color: fill,
+          borderRadius: BorderRadius.circular(Rd.pill),
+          border: Border.all(color: border, width: 1.5),
+        ),
+      ),
+      duration: fast,
+      curve: Mo.ease,
+      builder: (BuildContext context, Decoration decoration, Widget? child) {
+        return Ink(
+          padding: EdgeInsetsDirectional.only(
+            start: hasLeading ? Sp.x3 : Sp.x4,
+            end: trailingIcon != null ? Sp.x2 + 2 : Sp.x4,
+          ),
+          decoration: decoration,
+          child: child,
+        );
+      },
+      child: content,
+    );
+
     return Semantics(
       container: true,
       button: true,
@@ -125,20 +161,18 @@ class PgChip extends StatelessWidget {
       selected: selected,
       child: Material(
         type: MaterialType.transparency,
-        child: InkWell(
-          onTap: onTap,
-          customBorder: const InsetPill(
-            EdgeInsets.symmetric(
-              vertical: (kMinInteractiveDimension - pillHeight) / 2,
+        child: FocusRing(
+          inset: _inset,
+          child: InkWell(
+            onTap: onTap,
+            customBorder: const InsetPill(_inset),
+            overlayColor: pgStateLayer(text),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: kMinInteractiveDimension,
+              ),
+              child: Center(widthFactor: 1, heightFactor: 1, child: pill),
             ),
-          ),
-          overlayColor: pgStateLayer(pg.ink),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              minWidth: kMinInteractiveDimension,
-              minHeight: kMinInteractiveDimension,
-            ),
-            child: Center(widthFactor: 1, heightFactor: 1, child: pill),
           ),
         ),
       ),
@@ -184,6 +218,8 @@ class SportBadge extends StatelessWidget {
     this.size = 36,
     this.square = false,
     this.solid = false,
+    this.semanticLabel,
+    this.excludeFromSemantics = false,
   });
 
   final Sport sport;
@@ -196,13 +232,21 @@ class SportBadge extends StatelessWidget {
   /// pictures where a soft tint would be lost.
   final bool solid;
 
+  /// What screen readers say. Defaults to the sport's name.
+  final String? semanticLabel;
+
+  /// Leaves the badge out of the semantics tree, for rows that already say
+  /// the sport in words.
+  final bool excludeFromSemantics;
+
   @override
   Widget build(BuildContext context) {
     final pg = context.pg;
     final color = pg.sport(sport);
     return Semantics(
-      label: sport.label,
-      image: true,
+      label: excludeFromSemantics ? null : (semanticLabel ?? sport.label),
+      image: !excludeFromSemantics,
+      excludeSemantics: true,
       child: Container(
         width: size,
         height: size,
@@ -237,37 +281,35 @@ class DifficultyBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pg = context.pg;
-    final tt = context.tt;
     final color = pg.difficulty(difficulty);
-    final Widget content = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        Container(
-          width: 8,
-          height: 8,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-        ),
-        const SizedBox(width: 6),
-        Flexible(
-          child: Text(
-            difficulty.label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: tt.labelMedium?.copyWith(
-              color: filled ? pg.ink : pg.inkSoft,
+    final Widget dot = Container(
+      width: 8,
+      height: 8,
+      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+    );
+    if (!filled) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          dot,
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              difficulty.label,
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.ellipsis,
+              style: context.tt.labelMedium?.copyWith(color: pg.inkSoft),
             ),
           ),
-        ),
-      ],
-    );
-    if (!filled) return content;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(8, 4, 10, 4),
-      decoration: BoxDecoration(
-        color: pg.soft(color),
-        borderRadius: BorderRadius.circular(Rd.pill),
-      ),
-      child: content,
+        ],
+      );
+    }
+    return _SmallPill(
+      label: difficulty.label,
+      leading: dot,
+      fill: pg.soft(color),
+      text: pg.ink,
     );
   }
 }
@@ -316,38 +358,70 @@ class TagPill extends StatelessWidget {
         // Marigold itself is too pale to read on its own light tint.
         text = pg.isDark ? pg.marigold : pg.onMarigold;
       case TagTone.overlay:
-        fill = pg.scrim;
+        fill = pg.overlay;
         text = pg.onScrim;
     }
-    return Container(
-      padding: EdgeInsets.fromLTRB(icon == null ? 8 : 6, 3, 8, 3),
+    return _SmallPill(
+      label: label,
+      leading: icon == null ? null : Icon(icon, size: 14, color: text),
+      fill: fill,
+      text: text,
+    );
+  }
+}
+
+/// The shared shape of [DifficultyBadge] and [TagPill], so the two line up
+/// when they sit side by side on a card.
+class _SmallPill extends StatelessWidget {
+  const _SmallPill({
+    required this.label,
+    required this.fill,
+    required this.text,
+    this.leading,
+  });
+
+  final String label;
+  final Widget? leading;
+  final Color fill;
+  final Color text;
+
+  @override
+  Widget build(BuildContext context) {
+    final Widget? lead = leading;
+    return DecoratedBox(
       decoration: BoxDecoration(
         color: fill,
         borderRadius: BorderRadius.circular(Rd.pill),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          if (icon != null) ...<Widget>[
-            Icon(icon, size: 13, color: text),
-            const SizedBox(width: 4),
-          ],
-          Flexible(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontFamily: PgFonts.ui,
-                fontWeight: FontWeight.w700,
-                fontSize: 11.5,
-                height: 1.3,
-                letterSpacing: 0.2,
-                color: text,
-              ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 24),
+        child: Padding(
+          padding: EdgeInsetsDirectional.fromSTEB(
+            lead == null ? 10 : 8,
+            3,
+            10,
+            3,
+          ),
+          child: Center(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                if (lead != null) ...<Widget>[lead, const SizedBox(width: 5)],
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.tt.labelMedium?.copyWith(color: text),
+                  ),
+                ),
+              ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }

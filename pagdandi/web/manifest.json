@@ -1,11 +1,11 @@
 {
-    "name": "pagdandi",
-    "short_name": "pagdandi",
+    "name": "Pagdandi",
+    "short_name": "Pagdandi",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "Pagdandi - hike, bike and wander. A hardcoded, offline demo of an outdoor route app.",
+    "background_color": "#FAF6EE",
+    "theme_color": "#FAF6EE",
+    "description": "Pagdandi – find, plan and record hikes, runs and rides across India, from the Sahyadri to the Himalaya. An offline demo: every route and person in it is made up.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

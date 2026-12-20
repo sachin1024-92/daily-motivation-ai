@@ -18,9 +18,14 @@ class _AvatarTones {
   /// light whatever the hue. That is what keeps a yellow avatar from glaring
   /// and a blue one from going muddy, and the initials equally legible on
   /// all of them.
+  ///
+  /// The wheel hue becomes an OKLCH hue by a plain offset, not by way of an
+  /// sRGB colour: through sRGB everything from 90 to 165 lands on nearly the
+  /// same green, while the offset keeps people 30 degrees apart on the wheel
+  /// 30 degrees apart on the disc, and still puts red, green, blue and
+  /// magenta close to where the wheel has them.
   factory _AvatarTones.of(int hue, {required bool dark}) {
-    final wheel = HSLColor.fromAHSL(1, (hue % 360).toDouble(), 1, 0.5);
-    final h = _okHue(wheel.toColor());
+    final h = (hue % 360 + _redOnOk) * math.pi / 180;
     return dark
         ? _AvatarTones(
             _oklch(0.43, 0.065, h),
@@ -34,27 +39,12 @@ class _AvatarTones {
           );
   }
 
-  static double _toLinear(double c) =>
-      c <= 0.04045 ? c / 12.92 : math.pow((c + 0.055) / 1.055, 2.4).toDouble();
+  /// The OKLCH hue of pure red, in degrees: where wheel hue 0 lands.
+  static const double _redOnOk = 29;
 
   static double _toGamma(double c) {
     final v = c <= 0.0031308 ? 12.92 * c : 1.055 * math.pow(c, 1 / 2.4) - 0.055;
     return v.clamp(0.0, 1.0);
-  }
-
-  static double _cbrt(double v) => math.pow(v, 1 / 3).toDouble();
-
-  /// The OKLab hue angle of [color], in radians.
-  static double _okHue(Color color) {
-    final r = _toLinear(color.r);
-    final g = _toLinear(color.g);
-    final b = _toLinear(color.b);
-    final l = _cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
-    final m = _cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
-    final s = _cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
-    final a = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s;
-    final bb = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
-    return math.atan2(bb, a);
   }
 
   static Color _oklch(double lightness, double chroma, double hue) {
@@ -86,7 +76,14 @@ class PersonAvatar extends StatelessWidget {
     this.size = 40,
     this.ring = false,
     this.ringColor,
-  });
+  }) : _monogram = false;
+
+  /// One initial instead of two, for [AvatarStack], where the next avatar
+  /// covers the right-hand side of this one.
+  const PersonAvatar._monogram(this.person, {required this.size})
+    : ring = false,
+      ringColor = null,
+      _monogram = true;
 
   final Person person;
   final double size;
@@ -95,11 +92,16 @@ class PersonAvatar extends StatelessWidget {
   /// Colour of the ring. Defaults to geru.
   final Color? ringColor;
 
+  final bool _monogram;
+
   @override
   Widget build(BuildContext context) {
     final pg = context.pg;
     final tones = _AvatarTones.of(person.hue, dark: pg.isDark);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final initials = _monogram && person.initials.isNotEmpty
+        ? person.initials.characters.first
+        : person.initials;
 
     return Semantics(
       label: person.name,
@@ -127,7 +129,7 @@ class PersonAvatar extends StatelessWidget {
                     // Capitals sit a little high in their line box.
                     offset: Offset(0, disc * 0.02),
                     child: Text(
-                      person.initials,
+                      initials,
                       maxLines: 1,
                       softWrap: false,
                       textScaler: TextScaler.noScaling,
@@ -278,7 +280,7 @@ class AvatarStack extends StatelessWidget {
               for (var i = 0; i < shown.length; i++)
                 PositionedDirectional(
                   start: step * i,
-                  child: cell(PersonAvatar(shown[i], size: size)),
+                  child: cell(PersonAvatar._monogram(shown[i], size: size)),
                 ),
               if (extra > 0)
                 PositionedDirectional(
