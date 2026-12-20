@@ -8,25 +8,50 @@ import 'package:pagdandi/widgets/map/map_data.dart';
 /// A pin and the local point it is drawn at.
 typedef PlacedPin = ({MapPin pin, Offset at});
 
+/// Text, weight, text scale, fill and halo colour of a laid-out label.
+typedef _LabelKey = (String, bool, double, int, int);
+
+/// Text, font family, font package, size, colour and weight of a glyph.
+typedef _GlyphKey = (String, String?, String?, double, int, int);
+
 /// Draws map pins and their labels at constant screen size, and finds the pin
 /// under a finger. Keeps laid-out text between frames.
 class PinArtist {
-  final Map<(String, bool, double, bool), (TextPainter, TextPainter)> _labels =
-      <(String, bool, double, bool), (TextPainter, TextPainter)>{};
-  final Map<(int, String?, double, int), TextPainter> _glyphs =
-      <(int, String?, double, int), TextPainter>{};
+  // Keyed by the colours themselves: during a theme animation every frame
+  // has its own blend, and a key by brightness alone would keep one of
+  // those blends for good.
+  final Map<_LabelKey, (TextPainter, TextPainter)> _labels =
+      <_LabelKey, (TextPainter, TextPainter)>{};
+  final Map<_GlyphKey, TextPainter> _glyphs = <_GlyphKey, TextPainter>{};
+
+  /// Laid-out text kept between frames. A theme animation adds a set per
+  /// frame, so past these sizes the caches start again.
+  static const int _maxLabels = 96;
+  static const int _maxGlyphs = 64;
 
   void dispose() {
+    _dropLabels();
+    _dropGlyphs();
+  }
+
+  void _dropLabels() {
     for (final (TextPainter, TextPainter) p in _labels.values) {
       p.$1.dispose();
       p.$2.dispose();
     }
     _labels.clear();
+  }
+
+  void _dropGlyphs() {
     for (final TextPainter p in _glyphs.values) {
       p.dispose();
     }
     _glyphs.clear();
   }
+
+  /// How many laid-out labels and glyphs are kept, for tests.
+  @visibleForTesting
+  int get debugCachedText => _labels.length + _glyphs.length;
 
   /// [pins] in the order they are drawn: ordinary pins, then the user, then
   /// selected pins on top.
@@ -70,7 +95,9 @@ class PinArtist {
       final Offset body = pins[i].at + bodyOffset(pin);
       final double r = radiusOf(pin);
       final double d = (local - body).distance;
-      if (d > math.max(reach, r + 6)) continue;
+      // Written so that a pin with no usable position (NaN) is never hit,
+      // rather than winning every tap.
+      if (!(d <= math.max(reach, r + 6))) continue;
       final int rank = pin.selected ? 0 : (d <= r + 2 ? 1 : 2);
       if (rank < bestRank || (rank == 2 && bestRank == 2 && d < bestDistance)) {
         best = pin;
@@ -101,7 +128,9 @@ class PinArtist {
 
   /// Paints [pins], which must be in [drawOrder], with their labels placed
   /// so they do not overlap each other or other pins, and where possible
-  /// clear of the polylines [avoid] gives (routes, in local pixels).
+  /// clear of the polylines [avoid] gives (routes, in local pixels) and then
+  /// of those [avoidSoftly] gives (trails, which a label may sit on sooner
+  /// than on a route).
   ///
   /// Label placement is kept while [layoutKey] stays equal, so a pulsing
   /// pin does not lay the labels out again on every frame.
@@ -113,9 +142,13 @@ class PinArtist {
     double? pulse,
     double textScale = 1,
     List<List<Offset>> Function()? avoid,
+    List<List<Offset>> Function()? avoidSoftly,
     Object? layoutKey,
   }) {
-    if (_labels.length > 96) dispose();
+    // Room for every label on screen, so a crowded map does not start
+    // again on every frame.
+    if (_labels.length > math.max(_maxLabels, pins.length * 2)) _dropLabels();
+    if (_glyphs.length > math.max(_maxGlyphs, pins.length * 2)) _dropGlyphs();
     final Map<int, Offset> labelAt;
     if (layoutKey != null && layoutKey == _layoutKey) {
       labelAt = _layout;
@@ -126,6 +159,7 @@ class PinArtist {
         c,
         textScale,
         avoid?.call() ?? const <List<Offset>>[],
+        avoidSoftly?.call() ?? const <List<Offset>>[],
       );
       _layout = labelAt;
       _layoutKey = layoutKey;
@@ -169,8 +203,19 @@ class PinArtist {
     PgColors c,
     double textScale,
     List<List<Offset>> avoid,
+    List<List<Offset>> soft,
   ) {
     final Rect box = (Offset.zero & size).deflate(2);
+    final _Lines hard = _Lines(avoid);
+    final _Lines gentle = _Lines(soft);
+    // The lines a label keeps clear of, strictest first: every line, then
+    // the routes alone, then none, as a label over a route is still better
+    // than no label.
+    final List<List<_Lines>> passes = <List<_Lines>>[
+      <_Lines>[hard, gentle],
+      if (!hard.isEmpty && !gentle.isEmpty) <_Lines>[hard],
+      if (!hard.isEmpty || !gentle.isEmpty) const <_Lines>[],
+    ];
     final List<Rect> taken = <Rect>[];
     final List<Rect> bodies = <Rect>[
       for (final PlacedPin p in pins)
@@ -204,10 +249,7 @@ class PinArtist {
         Offset(body.dx - d - s.width, body.dy + d),
       ];
       Offset? chosen;
-      // A label over a route is still better than no label, so a second
-      // pass gives up on keeping clear of the lines.
-      for (final bool clearOfLines in <bool>[true, false]) {
-        if (!clearOfLines && avoid.isEmpty) break;
+      for (final List<_Lines> lines in passes) {
         for (final Offset spot in spots) {
           final Rect rect = (spot & s).inflate(1.5);
           if (!box.contains(rect.topLeft) || !box.contains(rect.bottomRight)) {
@@ -223,8 +265,14 @@ class PinArtist {
           for (int j = 0; j < bodies.length && !clash; j++) {
             if (j != i && bodies[j].overlaps(rect)) clash = true;
           }
-          if (!clash && clearOfLines && _crosses(rect.inflate(2.5), avoid)) {
-            clash = true;
+          if (!clash) {
+            final Rect clear = rect.inflate(2.5);
+            for (final _Lines l in lines) {
+              if (l.crosses(clear)) {
+                clash = true;
+                break;
+              }
+            }
           }
           if (!clash) {
             chosen = spot;
@@ -248,25 +296,23 @@ class PinArtist {
     return labelAt;
   }
 
-  /// Whether any segment of [lines] passes through [rect].
-  static bool _crosses(Rect rect, List<List<Offset>> lines) {
-    for (final List<Offset> line in lines) {
-      for (int k = 0; k + 1 < line.length; k++) {
-        final Offset a = line[k];
-        final Offset b = line[k + 1];
-        if (math.max(a.dx, b.dx) < rect.left ||
-            math.min(a.dx, b.dx) > rect.right ||
-            math.max(a.dy, b.dy) < rect.top ||
-            math.min(a.dy, b.dy) > rect.bottom) {
-          continue;
-        }
-        if (rect.contains(a) || rect.contains(b)) return true;
-        if (_cut(a, b, rect.topLeft, rect.topRight) ||
-            _cut(a, b, rect.topRight, rect.bottomRight) ||
-            _cut(a, b, rect.bottomRight, rect.bottomLeft) ||
-            _cut(a, b, rect.bottomLeft, rect.topLeft)) {
-          return true;
-        }
+  /// Whether any segment of [line] passes through [rect].
+  static bool _crosses(Rect rect, List<Offset> line) {
+    for (int k = 0; k + 1 < line.length; k++) {
+      final Offset a = line[k];
+      final Offset b = line[k + 1];
+      if (math.max(a.dx, b.dx) < rect.left ||
+          math.min(a.dx, b.dx) > rect.right ||
+          math.max(a.dy, b.dy) < rect.top ||
+          math.min(a.dy, b.dy) > rect.bottom) {
+        continue;
+      }
+      if (rect.contains(a) || rect.contains(b)) return true;
+      if (_cut(a, b, rect.topLeft, rect.topRight) ||
+          _cut(a, b, rect.topRight, rect.bottomRight) ||
+          _cut(a, b, rect.bottomRight, rect.bottomLeft) ||
+          _cut(a, b, rect.bottomLeft, rect.topLeft)) {
+        return true;
       }
     }
     return false;
@@ -297,7 +343,14 @@ class PinArtist {
   (TextPainter, TextPainter) _label(MapPin pin, PgColors c, double textScale) {
     final String text = pin.label ?? '';
     final bool strong = pin.selected;
-    return _labels[(text, strong, textScale, c.isDark)] ??= () {
+    final _LabelKey key = (
+      text,
+      strong,
+      textScale,
+      c.mapLabel.toARGB32(),
+      c.mapHalo.toARGB32(),
+    );
+    return _labels[key] ??= () {
       TextStyle style(Paint? stroke) => TextStyle(
         fontFamily: PgFonts.ui,
         fontSize: strong ? 12.5 : 11.5,
@@ -324,11 +377,13 @@ class PinArtist {
   }
 
   TextPainter _glyph(String text, String? family, String? package, double size, Color color, {FontWeight? weight}) {
-    final (int, String?, double, int) key = (
-      text.hashCode ^ (weight?.value ?? 0),
+    final _GlyphKey key = (
+      text,
       family,
+      package,
       size,
       color.toARGB32(),
+      weight?.value ?? 0,
     );
     return _glyphs[key] ??= TextPainter(
       text: TextSpan(
@@ -531,5 +586,54 @@ class PinArtist {
     _shadow(canvas, p, 9.5, c);
     canvas.drawCircle(p, 10, Paint()..color = Colors.white);
     canvas.drawCircle(p, 7, Paint()..color = blue);
+  }
+}
+
+/// Polylines in local pixels, cut into short runs that each know their
+/// bounds, so testing a label against a whole trail network looks only at
+/// the runs near it.
+final class _Lines {
+  _Lines(List<List<Offset>> lines) {
+    for (final List<Offset> line in lines) {
+      // Each run starts on the last point of the one before, so no segment
+      // falls between two runs.
+      for (int start = 0; start + 1 < line.length; start += _run - 1) {
+        final List<Offset> run = line.sublist(
+          start,
+          math.min(line.length, start + _run),
+        );
+        double left = run.first.dx, right = left;
+        double top = run.first.dy, bottom = top;
+        for (final Offset p in run) {
+          left = math.min(left, p.dx);
+          right = math.max(right, p.dx);
+          top = math.min(top, p.dy);
+          bottom = math.max(bottom, p.dy);
+        }
+        _runs.add(run);
+        _bounds.add(Rect.fromLTRB(left, top, right, bottom));
+      }
+    }
+  }
+
+  static const int _run = 24;
+  final List<List<Offset>> _runs = <List<Offset>>[];
+  final List<Rect> _bounds = <Rect>[];
+
+  bool get isEmpty => _runs.isEmpty;
+
+  /// Whether any of the lines passes through [rect].
+  bool crosses(Rect rect) {
+    for (int i = 0; i < _runs.length; i++) {
+      final Rect b = _bounds[i];
+      if (b.left > rect.right ||
+          b.right < rect.left ||
+          b.top > rect.bottom ||
+          b.bottom < rect.top) {
+        continue;
+      }
+      if (PinArtist._crosses(rect, _runs[i])) return true;
+    }
+    return false;
   }
 }

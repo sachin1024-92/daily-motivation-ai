@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pagdandi/core/app_state.dart';
 import 'package:pagdandi/core/geo/route_geometry.dart';
@@ -259,6 +260,187 @@ void main() {
         find.bySemanticsLabel(RegExp(r'^Elevation profile: [\d.]+ mi, ')),
         findsOneWidget,
       );
+    });
+
+    testWidgets('altitude labels are two or three round, evenly spaced values', (
+      WidgetTester tester,
+    ) async {
+      for (final UnitSystem units in UnitSystem.values) {
+        final bool metric = units == UnitSystem.metric;
+        final RegExp altitude = RegExp(metric ? r'^(-?[\d,]+) m$' : r'^(-?[\d,]+) ft$');
+        for (final double height in <double>[110, 150, 200]) {
+          for (final (double, double) range in const <(double, double)>[
+            (620, 1180),
+            (12, 12),
+            (520, 545),
+            (1450, 4120),
+            (2900, 3300),
+            (-20, 15),
+            (100, 260),
+            (4, 86),
+          ]) {
+            final RouteGeometry g = route(minAlt: range.$1, maxAlt: range.$2, km: 6);
+            await pumpChart(tester, ElevationChart(geometry: g, height: height), units: units);
+            final List<int> values = <int>[
+              for (final String s in texts(tester))
+                if (altitude.firstMatch(s) case final RegExpMatch m)
+                  int.parse(m.group(1)!.replaceAll(',', '')),
+            ];
+            final String where = '$range at $height px in ${units.name}: $values';
+            expect(values.length, inInclusiveRange(2, 3), reason: where);
+            for (final int v in values) {
+              expect(v % (metric ? 10 : 50), 0, reason: where);
+            }
+            for (int i = 2; i < values.length; i++) {
+              expect(values[i - 1] - values[i], values[0] - values[1], reason: where);
+            }
+          }
+        }
+      }
+    });
+
+    testWidgets('a tap reports the point under the finger', (WidgetTester tester) async {
+      final List<double?> seen = <double?>[];
+      await pumpChart(tester, ElevationChart(geometry: hilly, onScrub: seen.add));
+      // Distance labels are centred on their distance, so a tap on the
+      // middle of one is a tap at that distance.
+      final String label = texts(tester).firstWhere(
+        (String s) => RegExp(r'^\d+$').hasMatch(s) && s != '0',
+      );
+      // The label's box is two pixels wider than its text, on the right.
+      final double x = tester.getRect(find.text(label)).center.dx - 1;
+      final Rect box = tester.getRect(find.byType(ElevationChart));
+      await tester.tapAt(Offset(x, box.center.dy));
+      await tester.pump();
+      expect(seen, hasLength(2));
+      expect(seen.first, closeTo(double.parse(label) / hilly.distanceKm, 0.006));
+      expect(seen.last, isNull);
+    });
+
+    for (final (String name, RouteGeometry g) in <(String, RouteGeometry)>[
+      ('long', long),
+      ('short', short),
+    ]) {
+      testWidgets('the readout stays whole and inside at both ends ($name, large text)', (
+        WidgetTester tester,
+      ) async {
+        tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await pumpChart(tester, ElevationChart(geometry: g), units: UnitSystem.imperial);
+        final Rect box = tester.getRect(find.byType(ElevationChart));
+        final TestGesture finger = await tester.startGesture(box.center);
+        await finger.moveBy(const Offset(30, 0));
+        await tester.pump();
+        for (final double x in <double>[box.left - 30, box.left + 2, box.right - 2, box.right + 30]) {
+          await finger.moveTo(Offset(x, box.center.dy));
+          await tester.pump();
+          for (final Finder part in <Finder>[find.textContaining('·'), find.textContaining('%')]) {
+            final Rect r = tester.getRect(part);
+            expect(
+              box.contains(r.topLeft) && box.contains(r.bottomRight),
+              isTrue,
+              reason: 'at $x the readout is at $r, outside $box',
+            );
+          }
+        }
+        expect(tester.takeException(), isNull);
+        await finger.up();
+        await tester.pump();
+      });
+    }
+
+    testWidgets('very narrow and very low charts do not throw', (WidgetTester tester) async {
+      for (final Size size in const <Size>[
+        Size(12, 150),
+        Size(48, 48),
+        Size(90, 150),
+        Size(360, 36),
+      ]) {
+        await pumpChart(
+          tester,
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              SizedBox.fromSize(
+                size: size,
+                child: ElevationChart(geometry: hilly, height: size.height, progress: 0.5),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: size.width / 4,
+                height: size.height / 4,
+                child: ElevationChart(geometry: hilly, compact: true),
+              ),
+            ],
+          ),
+        );
+        final Rect box = tester.getRect(find.byType(ElevationChart).first);
+        final TestGesture finger = await tester.startGesture(box.center);
+        await finger.moveBy(const Offset(20, 0));
+        await tester.pump();
+        await finger.up();
+        await tester.pump();
+        expect(tester.takeException(), isNull, reason: '$size');
+      }
+    });
+
+    testWidgets('a new route, or scrubbing turned off, clears the readout and says so', (
+      WidgetTester tester,
+    ) async {
+      final List<double?> seen = <double?>[];
+      Widget chart(RouteGeometry g, {bool interactive = true}) =>
+          ElevationChart(geometry: g, interactive: interactive, onScrub: seen.add);
+      await pumpChart(tester, chart(hilly));
+      final Offset centre = tester.getCenter(find.byType(ElevationChart));
+      final TestGesture finger = await tester.startGesture(centre);
+      await finger.moveBy(const Offset(30, 0));
+      await tester.pump();
+      expect(seen.last, isNotNull);
+
+      // The parent hears about it once the frame is done, so that a map
+      // marker driven by the chart does not linger on the old route.
+      await pumpChart(tester, chart(long));
+      expect(seen.last, isNull);
+      expect(find.textContaining('%'), findsNothing);
+      // The finger is still down: moving it inspects the new route.
+      await finger.moveBy(const Offset(20, 0));
+      await tester.pump();
+      expect(seen.last, isNotNull);
+      expect(find.textContaining('%'), findsOneWidget);
+
+      await pumpChart(tester, chart(long, interactive: false));
+      expect(seen.last, isNull);
+      expect(find.textContaining('%'), findsNothing);
+      await finger.up();
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('scrubbing repaints the readout layer, not the profile', (
+      WidgetTester tester,
+    ) async {
+      await pumpChart(tester, ElevationChart(geometry: hilly, progress: 0.3));
+      final TestGesture finger = await tester.startGesture(
+        tester.getCenter(find.byType(ElevationChart)),
+      );
+      await finger.moveBy(const Offset(30, 0));
+      await tester.pump();
+      await finger.moveBy(const Offset(12, 0));
+      await tester.pump(null, EnginePhase.layout);
+      final List<RenderCustomPaint> painters = tester
+          .renderObjectList<RenderCustomPaint>(
+            find.descendant(
+              of: find.byType(ElevationChart),
+              matching: find.byType(CustomPaint),
+            ),
+          )
+          .toList();
+      expect(painters, hasLength(2));
+      expect(painters.first.debugNeedsPaint, isFalse, reason: 'the profile');
+      expect(painters.last.debugNeedsPaint, isTrue, reason: 'the hairline');
+      await finger.up();
+      await tester.pump();
     });
 
     testWidgets('describes the profile to screen readers', (WidgetTester tester) async {

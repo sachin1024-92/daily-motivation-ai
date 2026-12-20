@@ -98,8 +98,18 @@ class _ElevationChartState extends State<ElevationChart> {
   @override
   void didUpdateWidget(ElevationChart old) {
     super.didUpdateWidget(old);
-    if (!identical(old.geometry, widget.geometry) && _scrub != null) {
+    final bool scrubbable = widget.interactive && !widget.compact;
+    if (!scrubbable) _dragging = false;
+    if (_scrub != null &&
+        (!identical(old.geometry, widget.geometry) || !scrubbable)) {
+      // The readout described a point on a route that is gone, or one that
+      // can no longer be moved or put away. The parent must hear it, or a
+      // map marker it drives would stay behind; it hears once this frame is
+      // done, as it cannot rebuild in the middle of one.
       _scrub = null;
+      WidgetsBinding.instance.addPostFrameCallback((Duration _) {
+        if (mounted && _scrub == null) widget.onScrub?.call(null);
+      });
     }
   }
 
@@ -123,6 +133,9 @@ class _ElevationChartState extends State<ElevationChart> {
       context,
     ).clamp(maxScaleFactor: 1.3);
     final Color color = widget.color ?? c.geru;
+    final double? given = widget.progress;
+    final double? progress =
+        given != null && given.isFinite ? given.clamp(0.0, 1.0) : null;
     final TextStyle label = TextStyle(
       fontFamily: PgFonts.ui,
       fontSize: 10.5,
@@ -156,7 +169,7 @@ class _ElevationChartState extends State<ElevationChart> {
               layout: layout,
               colors: c,
               color: color,
-              progress: widget.progress,
+              progress: progress,
               marks: widget.marks,
             ),
           ),
@@ -164,7 +177,7 @@ class _ElevationChartState extends State<ElevationChart> {
             for (final _Tick t in layout.altTicks)
               Positioned(
                 left: 0,
-                width: layout.plot.left - 6,
+                width: math.max(0.0, layout.plot.left - 6),
                 top: t.at - t.size.height / 2,
                 child: Text(
                   t.label,
@@ -189,24 +202,35 @@ class _ElevationChartState extends State<ElevationChart> {
                 ),
               ),
           ],
-          if (scrub != null) ...<Widget>[
-            CustomPaint(
-              size: size,
-              painter: _ScrubPainter(layout: layout, t: scrub, colors: c, color: color),
-            ),
+          // On a layer of its own, so that a moving finger repaints the
+          // hairline and the readout but not the profile and its labels.
+          if (scrub != null)
             Positioned.fill(
-              child: CustomSingleChildLayout(
-                delegate: _ReadoutLayout(layout.xAt(scrub), layout.plot),
-                child: _Readout(
-                  geometry: widget.geometry,
-                  layout: layout,
-                  t: scrub,
-                  units: units,
-                  scaler: scaler,
+              child: RepaintBoundary(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: <Widget>[
+                    CustomPaint(
+                      painter: _ScrubPainter(layout: layout, t: scrub, colors: c, color: color),
+                    ),
+                    CustomSingleChildLayout(
+                      delegate: _ReadoutLayout(
+                        layout.xAt(scrub),
+                        layout.pointAt(scrub).dy,
+                        layout.plot,
+                      ),
+                      child: _Readout(
+                        geometry: widget.geometry,
+                        layout: layout,
+                        t: scrub,
+                        units: units,
+                        scaler: scaler,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
-          ],
         ];
         Widget body = SizedBox.fromSize(
           size: size,
@@ -263,6 +287,7 @@ class _ChartLayout {
     required this.line,
     required this.altTicks,
     required this.distTicks,
+    required this.short,
   });
 
   final RouteGeometry geometry;
@@ -282,7 +307,16 @@ class _ChartLayout {
   final List<_Tick> altTicks;
   final List<_Tick> distTicks;
 
+  /// Whether distances are given in metres or feet rather than kilometres
+  /// or miles, on the axis and in the readout alike.
+  final bool short;
+
   static const double _feetPerMetre = 3.28084;
+
+  /// Routes too short for tenths of a kilometre or mile to tell points
+  /// apart.
+  static bool isShort(double km, UnitSystem units) =>
+      units == UnitSystem.metric ? km < 1.2 : km * 0.621371 < 0.5;
 
   static _ChartLayout of({
     required RouteGeometry geometry,
@@ -380,6 +414,7 @@ class _ChartLayout {
       line: _smooth(points),
       altTicks: altTicks,
       distTicks: distTicks,
+      short: isShort(geometry.distanceKm, units),
     );
   }
 
@@ -406,9 +441,11 @@ class _ChartLayout {
   }
 
   /// Round altitudes inside lo..hi (metres), labelled in the user's units,
-  /// for a plot [height] pixels tall whose labels need [gap] pixels each.
-  /// Usually three lines; four when three round values would leave only two
-  /// lines, so a long climb is not described by its top and middle alone.
+  /// for a plot [height] pixels tall whose labels need [gap] pixels each:
+  /// two or three lines, three where there is room, at steps of one, two or
+  /// five times a power of ten. A step of two and a half comes in only when
+  /// none of those gives two or three lines, as between 200 and 500 a
+  /// count can drop from four to one.
   static List<(double, String)> _altitudeTicks(
     double lo,
     double hi,
@@ -421,15 +458,38 @@ class _ChartLayout {
     final double b = hi * perMetre;
     if (!(b > a) || !(height > 0)) return const <(double, String)>[];
     bool roomy(double step) => step / (b - a) * height >= gap;
-    double step = _nice((b - a) / 8);
-    List<double> values = _steps(a, b, step);
-    for (int i = 0; i < 12 && (values.length > 4 || !roomy(step)); i++) {
-      step = _nextNice(step);
-      values = _steps(a, b, step);
+    final int first = (math.log((b - a) / 8) / math.ln10).floor();
+    List<double> pick({required bool hug}) {
+      List<double> values = const <double>[];
+      int best = 99;
+      for (int power = first; power <= first + 4; power++) {
+        final double scale = math.pow(10, power).toDouble();
+        for (final (double m, bool plain) in _altitudeSteps) {
+          final double step = m * scale;
+          // Whole metres or feet only: a label never needs a decimal point.
+          if (step < 1 || !roomy(step)) continue;
+          final List<double> found = _steps(a, b, step, hug: hug);
+          final int rank = switch (found.length) {
+            3 => plain ? 0 : 2,
+            2 => plain ? 1 : 3,
+            1 => 4,
+            _ => 99,
+          };
+          if (rank < best) {
+            best = rank;
+            values = found;
+          }
+        }
+      }
+      return values;
     }
-    if (values.length == 4) {
-      final List<double> calmer = _steps(a, b, _nextNice(step));
-      if (calmer.length >= 3) values = calmer;
+
+    List<double> values = pick(hug: false);
+    // One label says where the profile is but not how far it climbs; a
+    // line on the baseline is the lesser evil.
+    if (values.length < 2) {
+      final List<double> hugging = pick(hug: true);
+      if (hugging.length > values.length) values = hugging;
     }
     final String unit = Fmt.elevationUnit(units);
     return <(double, String)>[
@@ -437,13 +497,21 @@ class _ChartLayout {
     ];
   }
 
-  static List<double> _steps(double a, double b, double step) {
+  static const List<(double, bool)> _altitudeSteps = <(double, bool)>[
+    (1, true),
+    (2, true),
+    (2.5, false),
+    (5, true),
+  ];
+
+  /// Multiples of [step] from [a] to [b]. Unless [hug], one hugging the
+  /// baseline is left out: the axis is drawn there anyway.
+  static List<double> _steps(double a, double b, double step, {bool hug = false}) {
     final List<double> out = <double>[];
     if (!(step > 0)) return out;
-    // Skip a line hugging the baseline: the axis is drawn there anyway.
     final double first = (a / step).ceil() * step;
     for (double v = first; v <= b + step * 1e-6 && out.length < 12; v += step) {
-      if (v - a < (b - a) * 0.06) continue;
+      if (!hug && v - a < (b - a) * 0.06) continue;
       out.add(v);
     }
     return out;
@@ -459,7 +527,7 @@ class _ChartLayout {
   ) {
     final bool metric = units == UnitSystem.metric;
     final double miles = km * 0.621371;
-    final bool small = metric ? km < 1.2 : miles < 0.5;
+    final bool small = isShort(km, units);
     final double total = metric
         ? (small ? km * 1000 : km)
         : (small ? miles * 5280 : miles);
@@ -736,9 +804,13 @@ class _ScrubPainter extends CustomPainter {
 /// Places the readout beside the hairline at the top of the plot, kept
 /// inside the chart.
 class _ReadoutLayout extends SingleChildLayoutDelegate {
-  _ReadoutLayout(this.x, this.plot);
+  _ReadoutLayout(this.x, this.dotY, this.plot);
 
+  /// The hairline.
   final double x;
+
+  /// How far down the dot on the line is.
+  final double dotY;
   final Rect plot;
 
   @override
@@ -751,12 +823,23 @@ class _ReadoutLayout extends SingleChildLayoutDelegate {
     double left = x + gap;
     if (left + childSize.width > size.width) left = x - gap - childSize.width;
     left = left.clamp(0.0, math.max(0.0, size.width - childSize.width));
-    final double top = math.max(0.0, math.min(plot.top, size.height - childSize.height));
+    double top = math.max(0.0, math.min(plot.top, size.height - childSize.height));
+    // Too wide for either side of the hairline, as on a narrow chart at a
+    // large text size: it goes to the bottom of the plot when it would
+    // otherwise hide the dot it describes.
+    final bool overHairline = left < x + gap && left + childSize.width > x - gap;
+    if (overHairline && dotY < top + childSize.height + gap) {
+      top = math.max(
+        0.0,
+        math.min(plot.bottom - childSize.height, size.height - childSize.height),
+      );
+    }
     return Offset(left, top);
   }
 
   @override
-  bool shouldRelayout(_ReadoutLayout old) => old.x != x || old.plot != plot;
+  bool shouldRelayout(_ReadoutLayout old) =>
+      old.x != x || old.dotY != dotY || old.plot != plot;
 }
 
 class _Readout extends StatelessWidget {
@@ -802,6 +885,11 @@ class _Readout extends StatelessWidget {
   Widget build(BuildContext context) {
     final PgColors c = context.pg;
     final double km = geometry.distanceKm * t.clamp(0.0, 1.0);
+    // In the axis's units: tenths of a kilometre would barely change along
+    // a short route.
+    final String distance = layout.short
+        ? Fmt.elevation(km * 1000, units)
+        : Fmt.distance(km, units);
     final double alt = _altAt(geometry.profile, t);
     final double grade = gradeAt(geometry, t);
     final int rounded = grade.abs().round();
@@ -826,28 +914,31 @@ class _Readout extends StatelessWidget {
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: Sp.x2, vertical: 5),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Flexible(
-              child: Text(
-                '${Fmt.distance(km, units)} · ${Fmt.elevation(alt, units)}',
+        // Shrunk as a whole in a chart too narrow for it, rather than cut
+        // off: every part of the readout means something.
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Text(
+                '$distance · ${Fmt.elevation(alt, units)}',
                 maxLines: 1,
-                overflow: TextOverflow.ellipsis,
                 textScaler: scaler,
                 style: strong,
               ),
-            ),
-            const SizedBox(width: 6),
-            Icon(icon, size: scaler.scale(14), color: c.inkSoft),
-            const SizedBox(width: 2),
-            Text(
-              '$rounded%',
-              maxLines: 1,
-              textScaler: scaler,
-              style: soft,
-            ),
-          ],
+              const SizedBox(width: 6),
+              Icon(icon, size: scaler.scale(14), color: c.inkSoft),
+              const SizedBox(width: 2),
+              Text(
+                '$rounded%',
+                maxLines: 1,
+                textScaler: scaler,
+                style: soft,
+              ),
+            ],
+          ),
         ),
       ),
     );

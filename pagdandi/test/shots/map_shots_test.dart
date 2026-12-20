@@ -174,6 +174,21 @@ const RouteSpec coastRoute = RouteSpec(
   maxAlt: 86,
 );
 
+/// A short cut across the middle of the loop, shown muted beside it.
+const RouteSpec loopShortcut = RouteSpec(
+  terrain: lush,
+  points: <Offset>[
+    Offset(0.42, 0.32),
+    Offset(0.45, 0.4),
+    Offset(0.5, 0.47),
+    Offset(0.54, 0.57),
+  ],
+  kind: RouteKind.pointToPoint,
+  distanceKm: 3.4,
+  minAlt: 700,
+  maxAlt: 860,
+);
+
 /// A level stroll, for the flat chart.
 const RouteSpec flatRoute = RouteSpec(
   terrain: lush,
@@ -642,6 +657,74 @@ void main() {
       await shot(tester, 'map_nav_${mode(dark)}');
     });
 
+    testShot('route detail with scrubbing, ${mode(dark)}', (WidgetTester tester) async {
+      final Fixture f = fixtures[1];
+      final RouteGeometry g = f.geometry;
+      final List<MapPin> pins = <MapPin>[
+        for (final MapPin p in f.pins())
+          p.id == 'Sunset point'
+              ? MapPin(
+                  id: p.id,
+                  position: p.position,
+                  icon: p.icon,
+                  label: p.label,
+                  selected: true,
+                )
+              : p,
+      ];
+      double? scrub;
+      await pumpThemed(
+        tester,
+        StatefulBuilder(
+          builder: (BuildContext context, StateSetter setState) => Column(
+            children: <Widget>[
+              SizedBox(
+                height: 440,
+                child: TopoMap(
+                  terrain: f.spec.terrain,
+                  routes: <MapRoute>[
+                    MapRoute(RouteGeometry.of(loopShortcut), muted: true),
+                    MapRoute(g),
+                  ],
+                  pins: pins,
+                  marker: scrub,
+                  padding: const EdgeInsets.fromLTRB(20, 56, 20, 28),
+                  showScale: true,
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+                child: ElevationChart(
+                  key: const ValueKey<String>('detail chart'),
+                  geometry: g,
+                  marks: <double>[for (final (double, String, HighlightKind) h in f.highlights) h.$1],
+                  onScrub: (double? t) => setState(() => scrub = t),
+                ),
+              ),
+            ],
+          ),
+        ),
+        dark: dark,
+      );
+      await settle(tester);
+      // Near the end of the route, where the readout has to flip to the
+      // left of the hairline to stay on the chart.
+      final Rect box = tester.getRect(find.byKey(const ValueKey<String>('detail chart')));
+      final TestGesture finger = await tester.startGesture(
+        Offset(box.right - 60, box.center.dy),
+      );
+      await finger.moveBy(const Offset(30, 0));
+      await tester.pump();
+      await finger.moveBy(const Offset(14, 0));
+      await tester.pump();
+      expect(scrub, isNotNull);
+      expect(tester.takeException(), isNull);
+      await shot(tester, 'map_detail_${mode(dark)}');
+      await finger.up();
+      await tester.pump();
+      expect(scrub, isNull);
+    });
+
     testShot('charts, ${mode(dark)}', (WidgetTester tester) async {
       Widget labelled(String text, Widget child) => Padding(
         padding: const EdgeInsets.only(bottom: 10),
@@ -781,7 +864,7 @@ void main() {
         child: Column(
           children: <Widget>[
             SizedBox(
-              height: 300,
+              height: 270,
               child: TopoMap(
                 terrain: f.spec.terrain,
                 routes: <MapRoute>[MapRoute(f.geometry)],
@@ -796,6 +879,12 @@ void main() {
               progress: 0.3,
               marks: const <double>[0.18, 0.46, 0.74],
             ),
+            const SizedBox(height: 12),
+            ElevationChart(
+              key: const ValueKey<String>('scrubbed'),
+              geometry: RouteGeometry.of(shortRoute),
+              height: 120,
+            ),
           ],
         ),
       ),
@@ -803,7 +892,19 @@ void main() {
       units: UnitSystem.imperial,
     );
     await settle(tester);
+    // The readout at the very end of a short route, in feet, at a large
+    // text size on a narrow phone.
+    final Rect box = tester.getRect(find.byKey(const ValueKey<String>('scrubbed')));
+    final TestGesture finger = await tester.startGesture(
+      Offset(box.right - 40, box.center.dy),
+    );
+    await finger.moveBy(const Offset(30, 0));
+    await tester.pump();
+    await finger.moveTo(Offset(box.right + 20, box.center.dy));
+    await tester.pump();
     expect(tester.takeException(), isNull);
     await shot(tester, 'map_small_scaled');
+    await finger.up();
+    await tester.pump();
   }, size: kSmallPhone, textScale: 1.3);
 }

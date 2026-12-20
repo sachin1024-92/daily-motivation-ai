@@ -235,8 +235,15 @@ class GroundSpec {
 /// A static map layer: ground, water, contours and trails over a region,
 /// recorded once at one scale and then drawn at any nearby scale by
 /// transforming the picture. Rebuilding is what costs; drawing is cheap.
+///
+/// A layer's picture is native memory, so it is released as soon as nothing
+/// needs it: maps [retain] the layers they draw and [release] them when they
+/// move on, and the shared cache counts as one more holder until it evicts
+/// the layer.
 class GroundLayer {
-  GroundLayer._(this.spec, this.picture);
+  GroundLayer._(this.spec, this._picture) {
+    debugLive++;
+  }
 
   /// The layer for [spec], from a small shared cache when an equal spec was
   /// drawn recently (a card scrolled back into view, the same route on two
@@ -247,28 +254,93 @@ class GroundLayer {
       _cache[spec] = hit;
       return hit;
     }
-    final GroundLayer layer = _build(spec);
+    final GroundLayer layer = _build(spec).._cached = true;
     _cache[spec] = layer;
-    if (_cache.length > _cacheSize) _cache.remove(_cache.keys.first);
+    _cachedCells += layer._cells;
+    // Bounded by count for many small card layers and by weight for a few
+    // full-screen ones; the layer just drawn always stays.
+    while (_cache.length > 1 &&
+        (_cache.length > _cacheSize || _cachedCells > _cacheCells)) {
+      final GroundLayer evicted = _cache.remove(_cache.keys.first)!;
+      _cachedCells -= evicted._cells;
+      evicted._cached = false;
+      evicted._disposeIfUnused();
+    }
     return layer;
   }
 
   /// A layer drawn for [spec] without touching the shared cache, for callers
   /// that keep their own (thumbnails would otherwise push out map layers).
+  /// The caller owns it and must [dispose] it.
   static GroundLayer uncached(GroundSpec spec) => _build(spec);
 
   static final LinkedHashMap<GroundSpec, GroundLayer> _cache =
       LinkedHashMap<GroundSpec, GroundLayer>();
   static const int _cacheSize = 28;
 
+  /// Mesh cells the cache may keep, a rough measure of picture memory:
+  /// about a dozen full-screen layers.
+  static const double _cacheCells = 200000;
+  static double _cachedCells = 0;
+
   /// How many layers have been drawn from scratch, for tests.
   static int debugBuilds = 0;
 
+  /// How many layers still hold their picture, for tests that check memory
+  /// is given back.
+  static int debugLive = 0;
+
   final GroundSpec spec;
-  final ui.Picture picture;
+  final ui.Picture _picture;
+
+  int _holders = 0;
+  bool _cached = false;
+  bool _disposed = false;
+
+  /// The recorded layer. Only valid while the layer is held or cached.
+  ui.Picture get picture {
+    assert(!_disposed, 'GroundLayer used after it was released');
+    return _picture;
+  }
+
+  /// Whether the picture has been given back.
+  bool get disposed => _disposed;
+
+  /// Marks the layer as in use, so that the cache cannot free it.
+  void retain() {
+    assert(!_disposed, 'GroundLayer retained after it was released');
+    _holders++;
+  }
+
+  /// Gives up one [retain]. The picture is freed once no map holds the
+  /// layer and the cache has let it go.
+  void release() {
+    assert(_holders > 0, 'GroundLayer released more often than retained');
+    _holders--;
+    _disposeIfUnused();
+  }
+
+  /// Frees an [uncached] layer.
+  void dispose() {
+    assert(!_cached && _holders == 0, 'Only an unheld, uncached layer can be disposed');
+    _disposeIfUnused();
+  }
+
+  void _disposeIfUnused() {
+    if (_disposed || _cached || _holders > 0) return;
+    _disposed = true;
+    debugLive--;
+    _picture.dispose();
+  }
 
   Rect get region => spec.region;
   double get scale => spec.scale;
+
+  /// How many mesh cells the picture holds, near enough.
+  double get _cells {
+    final double cell = spec.look.cellPx;
+    return region.width * scale * region.height * scale / (cell * cell);
+  }
 
   /// Whether the layer covers all of [view] (map units).
   bool covers(Rect view) {
