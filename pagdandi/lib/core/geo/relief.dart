@@ -83,6 +83,9 @@ class Relief {
   static const double _floorLow = 0.06;
   static const double _floorSpan = 0.5;
 
+  /// Distance from a stream, in lattice cells, over which gullies ease in.
+  static const double _gullyEase = 0.05;
+
   // ------------------------------------------------------------- the surface
 
   /// Base height at a map point, about 0..1.
@@ -98,10 +101,15 @@ class Relief {
     final double reach = _lastReach;
 
     // Gullies deepen with the distance from the stream they run down to.
+    // That distance folds sharply at the stream itself, and where a gully
+    // runs along the stream the fold would come through as a crest down the
+    // middle of the valley floor, the stream sitting on top of it. Easing the
+    // depth in over the last twentieth of a cell keeps the floor round.
     final double depth = _gully *
         (_slopeBase + 0.5 * _slopeGain) *
         slopes *
         reach *
+        smoothstep(0, _gullyEase, reach) *
         (1 - 0.45 * smoothstep(0.3, 0.75, reach));
     // The gully network is consulted wherever the cut could be non-zero. A
     // cut-off on small depths, however tempting as a shortcut, leaves a step
@@ -216,6 +224,9 @@ class Relief {
 
   double _lastReach = 0;
 
+  /// Scratch for the valley-side heights of the 7 x 7 nodes around a point.
+  final Float64List _sides = Float64List(49);
+
   static int _blockKey(int bi, int bj) =>
       (bi + 0x100000) * 0x200000 + (bj + 0x100000);
 
@@ -311,6 +322,7 @@ class Relief {
     double n1 = double.infinity;
     double n2 = double.infinity;
     double n3 = double.infinity;
+    int count = 0;
     for (int j = cj - 3; j <= cj + 3; j++) {
       final int lj = j % _side;
       final int bj = (j - lj) ~/ _side;
@@ -359,6 +371,7 @@ class Relief {
         if (r2 > _wallFrom * _wallFrom) {
           v += smoothstep(_wallFrom, _wallTo, math.sqrt(r2));
         }
+        _sides[count++] = v;
         if (v < v1) {
           v3 = v2;
           v2 = v1;
@@ -374,13 +387,49 @@ class Relief {
     // The distance to the nearest stream, without the crease a plain minimum
     // has where the nearest stream changes (it sets the depth of gullies).
     _lastReach = math.max(0, softMin(softMin(n1, n2, _reachSoft), n3, _reachSoft));
-    // Round the crest where two or three valley sides meet.
+    // Round the crest where two valley sides meet; where a third comes
+    // within reach, every side in reach is rounded in alike.
     final double k = _crestSoft;
     double h = v1;
-    double gap = k - (v2 - h);
+    final double gap = k - (v2 - h);
     if (gap > 0) h -= gap * gap / (4 * k);
-    gap = k - (v3 - h);
-    if (gap > 0) h -= gap * gap / (4 * k);
+    if (v3 - h >= k) return h;
+    return _crest(h, v1, count, k);
+  }
+
+  /// Rounds a crest where three or more valley sides come within [k].
+  ///
+  /// The two-sided rounding in [_main] is the root h of
+  /// `sum w(sqrt((v - h) / k)) = 1` over the sides, with
+  /// `w(s) = 1 - 3s^2 + 2s^3` up to s = 1 and nothing beyond. Solving that same
+  /// equation over every side in reach treats the sides alike and lets each
+  /// one fade in smoothly. Rounding in a third side after the first two, as a
+  /// nested blend does, folds the ground into straight creases wherever the
+  /// second- and third-lowest sides, or the third and fourth, trade places,
+  /// and those creases show on the map when it is zoomed in.
+  double _crest(double from, double v1, int count, double k) {
+    int m = 0;
+    for (int i = 0; i < count; i++) {
+      final double v = _sides[i];
+      if (v < v1 + k) _sides[m++] = v;
+    }
+    // The sum grows with h and is convex in it, and [from], the two-sided
+    // answer, lies above the root, so Newton's method walks straight down.
+    double h = from;
+    for (int i = 0; i < 40; i++) {
+      double sum = -1;
+      double rate = 0;
+      for (int c = 0; c < m; c++) {
+        final double x = (_sides[c] - h) / k;
+        if (x >= 1) continue;
+        final double s = math.sqrt(x);
+        sum += 1 - x * (3 - 2 * s);
+        rate += 3 * (1 - s);
+      }
+      final double step = sum * k / rate;
+      h -= step;
+      if (step < 1e-13) break;
+    }
     return h;
   }
 

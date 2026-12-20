@@ -251,6 +251,72 @@ void main() {
     );
     await shot(tester, 'geo_network');
   }, size: const Size(790, 400));
+
+  testShot('the ground stays smooth at the deepest zoom', (tester) async {
+    // An eighth of the map across, as the map shows it zoomed in all the way,
+    // with contours about as close as it draws them there. Folds in the
+    // ground show up here as straight creases and sharp kinks in the lines.
+    await pumpBare(
+      tester,
+      const Padding(
+        padding: EdgeInsets.all(10),
+        child: Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: <Widget>[
+            _ZoomTile('Smooth hills', TerrainSpec(seed: 8, roughness: 0), Offset(0.35, 0.4)),
+            _ZoomTile('Smooth hills', TerrainSpec(seed: 8, roughness: 0), Offset(0.62, 0.66)),
+            _ZoomTile('Rolling hills', TerrainSpec(seed: 31, roughness: 0.3), Offset(0.35, 0.4)),
+            _ZoomTile('Rugged massif', TerrainSpec(seed: 42, roughness: 0.9), Offset(0.56, 0.4)),
+          ],
+        ),
+      ),
+    );
+    await shot(tester, 'geo_zoom');
+  }, size: const Size(790, 790));
+}
+
+class _ZoomTile extends StatelessWidget {
+  const _ZoomTile(this.title, this.spec, this.centre);
+  final String title;
+  final TerrainSpec spec;
+  final Offset centre;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox.square(
+      dimension: _tile,
+      child: CustomPaint(painter: _ZoomPainter(this)),
+    );
+  }
+}
+
+class _ZoomPainter extends CustomPainter {
+  _ZoomPainter(this.tile);
+  final _ZoomTile tile;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Rect region = Rect.fromCenter(center: tile.centre, width: 0.125, height: 0.125);
+    canvas.save();
+    canvas.clipRect(Offset.zero & size);
+    _paintGround(canvas, size, tile.spec, region: region, interval: 0.005);
+    canvas.restore();
+    _paintLabel(
+      canvas,
+      '${tile.title} · seed ${tile.spec.seed} · rough ${tile.spec.roughness}\n'
+      'around (${tile.centre.dx}, ${tile.centre.dy}) at 8x',
+    );
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..color = const Color(0x33000000),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_ZoomPainter oldDelegate) => oldDelegate.tile != tile;
 }
 
 class _Tile {
@@ -284,21 +350,29 @@ class _Sheet extends StatelessWidget {
   }
 }
 
-/// Paints the ground of [spec] into [size]: a shaded, coloured mesh with
-/// contours, shoreline and snow edge.
-void _paintGround(Canvas canvas, Size size, TerrainSpec spec, {int n = 128}) {
+/// Paints the ground of [spec] over [region] into [size]: a shaded, coloured
+/// mesh with contours every [interval], shoreline and snow edge.
+void _paintGround(
+  Canvas canvas,
+  Size size,
+  TerrainSpec spec, {
+  int n = 128,
+  Rect region = Terrain.unit,
+  double interval = 0.04,
+}) {
   final Terrain terrain = Terrain(spec);
-  final double s = size.width;
-  final TerrainGrid grid = terrain.grid(n: n);
+  final double s = size.width / region.width;
+  Offset place(Offset p) => (p - region.topLeft) * s;
+  final TerrainGrid grid = terrain.grid(n: n, region: region);
   final int side = grid.n + 1;
   final Float32List positions = Float32List(side * side * 2);
   final Int32List colors = Int32List(side * side);
   for (int row = 0; row < side; row++) {
     for (int column = 0; column < side; column++) {
       final int i = row * side + column;
-      final Offset p = grid.positionOf(column, row);
-      positions[i * 2] = p.dx * s;
-      positions[i * 2 + 1] = p.dy * s;
+      final Offset p = place(grid.positionOf(column, row));
+      positions[i * 2] = p.dx;
+      positions[i * 2 + 1] = p.dy;
       colors[i] = _colorOf(spec, grid.heights[i], grid.shades[i], grid.forest[i]).toARGB32();
     }
   }
@@ -323,9 +397,9 @@ void _paintGround(Canvas canvas, Size size, TerrainSpec spec, {int n = 128}) {
 
   final Path thin = Path();
   final Path heavy = Path();
-  for (final ContourLine line in terrain.contours()) {
+  for (final ContourLine line in terrain.contours(interval: interval, n: n, region: region)) {
     if (spec.waterLevel > 0 && line.level <= spec.waterLevel) continue;
-    (line.isIndex ? heavy : thin).addPolygon(<Offset>[for (final Offset p in line.points) p * s], false);
+    (line.isIndex ? heavy : thin).addPolygon(<Offset>[for (final Offset p in line.points) place(p)], false);
   }
   final bool alpine = spec.look == TerrainLook.alpine;
   final Color ink = alpine ? const Color(0xFF4A5560) : const Color(0xFF6B4A2B);
@@ -345,8 +419,8 @@ void _paintGround(Canvas canvas, Size size, TerrainSpec spec, {int n = 128}) {
   );
   void outline(double level, Color color, double width) {
     final Path path = Path();
-    for (final ContourLine line in terrain.isoline(level)) {
-      path.addPolygon(<Offset>[for (final Offset p in line.points) p * s], false);
+    for (final ContourLine line in terrain.isoline(level, n: n, region: region)) {
+      path.addPolygon(<Offset>[for (final Offset p in line.points) place(p)], false);
     }
     canvas.drawPath(
       path,

@@ -76,20 +76,35 @@ extension _Ghats on _SceneBuilder {
     final path = Path();
     if (tiny) return path;
     final top = highest(ys, -pad, w + pad);
-    final count = ((baseY - top) / gap).floor();
+    // A very tall box would otherwise lay a thousand rows; past a few dozen
+    // they read as texture anyway.
+    final count = math.min(160, ((baseY - top) / gap).floor());
     if (count < 3) return path;
+    // Rows are empty off the hill, so only the stretch it stands on (and a
+    // sample either side, where its runs taper) is worth walking.
+    var first = n;
+    var last = -1;
+    for (var k = 0; k < n; k++) {
+      if (baseY - ys[k] > 0.05) {
+        if (first == n) first = k;
+        last = k;
+      }
+    }
+    if (last < 0) return path;
+    final from = math.max(0, first - 1);
+    final to = math.min(n - 1, last + 1);
     final upper = Float32List(n);
     final lower = Float32List(n);
     for (var r = 1; r < count; r++) {
       final t0 = math.pow(r / count, 1.15).toDouble();
       final t1 = math.pow((r + 1) / count, 1.15).toDouble();
-      for (var k = 0; k < n; k++) {
+      for (var k = from; k <= to; k++) {
         final y0 = ys[k];
         final depth = math.max(0.0, baseY - y0);
         upper[k] = y0 + depth * t0;
         lower[k] = upper[k] + depth * (t1 - t0) * share;
       }
-      path.addPath(between(upper, lower), Offset.zero);
+      path.addPath(between(upper, lower, from: from, to: to), Offset.zero);
     }
     return path;
   }
@@ -145,7 +160,7 @@ extension _Ghats on _SceneBuilder {
     if (tiny) return path;
     final top = highest(ys, -pad, w + pad);
     final dx = (w + 2 * pad) / (n - 1);
-    final step = math.max(1, (radius * 1.1 / dx).round());
+    final step = math.max(1, (radius * 0.7 / dx).round());
     var j = 0;
     for (var k = 0; k < n; k += step, j++) {
       final y = ys[k];
@@ -154,8 +169,10 @@ extension _Ghats on _SceneBuilder {
       final low = (y - top) / math.max(1.0, baseY - top);
       final keep = _step(0.2, 0.6, low) * _step(0.3, 0.5, noise(stream + 2, xs[k] / (radius * 7)));
       if (rnd(stream + 3, j) > keep) continue;
-      final r = radius * pick(stream, 0.6, 1.3, j);
-      path.addOval(Rect.fromCircle(center: Offset(xs[k] + pick(stream + 1, -0.4, 0.4, j) * radius, y - r * 0.1), radius: r));
+      // Crowns of uneven size at uneven heights, so a fold holds a clump
+      // of shade trees rather than a row of beads.
+      final r = radius * pick(stream, 0.6, 1.4, j);
+      path.addOval(Rect.fromCircle(center: Offset(xs[k] + pick(stream + 1, -0.4, 0.4, j) * radius, y - r * (0.1 + 0.5 * rnd(stream + 4, j))), radius: r));
     }
     return path;
   }

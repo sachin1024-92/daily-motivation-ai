@@ -160,34 +160,29 @@ extension _Features on _SceneBuilder {
   }
 
   /// A path that zigzags up a steep slope to the crest at pixel [toX]; the
-  /// first leg runs towards [side] (-1 left, 1 right).
+  /// first leg starts out on [side] (-1 left, 1 right).
   List<(double, double, double)> switchback(Float32List ys, double toX, {required int legs, required double side}) {
-    final reach = w * 0.15;
-    final turns = <(double, double)>[(toX - side * reach * 0.5, 0)];
-    for (var i = 1; i < legs; i++) {
-      final up = 1 - math.pow(1 - i / legs, 1.45).toDouble();
-      final dir = i.isOdd ? side : -side;
-      // Higher legs are further away, so they look shorter.
-      turns.add((toX + dir * reach * (1 - up * 0.72), up));
-    }
-    turns.add((toX, 1));
+    final reach = w * 0.14;
+    // A zigzag with its corners rounded off: legs that run nearly straight,
+    // joined by tight hairpins rather than sharp points.
+    const bend = 0.8;
+    final norm = math.asin(bend);
+    final steps = 14 * legs;
     final out = <(double, double, double)>[];
-    for (var leg = 0; leg < turns.length - 1; leg++) {
-      final (x0, u0) = turns[leg];
-      final (x1, u1) = turns[leg + 1];
-      const steps = 9;
-      for (var j = leg == 0 ? 0 : 1; j <= steps; j++) {
-        final t = j / steps;
-        final x = _lerp(x0, x1, t);
-        final up = _lerp(u0, u1, t);
-        out.add((x, _onSlope(ys, x, up), _lerp(6.2, 0.7, math.pow(up, 0.6).toDouble()) * fs));
-      }
+    for (var i = 0; i <= steps; i++) {
+      final t = i / steps;
+      // Legs higher up are further away, so each climbs less of the picture
+      // and reaches less far sideways.
+      final up = 1 - math.pow(1 - t, 1.45).toDouble();
+      final zig = math.asin(bend * math.cos(math.pi * legs * t)) / norm;
+      final x = toX + side * reach * (1 - 0.7 * up) * (1 - t * t * t) * zig;
+      out.add((x, _onSlope(ys, x, up), _lerp(6.2, 0.7, math.pow(up, 0.6).toDouble()) * fs));
     }
     return out;
   }
 
-  /// A path that enters from the side edge ([side] -1 left, 1 right) part
-  /// way up the slope and runs along under the crest to pixel [toX].
+  /// A path that enters from the side edge ([side] -1 left, 1 right) low on
+  /// the slope and climbs along under the crest to pixel [toX].
   List<(double, double, double)> traverse(Float32List ys, double toX, {required double side}) {
     final x0 = side < 0 ? -pad - 2 : w + pad + 2;
     const steps = 24;
@@ -195,23 +190,35 @@ extension _Features on _SceneBuilder {
     for (var i = 0; i <= steps; i++) {
       final t = i / steps;
       final x = _lerp(x0, toX, t);
-      final up = _lerp(0.5, 1, math.pow(t, 1.4).toDouble());
-      out.add((x, _onSlope(ys, x, up), _lerp(4.8, 0.7, math.pow(t, 0.8).toDouble()) * fs));
+      // It wanders: up over a fold, down into the next, then the last pull
+      // to the crest.
+      final up = _lerp(0.28, 1, math.pow(t, 1.5).toDouble()) + 0.1 * math.sin(math.pi * 1.7 * t) * (1 - t);
+      out.add((x, _onSlope(ys, x, up), _lerp(5.2, 0.7, math.pow(t, 0.8).toDouble()) * fs));
     }
     return out;
   }
 
-  /// The hiker and the cyclist on the nearest ridge.
+  /// Where the hiker stands: on the figure spot, or a step back from it
+  /// when the cyclist shares the ridge.
+  double get _hikerX => sites.figureX - (has(ScenicFeature.cyclist) ? w * 0.07 : 0);
+
+  /// Where the cyclist rides: on the figure spot, or a little ahead of the
+  /// hiker.
+  double get _cyclistX => sites.figureX + (has(ScenicFeature.hiker) ? w * 0.1 : 0);
+
+  /// The hiker and the cyclist on the nearest ridge, on a sheet of their own
+  /// so that they stand in front of everything else on it, prayer flags
+  /// included.
   void figures() {
     final ys = sites.nearCrest;
-    final layer = sites.nearSheet;
-    if (ys == null || layer == null) return;
+    if (ys == null) return;
     final hiker = has(ScenicFeature.hiker);
     final cyclist = has(ScenicFeature.cyclist);
     if (!hiker && !cyclist) return;
+    final layer = sheet(1);
     final ink = flat(pal.ink);
     if (hiker) {
-      final x = sites.figureX - (cyclist ? w * 0.07 : 0);
+      final x = _hikerX;
       final size = 23 * fs;
       final y = math.max(crest(ys, x - size * 0.14), crest(ys, x + size * 0.12)) + size * 0.015;
       final path = Path();
@@ -219,11 +226,12 @@ extension _Features on _SceneBuilder {
       layer.add(path, ink);
     }
     if (cyclist) {
-      final x = sites.figureX + (hiker ? w * 0.1 : 0);
+      final x = _cyclistX;
       final size = 23 * fs;
       final y0 = crest(ys, x - size * 0.33);
       final y1 = crest(ys, x + size * 0.35);
-      final angle = math.atan2(y1 - y0, size * 0.68);
+      // Past a gentle grade a tilted rider reads as a fall, not a climb.
+      final angle = math.atan2(y1 - y0, size * 0.68).clamp(-0.2, 0.2);
       final path = Path();
       final rings = Path()..fillType = PathFillType.evenOdd;
       // Origin under the bike's middle, on the line through both wheel feet.
@@ -412,7 +420,8 @@ extension _Features on _SceneBuilder {
   /// A shikhara spire with its hall and a pennant, standing on a crest.
   void temple(_Still layer, Float32List ys, double x, double d, {double scale = 1}) {
     if (!has(ScenicFeature.temple)) return;
-    final k = 30 * fs * scale;
+    // A temple on a far hill is smaller than one on the ridge in front.
+    final k = 30 * fs * scale * (0.45 + 0.55 * _clamp01(d));
     final y = math.max(crest(ys, x - k * 0.5), crest(ys, x + k * 0.3)) + k * 0.03;
     final lit = pal.accent(const Color(0xFFE6D6B8), d, lit: 0.7);
     final dark = pal.accent(const Color(0xFFB7A283), d, lit: 0.25);
@@ -580,25 +589,39 @@ extension _Features on _SceneBuilder {
     bool sink = true,
   }) {
     if (!has(ScenicFeature.lake)) return null;
+    final depth = _tarnDepth(width);
     var best = (from + to) / 2;
     var room = -double.infinity;
-    for (var i = 0; i <= 24; i++) {
-      final x = _lerp(from, to, i / 24);
-      final y = crest(front, x);
-      final r = math.min(crest(fore, x) - y, y - crest(back, x));
-      if (r > room) {
-        room = r;
-        best = x;
+    void search(double a, double b) {
+      for (var i = 0; i <= 24; i++) {
+        final x = _lerp(a, b, i / 24);
+        final y = crest(front, x);
+        final r = math.min(crest(fore, x) - y, y - crest(back, x));
+        if (r > room) {
+          room = r;
+          best = x;
+        }
       }
     }
+
+    search(from, to);
+    // In a thumbnail the foreground can cover the whole hollow and leave a
+    // sliver of water that no one would call a lake; then any clear stretch
+    // of the ridge inside the frame will do.
+    final edge = width * 0.5 + w * 0.02;
+    if (room < depth * 1.5 && edge < w - edge) search(edge, w - edge);
     final dip = sink ? math.min(landH * 0.06, math.max(0.0, room * 0.5)) : 0.0;
     for (var k = 0; k < n && dip > 0; k++) {
       final t = (xs[k] - best) / (width * 0.75);
       if (t.abs() < 1) front[k] += dip * math.pow(1 - t * t, 2);
     }
-    tarn(d, best, crest(front, best) - math.max(width * 0.11, 3) * 0.55, width);
+    tarn(d, best, crest(front, best) - depth * 0.55, width);
     return best;
   }
+
+  /// Depth of a tarn [width] wide. A thumbnail gets a rounder one, since a
+  /// lens of water a few pixels thin reads as a line and not as a lake.
+  double _tarnDepth(double width) => math.max(width * (small ? 0.22 : 0.14), 3.0);
 
   /// A small sheet of still water at [y], [width] wide around pixel [x]. The
   /// next ridge is expected to overlap its near shore.
@@ -606,7 +629,7 @@ extension _Features on _SceneBuilder {
     if (!has(ScenicFeature.lake)) return;
     final layer = sheet(d);
     final half = width / 2;
-    final depth = math.max(width * 0.11, 3.0);
+    final depth = _tarnDepth(width);
     final path = Path()
       ..moveTo(x - half, y)
       ..quadraticBezierTo(x - half * 0.4, y - depth * 0.28, x, y - depth * 0.22)
@@ -618,8 +641,8 @@ extension _Features on _SceneBuilder {
     // blue near the viewer, so that it reads as water even under a pale
     // horizon.
     final water = pal.accent(const Color(0xFF3F7F95), d, lit: 0.3);
-    final far = _mix(pal.skyAt(0.8), water, 0.22);
-    final near = _mix(pal.skyAt(0.15), water, 0.62);
+    final far = _mix(pal.skyAt(0.7), water, 0.4);
+    final near = _mix(pal.skyAt(0.15), water, 0.78);
     layer.add(path, fade(y - depth * 0.3, y + depth, far, near));
     if (!tiny) {
       // A bright edge where the far shore meets the water.
@@ -752,8 +775,15 @@ extension _Features on _SceneBuilder {
     sites
       ..figureX = w * figureSpot
       ..campX = w * campSpot;
-    final walker = has(ScenicFeature.hiker) || has(ScenicFeature.cyclist);
-    if (walker) ledge(ys, sites.figureX, 13 * fs);
+    // Each figure gets level footing of its own; side by side they stand
+    // too far apart to share one.
+    final footing = <(double, double)>[
+      if (has(ScenicFeature.hiker)) (_hikerX, 13 * fs),
+      if (has(ScenicFeature.cyclist)) (_cyclistX, 15 * fs),
+    ];
+    for (final (x, half) in footing) {
+      ledge(ys, x, half);
+    }
     if (has(ScenicFeature.tents)) ledge(ys, sites.campX, 20 * fs);
     final stupaX = w * stupaSpot;
     if (has(ScenicFeature.stupa)) ledge(ys, stupaX, 10 * fs);
@@ -764,7 +794,8 @@ extension _Features on _SceneBuilder {
     final paint = fade(top, top + (h - top) * 0.6, c, ground ?? pal.ground);
     layer.add(under(ys), paint);
     if (grassy && !small) {
-      layer.add(grass(ys, height: 3.2 * s, stream: 570, density: clearings(<(double, double)>[(sites.figureX, 14 * fs)])), paint);
+      final bare = footing.isEmpty ? <(double, double)>[(sites.figureX, 14 * fs)] : <(double, double)>[for (final (x, half) in footing) (x, half + fs)];
+      layer.add(grass(ys, height: 3.2 * s, stream: 570, density: clearings(bare)), paint);
     }
     sites
       ..nearCrest = ys
@@ -777,12 +808,12 @@ extension _Features on _SceneBuilder {
     palms(layer, ys);
     stupa(layer, ys, stupaX, 1);
     tents();
-    figures();
     if (has(ScenicFeature.prayerFlags)) {
       final withStupa = has(ScenicFeature.stupa);
       final rise = withStupa ? 17 * fs * 1.42 : 27 * fs;
       prayerFlags(fromX: stupaX, fromY: crest(ys, stupaX) - rise, pole: !withStupa);
     }
+    figures();
     return layer;
   }
 
@@ -813,7 +844,7 @@ extension _Features on _SceneBuilder {
 
   /// Crest of the foreground. The seed picks one of four shapes: a knoll in
   /// the left third that falls away to the right, a saddle between two
-  /// humps, a broad rise, or a level shelf that drops away at one end. The
+  /// humps, a broad rise, or a long spur that falls away at one end. The
   /// biome sets how high it stands ([top]) and how low it falls ([low]).
   Float32List knoll(int stream, {double top = 0.68, double low = 1.06, double shoulder = 0.34}) {
     final ys = Float32List(n);
@@ -847,8 +878,8 @@ extension _Features on _SceneBuilder {
         _Front.knoll => 1 - math.pow(_step(knee, 1.04, v), fall).toDouble() - 0.16 * _step(0.16, -0.12, v),
         _Front.saddle => 0.5 + 0.5 * math.max(0.8 * hill(v, 0.22 + a, 0.32), hill(v, 0.76 + b, 0.36)),
         _Front.rise => 0.86 * (0.22 + 0.78 * hill(v, 0.5 + b * 2, 0.8)),
-        // Level, rising a touch towards the edge, then a short steep drop.
-        _Front.shelf => 0.8 * (0.94 + 0.06 * _step(0, 0.72 + b, v)) * (1 - 0.82 * _step(0.72 + b, 0.9 + b, v)),
+        // A long spur that climbs gently to a rounded brow, then falls away.
+        _Front.shelf => (0.6 + 0.2 * _smooth(_clamp01(v / (0.7 + b)))) * (1 - 0.8 * math.pow(_step(0.66 + b, 1.02 + b, v), 0.85).toDouble()),
       };
       f += 0.05 * (fbm(stream, wx[k] * 3.1, octaves: 2) - 0.5);
       ys[k] = y1 - (y1 - y0) * f;

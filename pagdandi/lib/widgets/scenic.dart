@@ -67,6 +67,9 @@ class ScenicArt extends StatefulWidget {
   State<ScenicArt> createState() => _ScenicArtState();
 }
 
+/// Size taken along a side that the parent leaves unbounded: a card's.
+const Size _fallbackSize = Size(372, 210);
+
 class _ScenicArtState extends State<ScenicArt> with SingleTickerProviderStateMixin {
   AnimationController? _loop;
 
@@ -102,11 +105,17 @@ class _ScenicArtState extends State<ScenicArt> with SingleTickerProviderStateMix
   @override
   Widget build(BuildContext context) {
     final Widget art = RepaintBoundary(
-      child: CustomPaint(
-        painter: ScenicPainter(widget.spec, parallax: widget.parallax, animation: _loop),
-        isComplex: true,
-        willChange: _loop?.isAnimating ?? false,
-        size: Size.infinite,
+      // In a list or a row, where one side is unbounded, the picture takes a
+      // card's length along that side instead of failing layout.
+      child: LimitedBox(
+        maxWidth: _fallbackSize.width,
+        maxHeight: _fallbackSize.height,
+        child: CustomPaint(
+          painter: ScenicPainter(widget.spec, parallax: widget.parallax, animation: _loop),
+          isComplex: true,
+          willChange: _loop?.isAnimating ?? false,
+          size: Size.infinite,
+        ),
       ),
     );
     final label = widget.semanticLabel;

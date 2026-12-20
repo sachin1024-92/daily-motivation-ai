@@ -12,6 +12,7 @@ extension _Decor on _SceneBuilder {
     double lift = 0.25,
     double squash = 1,
     double Function(double px)? density,
+    double under = 0,
   }) {
     final path = Path();
     var x = -pad + rnd(stream) * radius;
@@ -25,6 +26,19 @@ extension _Decor on _SceneBuilder {
       }
       x += r * squash * (0.75 + 0.6 * rnd(stream + 4, i));
       i++;
+    }
+    if (under > 0) {
+      // The wood carries on down the slope below its crown line, so a patch
+      // of trees reads as a wood and not as a string of beads along the
+      // crest. Its lower edge is ragged.
+      final upper = Float32List(n);
+      final lower = Float32List(n);
+      for (var k = 0; k < n; k++) {
+        final keep = density == null ? 1.0 : density(xs[k]);
+        upper[k] = ys[k] + 0.4;
+        lower[k] = upper[k] + under * _step(0.35, 0.8, keep) * (0.55 + 0.45 * noise(stream + 5, xs[k] / (radius * 2.2)));
+      }
+      path.addPath(between(upper, lower), Offset.zero);
     }
     return path;
   }

@@ -165,6 +165,28 @@ class _SceneBuilder {
     return ys;
   }
 
+  /// A crest with its sharp points worn round: two passes of a moving
+  /// average [radius] pixels wide.
+  Float32List soften(Float32List ys, double radius) {
+    final dx = (w + 2 * pad) / (n - 1);
+    final r = (radius / dx).round();
+    if (r < 1) return ys;
+    var src = ys;
+    for (var pass = 0; pass < 2; pass++) {
+      final out = Float32List(n);
+      var sum = 0.0;
+      for (var k = -r; k <= r; k++) {
+        sum += src[k.clamp(0, n - 1)];
+      }
+      for (var k = 0; k < n; k++) {
+        out[k] = sum / (2 * r + 1);
+        sum += src[(k + r + 1).clamp(0, n - 1)] - src[(k - r).clamp(0, n - 1)];
+      }
+      src = out;
+    }
+    return src;
+  }
+
   /// Appends columns [from]..[to] of a crest to [path], dropping points that
   /// lie on a straight run so that repaints stay cheap.
   void _trace(Path path, Float32List ys, int from, int to, {bool move = false}) {
@@ -452,118 +474,182 @@ class _SceneBuilder {
 
   void _buildClouds() {
     final time = spec.time;
-    // Two to four clouds, fewer in small and tall formats; seeds choose how
-    // many, where they sit and what kind they are.
-    final base = tiny ? 1 : (tall ? 2 : 3);
-    final roll = rnd(30);
-    final count = tiny ? 1 : math.max(1, base + (roll < 0.3 ? -1 : (roll > 0.8 ? 1 : 0)));
     final alpha = switch (time) {
-      ScenicTime.dawn => 0.62,
-      ScenicTime.day => 0.8,
-      ScenicTime.golden => 0.55,
-      ScenicTime.dusk => 0.5,
-      ScenicTime.night => 0.3,
+      ScenicTime.dawn => 0.66,
+      ScenicTime.day => 0.86,
+      ScenicTime.golden => 0.62,
+      ScenicTime.dusk => 0.52,
+      ScenicTime.night => 0.24,
     };
-    // In tall formats clouds keep to the lower edge of the calm sky.
-    final top = tall ? landTop * 0.58 : h * 0.1;
-    final bottom = tall ? landTop * 0.97 : math.max(h * 0.2, math.min(horizonY - h * 0.06, h * 0.46));
+    // Cloud size follows the box but not the width of a long banner.
+    final base = math.min(w, h * 1.9);
+    // A seed picks one kind of sky, so that a picture never mixes styles:
+    // calm streaks, or a fair-weather heap or two beside a streak.
+    final fair = !tiny && time != ScenicTime.night && rnd(36) < 0.45;
+    final roll = rnd(30);
+    final extra = ((w / base) - 1.2).floor().clamp(0, 3);
+    final count = tiny ? 1 : (tall ? 1 : 2) + (roll < 0.4 ? 0 : 1) + extra;
+    // Clouds sit wholly in open sky: a cloud that touches a summit reads as
+    // smoke. Buildings on the crests stand above the reported skyline.
+    final built = has(ScenicFeature.fort) ||
+        has(ScenicFeature.temple) ||
+        has(ScenicFeature.stupa) ||
+        has(ScenicFeature.prayerFlags);
+    final margin = landH * 0.05 + (built ? 12 * fs : 0) + 2;
+    // Tall backdrops carry type over the top of the sky, so their clouds keep
+    // to the band just above the land.
+    final zoneTop = tall ? landTop * 0.72 : h * 0.05;
+    final zoneBottom = tall ? landTop : h;
     final turn = rnd(37);
     final order = rnd(38) < 0.5;
+    final placed = <Rect>[];
+    final glow = sunR * (time == ScenicTime.day ? 1.6 : 2.1);
     for (var i = 0; i < count; i++) {
-      final length = w * pick(31, 0.22, 0.4, i) * (tiny ? 1.4 : 1);
-      final thick = math.max(length * pick(32, 0.04, 0.055, i), 1.4);
-      // Spread across the width, the whole pattern turned by the seed.
-      final slot = ((i + 0.5 + pick(33, -0.2, 0.2, i)) / count + turn) % 1.0;
-      var cx = w * (slot * 1.1 - 0.05);
-      final row = order ? i : count - 1 - i;
-      var cy = _lerp(top, bottom, (row + 0.2 + 0.6 * rnd(34, i)) / count);
-      // Keep the still picture's sun or moon clear of cloud.
-      if ((cx - sunX).abs() < length * 0.5 + sunR * 1.6 && (cy - sunY).abs() < sunR * 1.8 + thick * 3) {
-        cx = sunX + sunR * 2 + length * 0.5;
+      final heap = fair && (count == 1 || i < count - 1);
+      final share = tall ? pick(31, 0.2, 0.3, i) : (heap ? pick(31, 0.2, 0.3, i) : pick(31, 0.26, 0.44, i));
+      final length = base * share * (tiny ? 1.4 : 1);
+      final shape = heap
+          ? _heapCloud(length, length * pick(32, 0.19, 0.25, i), 35 + i)
+          : _bandCloud(length, math.max(length * pick(32, 0.05, 0.075, i), 1.6), 35 + i,
+              twin: !small && rnd(39, i) < 0.55);
+      final b = shape.$1.getBounds();
+      final row = (order ? i : count - 1 - i) / count;
+      final f = heap ? 0.45 + 0.4 * rnd(34, i) : _clamp01(row + (0.2 + 0.6 * rnd(34, i)) / count);
+      Offset? at;
+      for (var k = 0; k < 9 && at == null; k++) {
+        final x0 = w * 0.03 - b.left;
+        final x1 = w * 0.97 - b.right;
+        if (x1 < x0) break;
+        final t = (turn + (i + 0.5) / count + k * 0.382 + pick(33, -0.06, 0.06, i)) % 1.0;
+        final cx = _lerp(x0, x1, t);
+        final roof = highest(skyline, cx + b.left - 2, cx + b.right + 2);
+        final lo = zoneTop - b.top;
+        final hi = math.min(zoneBottom, roof - margin) - b.bottom;
+        if (hi < lo) continue;
+        final cy = _lerp(lo, hi, f);
+        final r = b.shift(Offset(cx, cy));
+        final dx = math.max(0.0, math.max(r.left - sunX, sunX - r.right));
+        final dy = math.max(0.0, math.max(r.top - sunY, sunY - r.bottom));
+        if (dx * dx + dy * dy < glow * glow) continue;
+        final gap = Rect.fromLTRB(r.left - length * 0.08, r.top - b.height * 0.8, r.right + length * 0.08, r.bottom + b.height * 0.8);
+        if (placed.any(gap.overlaps)) continue;
+        placed.add(r);
+        at = Offset(cx, cy);
       }
-      final kind = rnd(36, i);
-      var path = kind < 0.4
-          ? _streakCloud(cx, cy, length, thick, 35 + i)
-          : (kind < 0.78 ? _puffCloud(cx, cy, length * 0.62, 35 + i) : _wispCloud(cx, cy, length * 1.2, thick, 35 + i));
-      // A tall heap must not be cut off by the top edge.
-      final room = path.getBounds().top - h * 0.03;
-      if (room < 0) {
-        path = path.shift(Offset(0, -room));
-        cy -= room;
-      }
-      final reach = kind < 0.4 ? thick * 1.6 : (kind < 0.78 ? length * 0.16 : thick);
+      if (at == null) continue;
+      final top = at.dy + b.top;
+      final bottom = at.dy + b.bottom;
       final layer = _Drift(
-        0.05 + 0.03 * i,
-        left: -pad - length * 1.2,
-        span: w + 2 * pad + length * 2.4,
-        home: cx - length * 0.6,
+        0.05 + 0.02 * i,
+        left: -pad - b.width - 2,
+        span: w + 2 * pad + 2 * b.width + 4,
+        home: at.dx + b.left,
       )..add(
-          path,
-          fade(
-            cy - reach,
-            cy + thick * 1.2,
-            _alpha(pal.cloud, alpha),
-            _alpha(pal.cloud, alpha * 0.6),
-          ),
+          shape.$1.shift(at),
+          fade(top, bottom, _alpha(pal.cloud, alpha), _alpha(pal.cloud, alpha * 0.74)),
         );
+      final shade = shape.$2;
+      if (shade != null) {
+        // The underside of a heap is a shade darker, which gives it volume.
+        final under = _tone(_mix(pal.cloud, pal.horizon, 0.4), dl: -0.035);
+        layer.add(shade.shift(at), flat(_alpha(under, alpha * 0.9)));
+      }
       _sky.add(layer);
     }
   }
 
-  /// A cloud made of a few stacked rounded bars, the calm poster kind.
-  Path _streakCloud(double cx, double cy, double length, double thick, int stream) {
+  /// A closed outline through [top] (left to right) and back along
+  /// [bottom], smoothed by curving through the midpoints.
+  static Path _outline(List<Offset> top, List<Offset> bottom) {
+    final pts = <Offset>[...top, ...bottom.reversed];
     final path = Path();
-    void bar(double x0, double x1, double y) {
-      path.addRRect(
-        RRect.fromLTRBR(x0, y - thick / 2, x1, y + thick / 2, Radius.circular(thick / 2)),
-      );
-    }
-
-    final left = cx - length / 2;
-    bar(left, left + length, cy);
-    final a = pick(stream, 0.18, 0.36);
-    bar(left + length * a, left + length * (a + pick(stream, 0.4, 0.56, 1)), cy - thick * 0.82);
-    final b = pick(stream, 0.02, 0.2, 2);
-    bar(left + length * b, left + length * (b + pick(stream, 0.36, 0.5, 3)), cy + thick * 0.82);
-    if (!small) {
-      final c = pick(stream, 0.42, 0.56, 4);
-      bar(left + length * c, left + length * (c + pick(stream, 0.22, 0.34, 5)), cy - thick * 1.64);
-    }
-    return path;
-  }
-
-  /// A fair-weather heap of round puffs on a flat base, [length] wide,
-  /// tallest a little off its middle.
-  Path _puffCloud(double cx, double cy, double length, int stream) {
-    final puffs = Path();
-    final count = small ? 3 : 4 + (rnd(stream + 40) * 3).floor();
-    final r0 = length / (count * 1.5);
-    final peak = pick(stream + 41, 0.35, 0.65);
+    final count = pts.length;
+    final first = Offset.lerp(pts[count - 1], pts[0], 0.5)!;
+    path.moveTo(first.dx, first.dy);
     for (var i = 0; i < count; i++) {
-      final t = (i + 0.5) / count;
-      final x = cx - length / 2 + t * length;
-      final r = r0 * (0.8 + 0.9 * math.max(0.0, 1 - ((t - peak) / 0.55).abs())) * pick(stream + 42, 0.85, 1.15, i);
-      puffs.addOval(Rect.fromCircle(center: Offset(x, cy - r * 0.5), radius: r));
+      final p = pts[i];
+      final next = Offset.lerp(p, pts[(i + 1) % count], 0.5)!;
+      path.quadraticBezierTo(p.dx, p.dy, next.dx, next.dy);
     }
-    puffs.addRRect(RRect.fromLTRBR(cx - length / 2 - r0 * 0.4, cy - r0 * 0.7, cx + length / 2 + r0 * 0.4, cy + r0 * 0.3, Radius.circular(r0 * 0.5)));
-    final above = Path()..addRect(Rect.fromLTRB(cx - length, cy - length, cx + length, cy + r0 * 0.3));
-    return Path.combine(PathOperation.intersect, puffs, above);
+    return path..close();
   }
 
-  /// A long, thin wisp drawn out by the wind: two tapering streaks.
-  Path _wispCloud(double cx, double cy, double length, double thick, int stream) {
-    final path = Path();
-    void streak(double x, double y, double len, double th) {
-      _poly(path, <double>[
-        x - len / 2, y, //
-        x - len * 0.2, y - th * 0.55, x + len * 0.25, y - th * 0.5, x + len / 2, y + th * 0.1,
-        x + len * 0.2, y + th * 0.5, x - len * 0.25, y + th * 0.45,
-      ]);
+  /// A long, calm streak tapering to fine ends, [length] wide and about
+  /// [thick] high, centred on the origin, with a few soft swells along its
+  /// back. With [twin] a shorter streak trails below it.
+  (Path, Path?) _bandCloud(double length, double thick, int stream, {bool twin = false}) {
+    Path lens(double cx, double cy, double len, double th, int salt) {
+      const steps = 18;
+      final swells = <(double, double, double)>[
+        for (var j = 0; j < 3; j++)
+          (pick(stream, 0.18, 0.82, salt + j), pick(stream + 50, 0.12, 0.24, salt + j), pick(stream + 51, 0.4, 1, salt + j)),
+      ];
+      final lift = pick(stream + 52, -0.12, 0.12, salt);
+      final top = <Offset>[];
+      final bottom = <Offset>[];
+      for (var k = 0; k <= steps; k++) {
+        final t = k / steps;
+        final taper = math.pow(math.sin(math.pi * t), 0.85).toDouble();
+        var swell = 0.0;
+        for (final (c, r, a) in swells) {
+          final u = (t - c) / r;
+          swell = math.max(swell, a * math.exp(-u * u));
+        }
+        final x = cx - len / 2 + len * t;
+        // The ends sit at slightly different heights so the streak leans.
+        final y = cy + lift * th * (t - 0.5) * 2;
+        top.add(Offset(x, y - th * 0.68 * taper * (0.62 + 0.38 * swell)));
+        if (k > 0 && k < steps) {
+          bottom.add(Offset(x, y + th * 0.32 * math.pow(math.sin(math.pi * t), 1.3).toDouble()));
+        }
+      }
+      return _outline(top, bottom);
     }
 
-    streak(cx, cy, length, thick * 0.9);
-    streak(cx + length * pick(stream + 43, -0.25, 0.25), cy + thick * 1.1, length * pick(stream + 44, 0.45, 0.7), thick * 0.6);
-    return path;
+    final path = lens(0, 0, length, thick, 0);
+    if (twin) {
+      final shift = pick(stream + 53, -0.28, 0.28);
+      path.addPath(lens(length * shift, thick * 1.25, length * pick(stream + 54, 0.42, 0.6), thick * 0.62, 7), Offset.zero);
+    }
+    return (path, null);
+  }
+
+  /// A low fair-weather heap [length] wide and [height] high, centred on the
+  /// origin: broad lobes rather than round puffs, on a softly rounded base.
+  /// The second path is the shaded underside.
+  (Path, Path?) _heapCloud(double length, double height, int stream) {
+    final lobes = small ? 3 : 3 + (rnd(stream + 40) * 2.99).floor();
+    final peak = pick(stream + 41, 0.32, 0.68);
+    final domes = <(double, double, double)>[];
+    for (var j = 0; j < lobes; j++) {
+      final c = _lerp(0.15, 0.85, (j + pick(stream + 42, 0.25, 0.75, j)) / lobes);
+      final near = 1 - math.min(1.0, (c - peak).abs() / 0.5);
+      domes.add((c, pick(stream + 43, 0.13, 0.2, j) * (0.8 + 0.4 * near), height * (0.45 + 0.55 * near) * pick(stream + 44, 0.85, 1, j)));
+    }
+    const steps = 36;
+    final top = <Offset>[];
+    final bottom = <Offset>[];
+    final lineTop = <Offset>[];
+    for (var k = 0; k <= steps; k++) {
+      final t = k / steps;
+      final x = -length / 2 + length * t;
+      final end = math.sin(math.pi * t);
+      // A low skirt carries the lobes out to rounded ends.
+      var y = height * 0.32 * math.pow(end, 0.35).toDouble();
+      for (final (c, r, a) in domes) {
+        final u = (t - c) / r;
+        if (u.abs() < 1) y = math.max(y, a * math.sqrt(1 - u * u));
+      }
+      final base = height * 0.08 * math.pow(end, 0.5).toDouble();
+      top.add(Offset(x, -y));
+      if (k > 0 && k < steps) {
+        bottom.add(Offset(x, base));
+        lineTop.add(Offset(x, base - math.min(y + base, height * 0.3) * math.pow(end, 0.4).toDouble()));
+      }
+    }
+    final body = _outline(top, bottom);
+    final shade = _outline(lineTop, bottom);
+    return (body, shade);
   }
 
   /// Low mist lying in front of a ridge whose foot is at about [y1].

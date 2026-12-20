@@ -77,10 +77,12 @@ extension _Alpine on _SceneBuilder {
       final j = fbm(stream + 20, x * rough, octaves: octaves, angular: true) - 0.5;
       // Between the summits the range sags into rolling saddles; a hard
       // floor would rule them flat.
-      final base = floor + 0.1 * noise(stream + 21, x * 4.3) + 0.12 * (fbm(stream + 22, x * 1.9, octaves: 2) - 0.5) + 0.05 * j;
+      // The saddles rise and fall between the summits, so that a range never
+      // stands on a level plateau.
+      final base = floor + 0.13 * noise(stream + 21, x * 3.4) + 0.2 * (fbm(stream + 22, x * 1.7, octaves: 2) - 0.5) + 0.05 * j;
       final v = hgt + jag * 2 * j * (0.3 + hgt);
       // A soft maximum rounds the foot of each peak into the saddle.
-      const k = 0.06;
+      const k = 0.04;
       final d = v - base;
       return (v + base + math.sqrt(d * d + k * k) - k) / 2 / norm;
     };

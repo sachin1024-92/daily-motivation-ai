@@ -52,18 +52,21 @@ extension _Desert on _SceneBuilder {
       // Beds of rock, folded into broad arches, crossing the range on a slant.
       final relief = baseY - topY;
       final gap = relief * pick(stream, 0.1, 0.14);
-      final count = ((relief + w * tilt.abs()) / gap).ceil() + 4;
+      // Over a very wide banner the slant would cross thousands of beds;
+      // past twenty reliefs of rise the beds simply lie flatter.
+      final slope = tilt.sign * math.min(tilt.abs(), relief * 20 / math.max(w, 1));
+      final count = ((relief + w * slope.abs()) / gap).ceil() + 4;
       final paths = <Path>[for (var i = 0; i < 3; i++) Path()];
       final upper = Float32List(n);
       final lower = Float32List(n);
       final phase = rnd(stream + 4) * _tau;
       for (var b = 0; b < count; b++) {
         if (rnd(stream + 1, b) < 0.3) continue;
-        final y0 = topY - w * tilt.abs() - relief * 0.2 + b * gap;
+        final y0 = topY - w * slope.abs() - relief * 0.2 + b * gap;
         final thick = gap * pick(stream + 2, 0.4, 0.85, b);
         for (var k = 0; k < n; k++) {
           final fold = relief * 0.16 * math.sin(wx[k] * 5.5 + phase) + gap * 0.25 * (noise(stream + 3, wx[k] * 9 + b) - 0.5);
-          final y = y0 + tilt * xs[k] + fold;
+          final y = y0 + slope * xs[k] + fold;
           upper[k] = math.max(ys[k], y);
           lower[k] = y + thick;
         }
@@ -124,13 +127,19 @@ extension _Desert on _SceneBuilder {
 
   /// A glacial river winding across the valley floor from ([farX], [farY])
   /// to the bottom edge. Its bends swing wider and its bed grows as it
-  /// comes closer; near the viewer it splits around bars of gravel.
-  void meanderRiver(_Still layer, double farX, double farY, double nearX, Color bed, Color water, int stream) {
+  /// comes closer; near the viewer it splits around bars of gravel. Returns
+  /// a function giving the centre of the water at [t] (0 far, 1 near).
+  Offset Function(double t) meanderRiver(_Still layer, double farX, double farY, double nearX, Color bed, Color water, int stream) {
     const steps = 64;
     final phase = rnd(stream) * _tau;
+    final drift = rnd(stream + 7) * _tau;
     final bends = pick(stream + 1, 1.6, 2.4);
     double yAt(double t) => _lerp(farY, h + 8 * s, math.pow(t, 1.8).toDouble());
-    double cxAt(double t) => _lerp(farX, nearX, _smooth(t)) + w * 0.16 * math.pow(t, 1.3) * math.sin(t * bends * _tau + phase);
+    // Bends of uneven length and reach, as a river cuts them, rather than a
+    // regular wave.
+    double cxAt(double t) =>
+        _lerp(farX, nearX, _smooth(t)) +
+        w * 0.16 * math.pow(t, 1.3) * (0.7 + 0.6 * noise(stream + 8, t * 3.2)) * math.sin(t * bends * _tau + phase + 0.9 * math.sin(t * 1.3 * _tau + drift));
     double halfAt(double t) => w * (0.003 + 0.05 * math.pow(t, 1.5));
     // Banks of gravel a little wider than the water.
     Path band(double grow, double Function(double) jitter) {
@@ -161,7 +170,8 @@ extension _Desert on _SceneBuilder {
     layer
       ..add(band(1.9, (double t) => 0.85 + 0.3 * noise(stream + 2, t * 7)), flat(bed))
       ..add(band(1.0, (double t) => 0.8 + 0.4 * noise(stream + 3, t * 11)), flat(water));
-    if (tiny) return;
+    Offset centre(double t) => Offset(cxAt(t), yAt(t));
+    if (tiny) return centre;
     // Bars of gravel in the wide near reaches.
     final bars = Path();
     for (var i = 0; i < 3; i++) {
@@ -172,6 +182,43 @@ extension _Desert on _SceneBuilder {
       bars.addOval(Rect.fromCenter(center: Offset(cx, y), width: hw * pick(stream + 6, 0.5, 0.9, i), height: math.max(1.2, hw * 0.12)));
     }
     layer.add(bars, flat(bed));
+    return centre;
+  }
+
+  /// A village's fields of barley beside the river at [at]: a patchwork of
+  /// green and ripening gold on the grey valley floor, the oasis that
+  /// tells a cold desert from a bare one. [size] is the width of the
+  /// patchwork.
+  void fields(_Still layer, Offset at, double size, int stream) {
+    const day = <Color>[Color(0xFF93A653), Color(0xFFB9B45C), Color(0xFFD5B865), Color(0xFF7E9A4E)];
+    final paths = <Path>[for (final _ in day) Path()];
+    final rows = 2 + (rnd(stream) * 2).floor();
+    final rowH = size * 0.075;
+    for (var r = 0; r < rows; r++) {
+      // Nearer rows are deeper and wider, and each is offset from the last.
+      final grow = 1 + 0.25 * r;
+      final y = at.dy - rowH * (rows - 1) * 0.5 + r * rowH * 1.05 * grow;
+      var x = at.dx - size * 0.5 * grow + pick(stream + 1, -0.1, 0.1, r) * size;
+      final end = at.dx + size * 0.5 * grow;
+      var i = 0;
+      while (x < end) {
+        final len = size * pick(stream + 2, 0.14, 0.3, r * 16 + i);
+        final x1 = math.min(end, x + len);
+        if (x1 - x > size * 0.06 && rnd(stream + 3, r * 16 + i) < 0.86) {
+          final slant = rowH * grow * pick(stream + 4, -0.5, 0.5, r * 16 + i);
+          final top = y;
+          final bottom = y + rowH * grow * 0.9;
+          _poly(paths[(rnd(stream + 5, r * 16 + i) * day.length).floor() % day.length], <double>[
+            x + slant, top, x1 + slant, top, x1, bottom, x, bottom,
+          ]);
+        }
+        x = x1 + size * 0.012;
+        i++;
+      }
+    }
+    for (var i = 0; i < day.length; i++) {
+      layer.add(paths[i], flat(pal.accent(day[i], 0.62, lit: 0.65)));
+    }
   }
 
   /// Narrow, upright poplars in a grove, the trees Ladakh plants along its
@@ -213,9 +260,10 @@ extension _Desert on _SceneBuilder {
       yf(0.0),
       yf(0.36),
     );
-    // The great bare massif right of centre.
+    // The great bare massif right of centre. Wind and frost wear these
+    // ranges round, so their tops are blunt where the snow peaks are sharp.
     final mx = 0.64 + pick(1239, -0.05, 0.05);
-    final mid = sample(
+    final mid = soften(sample(
       alpine(
         1240,
         massifs(1240, <(double, double)>[(mx, 1.0), (mx - 0.5, 0.7), (mx + 0.52, 0.78), (mx - 1.0, 0.74)], width: 0.34),
@@ -225,9 +273,9 @@ extension _Desert on _SceneBuilder {
       ),
       yf(0.12),
       yf(0.6),
-    );
+    ), unit * 0.03);
     // Low spurs at both sides, leaving the valley open in the middle.
-    final near = sample(
+    final near = soften(sample(
       alpine(
         1280,
         massifs(1280, const <(double, double)>[(0.06, 1.0), (1.04, 0.92), (-0.4, 0.9), (1.5, 0.9)], width: 0.3),
@@ -237,7 +285,7 @@ extension _Desert on _SceneBuilder {
       ),
       yf(0.36),
       yf(0.68),
-    );
+    ), unit * 0.035);
     placeSun(envelope(<Float32List>[giants, mid, near]));
 
     _snowRange(giants, 0.0, 1210, snowLine: yf(0.1), base: yf(0.36));
@@ -327,7 +375,15 @@ extension _Desert on _SceneBuilder {
         ..add(between(farShore, nearShore), fade(y0, shoreY, _mix(deep, pal.skyAt(1), 0.25), deep))
         ..add(between(shallows, nearShore), fade(shoreY - (shoreY - y0) * 0.3, shoreY, _alpha(shallow, 0), _alpha(shallow, 0.9)));
     } else {
-      meanderRiver(plain, toPx(0.5 + pick(1320, -0.08, 0.08)), floorY + 1, w * pick(1321, 0.35, 0.65), pal.accent(_bedDay, 0.65, lit: 0.7), riverC, 1322);
+      final river = meanderRiver(plain, toPx(0.5 + pick(1320, -0.08, 0.08)), floorY + 1, w * pick(1321, 0.35, 0.65), pal.accent(_bedDay, 0.65, lit: 0.7), riverC, 1322);
+      if (!small) {
+        // One village by the river, on whichever bank has room.
+        final t = pick(1327, 0.18, 0.3);
+        final c = river(t);
+        final size = w * pick(1328, 0.14, 0.2);
+        final side = c.dx < w * 0.5 ? 1.0 : -1.0;
+        fields(plain, Offset(c.dx + side * size * 0.75, c.dy), size, 1329);
+      }
     }
     if (has(ScenicFeature.pines)) {
       poplars(plain, w * pick(1330, 0.62, 0.74), floorY + landH * (lake ? 0.18 : 0.08), 0.62, 1331, height: 16 * s);

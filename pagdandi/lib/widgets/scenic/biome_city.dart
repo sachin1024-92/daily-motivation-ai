@@ -161,8 +161,9 @@ extension _City on _SceneBuilder {
       for (var k = indexOf(x); k <= indexOf(x1); k++) {
         if (roofTop < sky[k]) sky[k] = roofTop;
       }
-      // Now and then a lane between two blocks.
-      x = x1 + (rnd(stream + 20, i) < 0.22 ? pick(stream + 21, 0.6, 2.2, i) * s : -0.3);
+      // Now and then a lane between two blocks; otherwise they share a wall.
+      // The overlap never eats a whole block, or a tiny picture would stall.
+      x = x1 + (rnd(stream + 20, i) < 0.22 ? pick(stream + 21, 0.6, 2.2, i) * s : -math.min(0.3, bw * 0.25));
       i++;
     }
     _paintRow(layer, row, d, highY, baseY, haze, detail);
@@ -425,9 +426,9 @@ extension _City on _SceneBuilder {
     final hillAt = 0.22 + pick(1601, -0.08, 0.08);
     final hills = blueRange(1600, hillTop, hillBase, peakAt: hillAt, peakW: 0.14, freq: 2.4);
     final hillSheet = sheet(0.02);
-    // Bluer and a step darker than the plastered town in front, so that the
-    // town stands out against them.
-    final hillColor = pal.isDay ? _tone(_mix(pal.ridge(0.12), const Color(0xFF8FA6B8), 0.4), dl: -0.04) : pal.ridge(0.0);
+    // By day a hazy blue-green, a step darker than the plastered town in
+    // front, so that the town stands out against them.
+    final hillColor = pal.isDay ? const Color(0xFF8DAAB2) : pal.ridge(0.0);
     ridgeFill(hillSheet, hills, hillColor, haze: 0.35, reach: hillBase - hillTop);
     final fortX = toPx(hillAt);
     if (has(ScenicFeature.fort)) ledge(hills, fortX, 26 * fs);

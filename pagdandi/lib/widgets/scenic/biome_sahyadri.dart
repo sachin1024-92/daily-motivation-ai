@@ -227,15 +227,19 @@ extension _Sahyadri on _SceneBuilder {
     final midSheet = sheet(0.6);
     ridgeFill(midSheet, mid, pal.ridge(0.6), haze: 0.36, reach: landH * 0.2);
     cliffBands(midSheet, mid, midMesas, midTop, midBase, 0.6, 390);
+    // Woods in patches over the rolling ground, darker than the grass.
+    final woodTop = highest(mid, 0, w);
+    final woodColor = _mix(pal.ridge(0.6), pal.ridge(0.72), 0.75);
     midSheet.add(
       canopy(
         mid,
-        radius: 2.8 * s,
+        radius: 3 * s,
         stream: 400,
-        lift: -0.2,
-        density: (double px) => _step(0.5, 0.62, noise(401, px / (34 * s))),
+        lift: -0.05,
+        density: (double px) => _step(0.45, 0.6, noise(401, px / (40 * s))),
+        under: landH * 0.07,
       ),
-      flat(pal.ridge(0.72)),
+      fade(woodTop, midBase, woodColor, _mix(woodColor, pal.ridge(0.6), 0.6)),
     );
 
     // Nearer wooded ridge, high on the right.

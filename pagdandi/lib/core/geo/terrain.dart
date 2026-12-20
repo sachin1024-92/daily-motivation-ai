@@ -189,7 +189,6 @@ class Terrain {
 
   // ------------------------------------------------------------------ grids
 
-  final _Lru<(int, Rect), _Field> _fields = _Lru<(int, Rect), _Field>(4);
   final _Lru<(int, Rect), TerrainGrid> _grids =
       _Lru<(int, Rect), TerrainGrid>(6);
   final _Lru<(double, int, Rect), List<ContourLine>> _contours =
@@ -212,12 +211,29 @@ class Terrain {
       _warm.remove(coldest);
       coldest
         .._relief.release()
-        .._fields.clear()
         .._grids.clear()
         .._contours.clear()
         .._isolines.clear();
+      _fieldCache.removeWhere(((Terrain, int, Rect) key, _Field field) {
+        if (!identical(key.$1, coldest)) return false;
+        _fieldSamples -= field.samples;
+        return true;
+      });
     }
   }
+
+  /// The height fields behind grids and contours, of every terrain, least
+  /// recently used first, held to [_fieldBudget] samples in all.
+  ///
+  /// The map shades all its patches first and traces their contours after,
+  /// so it comes back to each patch's field once the others have been made.
+  /// A cache that held fewer fields than a screen has patches would sample
+  /// every patch twice; a budget in samples keeps a whole screen of them
+  /// while bounding the memory however many terrains are open.
+  static final LinkedHashMap<(Terrain, int, Rect), _Field> _fieldCache =
+      LinkedHashMap<(Terrain, int, Rect), _Field>();
+  static int _fieldSamples = 0;
+  static const int _fieldBudget = 1 << 20;
 
   static int _cells(int n) => n < 1 ? 1 : (n > 512 ? 512 : n);
 
@@ -232,9 +248,13 @@ class Terrain {
   }
 
   _Field _field(int n, Rect region) {
-    final (int, Rect) key = (n, region);
-    final _Field? cached = _fields.get(key);
-    if (cached != null) return cached;
+    final (Terrain, int, Rect) key = (this, n, region);
+    final _Field? cached = _fieldCache.remove(key);
+    if (cached != null) {
+      _fieldCache[key] = cached;
+      _touch();
+      return cached;
+    }
     final int stride = n + 3;
     final Float64List data = Float64List(stride * stride);
     final double dx = region.width / n;
@@ -247,7 +267,13 @@ class Terrain {
       }
     }
     final _Field field = _Field(n, region, data);
-    _fields.put(key, field);
+    _fieldCache[key] = field;
+    _fieldSamples += field.samples;
+    // The newest field always stays, even one bigger than the whole budget.
+    while (_fieldSamples > _fieldBudget && _fieldCache.length > 1) {
+      final (Terrain, int, Rect) oldest = _fieldCache.keys.first;
+      _fieldSamples -= _fieldCache.remove(oldest)!.samples;
+    }
     _touch();
     return field;
   }
@@ -260,7 +286,10 @@ class Terrain {
     region = _area(region);
     final (int, Rect) key = (n, region);
     final TerrainGrid? cached = _grids.get(key);
-    if (cached != null) return cached;
+    if (cached != null) {
+      _touch();
+      return cached;
+    }
 
     final _Field field = _field(n, region);
     final int side = n + 1;
@@ -309,7 +338,10 @@ class Terrain {
     region = _area(region);
     final (double, int, Rect) key = (interval, n, region);
     final List<ContourLine>? cached = _contours.get(key);
-    if (cached != null) return cached;
+    if (cached != null) {
+      _touch();
+      return cached;
+    }
 
     final _Field field = _field(n, region);
     double low = double.infinity;
@@ -349,10 +381,19 @@ class Terrain {
     region = _area(region);
     final (double, int, Rect) key = (level, n, region);
     final List<ContourLine>? cached = _isolines.get(key);
-    if (cached != null) return cached;
-    final List<ContourLine> lines = List<ContourLine>.unmodifiable(
-      _trace(_field(n, region), <double>[level], const <bool>[false]),
-    );
+    if (cached != null) {
+      _touch();
+      return cached;
+    }
+    final _Field field = _field(n, region);
+    // A cell holds a piece of the line only if the level lies above its lowest
+    // corner and no higher than its highest, so outside the field's range
+    // there is nothing to trace. The map asks every patch for every level.
+    final List<ContourLine> lines = level > field.low && level <= field.high
+        ? List<ContourLine>.unmodifiable(
+            _trace(field, <double>[level], const <bool>[false]),
+          )
+        : const <ContourLine>[];
     _isolines.put(key, lines);
     _touch();
     return lines;
@@ -376,7 +417,14 @@ class Terrain {
     final double firstLevel = levels.first;
     final double step = uniform ? levels[1] - levels[0] : 1;
 
+    final double? only = levels.length == 1 ? levels.first : null;
     for (int row = 0; row < n; row++) {
+      // A single level skips the rows of cells it cannot cross. Rows are
+      // still visited in order, so the lines come out exactly the same.
+      if (only != null &&
+          !(only > field.rowLow(row) && only <= field.rowHigh(row))) {
+        continue;
+      }
       for (int column = 0; column < n; column++) {
         final double tl = field.at(column, row);
         final double tr = field.at(column + 1, row);
@@ -444,6 +492,7 @@ class Terrain {
       }
     }
 
+    if (segments.every((List<int> pairs) => pairs.isEmpty)) return lines;
     final Int32List linkA = Int32List(2 * side * side)..fillRange(0, 2 * side * side, -1);
     final Int32List linkB = Int32List(2 * side * side)..fillRange(0, 2 * side * side, -1);
     final Uint8List seen = Uint8List(2 * side * side);
@@ -604,7 +653,40 @@ class _Field {
   final Float64List _data;
   final int _stride;
 
+  int get samples => _data.length;
+
   double at(int column, int row) => _data[(row + 1) * _stride + column + 1];
+
+  /// The lowest and highest sample of each row of cells, rows r and r + 1 of
+  /// the grid, gathered the first time they are asked for.
+  late final Float64List _rowLow = _rows(low: true);
+  late final Float64List _rowHigh = _rows(low: false);
+
+  double rowLow(int row) => _rowLow[row];
+  double rowHigh(int row) => _rowHigh[row];
+
+  /// The lowest and highest sample of the grid, the outer ring left out.
+  late final double low = _rowLow.fold(double.infinity, math.min);
+  late final double high = _rowHigh.fold(double.negativeInfinity, math.max);
+
+  Float64List _rows({required bool low}) {
+    final Float64List lines = Float64List(n + 1);
+    for (int row = 0; row <= n; row++) {
+      double m = at(0, row);
+      for (int column = 1; column <= n; column++) {
+        final double h = at(column, row);
+        if (low ? h < m : h > m) m = h;
+      }
+      lines[row] = m;
+    }
+    final Float64List rows = Float64List(n);
+    for (int row = 0; row < n; row++) {
+      final double a = lines[row];
+      final double b = lines[row + 1];
+      rows[row] = low ? (a < b ? a : b) : (a > b ? a : b);
+    }
+    return rows;
+  }
 }
 
 /// A small least-recently-used cache.

@@ -74,9 +74,10 @@ String _label(ScenicSpec spec) {
 }
 
 /// One labelled picture. [scale] shrinks the tile on the sheet without
-/// changing the size the art is composed for.
-Widget _tile(ScenicSpec spec, Size size, String label, {double scale = 1, bool poster = false}) {
-  final art = poster ? _Poster(spec: spec) : ScenicArt(spec: spec);
+/// changing the size the art is composed for. [art] replaces the plain
+/// picture, for frames of the animation or of parallax.
+Widget _tile(ScenicSpec spec, Size size, String label, {double scale = 1, bool poster = false, Widget? art}) {
+  art ??= poster ? _Poster(spec: spec) : ScenicArt(spec: spec);
   return Column(
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.start,
@@ -178,6 +179,22 @@ void _paintOnce(ScenicSpec spec, Size size, {double phase = 0, double parallax =
   final recorder = ui.PictureRecorder();
   ScenicPainter(spec, phase: phase, parallax: parallax).paint(Canvas(recorder), size);
   recorder.endRecording().dispose();
+}
+
+/// A different handful of features for every seed, so that a sweep of seeds
+/// also sweeps the ways features meet.
+Set<ScenicFeature> _mixFor(int seed) => <ScenicFeature>{
+  for (final feature in ScenicFeature.values)
+    if ((seed * 7 + feature.index * 5) % 11 < 3) feature,
+};
+
+/// Number of pixels that are not fully opaque.
+int _holes(Uint8List rgba) {
+  var holes = 0;
+  for (var i = 3; i < rgba.length; i += 4) {
+    if (rgba[i] != 255) holes++;
+  }
+  return holes;
 }
 
 void main() {
@@ -286,6 +303,94 @@ void main() {
         ]);
       }, size: const Size(740, 480));
     }
+
+    testShot('wide and narrow boxes', (tester) async {
+      await _sheet(tester, 'scenic_shapes', <Widget>[
+        for (final spec in const <ScenicSpec>[
+          ScenicSpec(seed: 3, biome: ScenicBiome.himalaya, time: ScenicTime.dawn, features: <ScenicFeature>{ScenicFeature.prayerFlags, ScenicFeature.hiker}),
+          ScenicSpec(seed: 21, biome: ScenicBiome.coast, time: ScenicTime.golden, features: <ScenicFeature>{ScenicFeature.palms, ScenicFeature.birds}),
+          ScenicSpec(seed: 8, biome: ScenicBiome.city, time: ScenicTime.dusk, features: <ScenicFeature>{ScenicFeature.cyclist}),
+        ])
+          _tile(spec, const Size(2000, 300), '${_label(spec)} · 2000 x 300', scale: 0.37),
+        for (final spec in const <ScenicSpec>[
+          ScenicSpec(seed: 5, biome: ScenicBiome.sahyadri, time: ScenicTime.day, features: <ScenicFeature>{ScenicFeature.fort}),
+          ScenicSpec(seed: 9, biome: ScenicBiome.desert, time: ScenicTime.dusk),
+        ])
+          _tile(spec, const Size(600, 160), '${_label(spec)} · 600 x 160', scale: 0.6),
+        for (final spec in const <ScenicSpec>[
+          ScenicSpec(seed: 13, biome: ScenicBiome.ghats, time: ScenicTime.dawn, features: <ScenicFeature>{ScenicFeature.mist}),
+          ScenicSpec(seed: 4, biome: ScenicBiome.lakeside, time: ScenicTime.day),
+          ScenicSpec(seed: 6, biome: ScenicBiome.satpura, time: ScenicTime.night, features: <ScenicFeature>{ScenicFeature.temple}),
+          ScenicSpec(seed: 11, biome: ScenicBiome.himalaya, time: ScenicTime.golden, features: <ScenicFeature>{ScenicFeature.tents}),
+        ])
+          _tile(spec, const Size(180, 640), '${spec.biome.name} · 180 x 640', scale: 0.56),
+        _tile(
+          const ScenicSpec(seed: 2, biome: ScenicBiome.coast, time: ScenicTime.dawn),
+          const Size(300, 2000),
+          'coast · 300 x 2000',
+          scale: 0.2,
+        ),
+        _tile(
+          const ScenicSpec(seed: 7, biome: ScenicBiome.sahyadri, time: ScenicTime.dusk),
+          const Size(300, 2000),
+          'sahyadri · 300 x 2000',
+          scale: 0.2,
+        ),
+      ]);
+    }, size: const Size(780, 1000));
+
+    testShot('frames of the loop and of parallax', (tester) async {
+      const drifting = ScenicSpec(
+        seed: 9,
+        biome: ScenicBiome.lakeside,
+        time: ScenicTime.dusk,
+        features: <ScenicFeature>{ScenicFeature.birds, ScenicFeature.mist},
+      );
+      const sliding = ScenicSpec(seed: 3, biome: ScenicBiome.himalaya, time: ScenicTime.dawn, features: <ScenicFeature>{ScenicFeature.hiker});
+      await _sheet(tester, 'scenic_motion', <Widget>[
+        for (final phase in <double>[0, 0.2, 0.4, 0.6, 0.8, 1])
+          _tile(drifting, _card, 'phase $phase', scale: 0.62, art: CustomPaint(painter: ScenicPainter(drifting, phase: phase), size: Size.infinite)),
+        for (final parallax in <double>[-1, 0, 1])
+          _tile(sliding, kPhone, 'parallax $parallax', scale: 0.4, art: CustomPaint(painter: ScenicPainter(sliding, parallax: parallax), size: Size.infinite)),
+      ]);
+    }, size: const Size(760, 860));
+
+    testShot('every feature on a thumbnail', (tester) async {
+      await _sheet(tester, 'scenic_features_small', <Widget>[
+        for (final side in <double>[56, 96])
+          for (final MapEntry(key: feature, value: (biome, time)) in _featureHomes.entries)
+            _tile(
+              ScenicSpec(seed: 3, biome: biome, time: time, features: <ScenicFeature>{feature}),
+              Size.square(side),
+              feature.name,
+            ),
+      ], spacing: 10);
+    }, size: const Size(780, 330));
+
+    testShot('tall backdrops with every feature', (tester) async {
+      const all = <ScenicFeature>{...ScenicFeature.values};
+      await _sheet(tester, 'scenic_tall_features', <Widget>[
+        for (final biome in ScenicBiome.values)
+          _tile(
+            ScenicSpec(seed: 40 + biome.index, biome: biome, time: _hours[biome.index % _hours.length], features: all),
+            kPhone,
+            '${biome.name} · ${_hours[biome.index % _hours.length].name} · every feature',
+            scale: 0.45,
+          ),
+      ]);
+    }, size: const Size(820, 870));
+
+    testShot('heroes over eight seeds', (tester) async {
+      await _sheet(tester, 'scenic_seeds_hero', <Widget>[
+        for (var seed = 200; seed < 208; seed++)
+          _tile(
+            ScenicSpec(seed: seed, biome: ScenicBiome.values[seed % 8], time: _hours[seed % _hours.length], features: _mixFor(seed)),
+            _hero,
+            _label(ScenicSpec(seed: seed, biome: ScenicBiome.values[seed % 8], time: _hours[seed % _hours.length], features: _mixFor(seed))),
+            scale: 0.44,
+          ),
+      ], spacing: 10);
+    }, size: const Size(780, 352));
   });
 
   group('behaviour', () {
@@ -348,11 +453,7 @@ void main() {
           for (final parallax in <double>[-1, 1]) {
             final spec = ScenicSpec(seed: 5, biome: biome, time: ScenicTime.golden, features: const <ScenicFeature>{...ScenicFeature.values});
             final rgba = await _pixels(tester, ScenicPainter(spec, parallax: parallax, phase: 0.5), size);
-            var holes = 0;
-            for (var i = 3; i < rgba.length; i += 4) {
-              if (rgba[i] != 255) holes++;
-            }
-            expect(holes, 0, reason: '${biome.name} at $size, parallax $parallax');
+            expect(_holes(rgba), 0, reason: '${biome.name} at $size, parallax $parallax');
           }
         }
       }
@@ -433,6 +534,151 @@ void main() {
           expect(ScenicArt.groundColor(spec).a, 1.0);
         }
       }
+    });
+
+    testWidgets('extreme and empty boxes paint without error', (tester) async {
+      const shapes = <Size>[
+        Size(1, 1),
+        Size(2, 2),
+        Size(0.5, 400),
+        Size(10, 400),
+        Size(400, 10),
+        Size(2000, 300),
+        Size(300, 2000),
+        Size(3000, 12),
+        Size(12, 3000),
+      ];
+      for (final size in shapes) {
+        for (final biome in ScenicBiome.values) {
+          for (final time in _hours) {
+            _paintOnce(ScenicSpec(seed: 3, biome: biome, time: time), size);
+            _paintOnce(
+              ScenicSpec(seed: 4, biome: biome, time: time, features: const <ScenicFeature>{...ScenicFeature.values}),
+              size,
+              phase: 0.6,
+              parallax: time.index.isEven ? 1 : -1,
+            );
+          }
+        }
+      }
+      // Nothing to paint into: the painter returns without building.
+      final before = ScenicPainter.debugBuildCount;
+      for (final size in const <Size>[Size.zero, Size(0, 50), Size(50, 0), Size.infinite, Size(double.infinity, 50)]) {
+        _paintOnce(const ScenicSpec(seed: 1, biome: ScenicBiome.coast), size);
+      }
+      expect(ScenicPainter.debugBuildCount, before);
+    });
+
+    testWidgets('a sweep of seeds and feature mixes paints without error', (tester) async {
+      for (var seed = 0; seed < 40; seed++) {
+        for (final biome in ScenicBiome.values) {
+          final spec = ScenicSpec(seed: seed * 13 + biome.index, biome: biome, time: _hours[(seed + biome.index) % _hours.length], features: _mixFor(seed));
+          _paintOnce(spec, _card, phase: seed / 40);
+          _paintOnce(spec, seed.isEven ? kPhone : const Size(56, 56), parallax: seed.isEven ? 1 : -1);
+        }
+      }
+    });
+
+    testWidgets('every seed covers the whole frame', (tester) async {
+      // Half of all seeds are mirrored and each picks its own foreground, so
+      // check more than one, at both ends of the parallax travel.
+      for (final biome in ScenicBiome.values) {
+        for (var seed = 0; seed < 6; seed++) {
+          final size = seed.isEven ? _card : const Size(206, 446);
+          final parallax = seed % 3 == 0 ? -1.0 : 1.0;
+          final spec = ScenicSpec(seed: 60 + seed, biome: biome, time: _hours[seed % _hours.length], features: _mixFor(seed));
+          final rgba = await _pixels(tester, ScenicPainter(spec, parallax: parallax, phase: seed / 6), size);
+          expect(_holes(rgba), 0, reason: '${biome.name} seed ${60 + seed} at $size, parallax $parallax');
+        }
+      }
+    });
+
+    testWidgets('any phase lands on the same loop', (tester) async {
+      const spec = ScenicSpec(seed: 9, biome: ScenicBiome.coast, time: ScenicTime.night, features: <ScenicFeature>{ScenicFeature.birds, ScenicFeature.mist});
+      final base = await _pixels(tester, ScenicPainter(spec, phase: 0.37), _card);
+      expect(await _pixels(tester, ScenicPainter(spec, phase: 2.37), _card), equals(base));
+      expect(await _pixels(tester, ScenicPainter(spec, phase: -0.63), _card), equals(base));
+    });
+
+    testWidgets('a box resized by a pixel or two reuses its scene', (tester) async {
+      const spec = ScenicSpec(seed: 6, biome: ScenicBiome.ghats, time: ScenicTime.dawn);
+      ScenicPainter.debugClearCache();
+      final before = ScenicPainter.debugBuildCount;
+      for (final size in const <Size>[Size(372, 210), Size(375, 211), Size(379, 213)]) {
+        _paintOnce(spec, size);
+      }
+      expect(ScenicPainter.debugBuildCount - before, 1);
+    });
+
+    testWidgets('the cache forgets old scenes instead of growing', (tester) async {
+      ScenicPainter.debugClearCache();
+      final start = ScenicPainter.debugBuildCount;
+      for (var seed = 0; seed < 200; seed++) {
+        _paintOnce(ScenicSpec(seed: seed, biome: ScenicBiome.lakeside), const Size(56, 56));
+      }
+      expect(ScenicPainter.debugBuildCount - start, 200);
+      // The newest is still there; the oldest has been let go.
+      _paintOnce(const ScenicSpec(seed: 199, biome: ScenicBiome.lakeside), const Size(56, 56));
+      expect(ScenicPainter.debugBuildCount - start, 200);
+      _paintOnce(const ScenicSpec(seed: 0, biome: ScenicBiome.lakeside), const Size(56, 56));
+      expect(ScenicPainter.debugBuildCount - start, 201);
+    });
+
+    testWidgets('takes a card\'s length along a side its parent leaves open', (tester) async {
+      const spec = ScenicSpec(seed: 2, biome: ScenicBiome.satpura);
+      await tester.pumpWidget(
+        const Directionality(
+          textDirection: TextDirection.ltr,
+          child: Center(
+            child: SizedBox(
+              width: 300,
+              height: 500,
+              child: Column(children: <Widget>[ScenicArt(spec: spec)]),
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byType(ScenicArt)), const Size(300, 210));
+      await tester.pumpWidget(
+        const Directionality(
+          textDirection: TextDirection.ltr,
+          child: Center(
+            child: SizedBox(
+              width: 500,
+              height: 120,
+              child: Row(children: <Widget>[ScenicArt(spec: spec)]),
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byType(ScenicArt)), const Size(372, 120));
+    });
+
+    testWidgets('the loop stops when switched off or hidden', (tester) async {
+      const spec = ScenicSpec(seed: 2, biome: ScenicBiome.coast, features: <ScenicFeature>{ScenicFeature.birds});
+      Widget art({required bool animate, bool visible = true}) => Directionality(
+        textDirection: TextDirection.ltr,
+        child: TickerMode(
+          enabled: visible,
+          child: Center(child: SizedBox(width: 120, height: 80, child: ScenicArt(spec: spec, animate: animate))),
+        ),
+      );
+      await tester.pumpWidget(art(animate: true));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(tester.hasRunningAnimations, isTrue);
+      await tester.pumpWidget(art(animate: false));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(tester.hasRunningAnimations, isFalse);
+      await tester.pumpWidget(art(animate: true));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(tester.hasRunningAnimations, isTrue);
+      // An offscreen route mutes its tickers; the loop must not keep frames coming.
+      await tester.pumpWidget(art(animate: true, visible: false));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(tester.hasRunningAnimations, isFalse);
+      await tester.pumpWidget(art(animate: false));
     });
   });
 }

@@ -277,23 +277,38 @@ void _palm(Path trunks, Path fronds, double x, double y, double height, double l
     final tipY = topY + dy * len + len * (0.3 + 0.25 * dx.abs());
     final blade = <double>[];
     final under = <double>[];
-    const cuts = 12;
-    for (var j = 0; j <= cuts; j++) {
-      final t = j / cuts;
+    // Close up, a frond is a rib hung with separate leaflets: deep, narrow
+    // gaps between long fingers that sweep towards the tip. Far off it is
+    // one blade.
+    final cuts = feather ? 22 : 12;
+    (double, double) rib(double t) {
       final qa = (1 - t) * (1 - t);
       final qb = 2 * (1 - t) * t;
       final qc = t * t;
-      final px = qa * topX + qb * c1x + qc * tipX;
-      final py = qa * topY + qb * c1y + qc * tipY;
+      return (qa * topX + qb * c1x + qc * tipX, qa * topY + qb * c1y + qc * tipY);
+    }
+
+    for (var j = 0; j <= cuts; j++) {
+      final t = j / cuts;
+      final (px, py) = rib(t);
       blade
         ..add(px)
         ..add(py);
       // The blade hangs below its rib, widest in the middle.
-      var drop = len * 0.15 * math.pow(math.sin(math.pi * t), 0.7);
-      if (feather && j.isOdd) drop *= 0.5;
-      under
-        ..add(px - dx * drop * 0.2)
-        ..add(py + drop);
+      final drop = len * (feather ? 0.19 : 0.15) * math.pow(math.sin(math.pi * t), 0.7);
+      if (feather) {
+        if (j == cuts) continue;
+        final (qx, qy) = rib((j + 0.5) / cuts);
+        under
+          ..add(px + dx * drop * 0.05)
+          ..add(py + drop * 0.12)
+          ..add(qx + dx * drop * 0.55)
+          ..add(qy + drop);
+      } else {
+        under
+          ..add(px - dx * drop * 0.2)
+          ..add(py + drop);
+      }
     }
     for (var j = under.length - 2; j >= 0; j -= 2) {
       blade

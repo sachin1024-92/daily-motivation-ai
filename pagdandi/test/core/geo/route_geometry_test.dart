@@ -117,6 +117,49 @@ double _angleBetween(double a, double b) {
   return d;
 }
 
+/// Every answer [g] gives is a finite number in range, whatever t is asked.
+void _expectSane(RouteGeometry g, String why) {
+  bool finite(double v) => v.isFinite;
+  expect(g.points, isNotEmpty, reason: why);
+  for (final Offset p in g.points) {
+    expect(finite(p.dx) && finite(p.dy), isTrue, reason: why);
+  }
+  expect(finite(g.distanceKm) && finite(g.kmPerUnit), isTrue, reason: why);
+  expect(finite(g.bounds.width) && finite(g.bounds.height), isTrue, reason: why);
+  for (final double t in <double>[
+    double.nan,
+    double.negativeInfinity,
+    -1,
+    0,
+    1e-12,
+    0.25,
+    0.5,
+    0.999999,
+    1,
+    2,
+    double.infinity,
+  ]) {
+    final Offset p = g.pointAt(t);
+    expect(finite(p.dx) && finite(p.dy), isTrue, reason: '$why pointAt($t)');
+    expect(g.bearingAt(t), inInclusiveRange(0, 2 * math.pi), reason: '$why bearingAt($t)');
+    expect(finite(g.altitudeAt(t)), isTrue, reason: '$why altitudeAt($t)');
+    final RouteStats s = g.statsUpTo(t);
+    expect(
+      <double>[s.distanceKm, s.ascentM, s.descentM, s.minAltM, s.maxAltM].every(finite),
+      isTrue,
+      reason: '$why statsUpTo($t)',
+    );
+    expect(s.ascentM, greaterThanOrEqualTo(0), reason: why);
+    expect(s.descentM, greaterThanOrEqualTo(0), reason: why);
+    expect(g.pointsUpTo(t), isNotEmpty, reason: why);
+  }
+  expect(g.profile.length, 161, reason: why);
+  expect(g.profile.every((ProfilePoint p) => finite(p.alt) && finite(p.km)), isTrue, reason: why);
+  expect(g.turns.first.kind, TurnKind.depart, reason: why);
+  expect(g.turns.last.kind, TurnKind.arrive, reason: why);
+  expect(finite(g.altitudeOf(const Offset(0.3, 0.3))), isTrue, reason: why);
+}
+
 void main() {
   group('shape and scale', () {
     test('the distance is exactly the spec', () {
@@ -202,6 +245,9 @@ void main() {
         'east': (Offset(0.2, 0.5), Offset(0.8, 0.5), math.pi / 2),
         'south': (Offset(0.5, 0.2), Offset(0.5, 0.8), math.pi),
         'west': (Offset(0.8, 0.5), Offset(0.2, 0.5), 3 * math.pi / 2),
+        'north-east': (Offset(0.2, 0.8), Offset(0.8, 0.2), math.pi / 4),
+        'south-west': (Offset(0.8, 0.2), Offset(0.2, 0.8), 5 * math.pi / 4),
+        'north-west': (Offset(0.8, 0.8), Offset(0.2, 0.2), 7 * math.pi / 4),
       };
       cases.forEach((String name, (Offset, Offset, double) c) {
         for (final bool smooth in <bool>[true, false]) {
@@ -268,8 +314,17 @@ void main() {
       for (final RouteSpec spec in _all) {
         final RouteGeometry g = RouteGeometry.of(spec);
         final double range = spec.maxAlt - spec.minAlt;
-        // The trail evens out small gullies, so along the way the ground and
-        // the trail differ a little...
+        // The route's altitudes are the ground under its points, so the two
+        // agree at every point of the line and differ only by how the ground
+        // bends between two points a metre or so apart...
+        final List<double> along = arcLengths(g.points);
+        for (int i = 0; i < g.points.length; i += 37) {
+          expect(
+            g.altitudeAt(along[i] / along.last),
+            closeTo(g.altitudeOf(g.points[i]), 1e-6 * range),
+            reason: '${spec.kind} point $i',
+          );
+        }
         double sum = 0;
         double worst = 0;
         for (int k = 0; k <= 400; k++) {
@@ -278,9 +333,9 @@ void main() {
           sum += d;
           worst = math.max(worst, d);
         }
-        expect(sum / 401, lessThan(0.03 * range), reason: '${spec.kind}');
-        expect(worst, lessThan(0.2 * range), reason: '${spec.kind}');
-        // ...and agree exactly where the route is lowest and highest.
+        expect(sum / 401, lessThan(0.001 * range), reason: '${spec.kind}');
+        expect(worst, lessThan(0.01 * range), reason: '${spec.kind}');
+        // ...and they agree exactly where the route is lowest and highest.
         double lowest = double.infinity;
         double highest = double.negativeInfinity;
         for (final Offset p in g.points) {
@@ -313,13 +368,42 @@ void main() {
     });
 
     test('an out-and-back profile is a mirror image and climbs as much as it descends', () {
-      final RouteGeometry g = RouteGeometry.of(_summit);
-      final List<ProfilePoint> p = g.profile;
-      for (int k = 0; k <= 160; k++) {
-        expect(p[k].alt, closeTo(p[160 - k].alt, 1e-6));
+      for (final bool smooth in <bool>[true, false]) {
+        final RouteSpec spec = RouteSpec(
+          terrain: _summit.terrain,
+          points: _summit.points,
+          kind: RouteKind.outAndBack,
+          distanceKm: _summit.distanceKm,
+          minAlt: _summit.minAlt,
+          maxAlt: _summit.maxAlt,
+          smooth: smooth,
+        );
+        final RouteGeometry g = RouteGeometry.of(spec);
+        final List<ProfilePoint> p = g.profile;
+        for (int k = 0; k <= 160; k++) {
+          expect(p[k].alt, closeTo(p[160 - k].alt, 1e-6), reason: 'smooth $smooth, sample $k');
+        }
+        for (int k = 0; k <= 100; k++) {
+          final double t = k / 200;
+          expect((g.pointAt(t) - g.pointAt(1 - t)).distance, lessThan(1e-9));
+          expect(g.altitudeAt(t), closeTo(g.altitudeAt(1 - t), 1e-6));
+        }
+        expect(g.stats.ascentM, closeTo(g.stats.descentM, 1));
+        expect(g.stats.ascentM, greaterThanOrEqualTo(spec.maxAlt - spec.minAlt - 1));
+        // The way back climbs what the way out came down.
+        final RouteStats out = g.statsUpTo(0.5);
+        expect(out.ascentM + out.descentM, closeTo(g.stats.ascentM, 1), reason: 'smooth $smooth');
       }
-      expect(g.stats.ascentM, closeTo(g.stats.descentM, 1e-6));
-      expect(g.stats.ascentM, greaterThanOrEqualTo(_summit.maxAlt - _summit.minAlt - 1));
+    });
+
+    test('the profile reaches the lowest and the highest altitude', () {
+      for (final RouteSpec spec in <RouteSpec>[..._all, _spurClimb]) {
+        final List<double> alts = <double>[
+          for (final ProfilePoint p in RouteGeometry.of(spec).profile) p.alt,
+        ];
+        expect(alts.reduce(math.min), closeTo(spec.minAlt, 1e-6), reason: '${spec.kind}');
+        expect(alts.reduce(math.max), closeTo(spec.maxAlt, 1e-6), reason: '${spec.kind}');
+      }
     });
 
     test('climbing minus descending is the change in altitude', () {
@@ -393,18 +477,22 @@ void main() {
       expect(s.descentM, closeTo(s.ascentM, 1));
     });
 
-    test('the trail climbs less than the bare ground under its line', () {
-      for (final RouteSpec spec in <RouteSpec>[_spurClimb, _summit, _loop]) {
+    test('the climb is the ground under the line, read at the profile spacing', () {
+      for (final RouteSpec spec in <RouteSpec>[_spurClimb, _summit, _loop, _straightLoop]) {
         final RouteGeometry g = RouteGeometry.of(spec);
         final (double groundUp, double _) = climbOf(<double>[for (final Offset p in g.points) g.altitudeOf(p)]);
         final RouteStats s = g.stats;
-        expect(s.ascentM, lessThan(groundUp), reason: '${spec.kind}');
+        // Read at the 161 samples of the profile, the smallest ups and downs
+        // of the ground drop out, so the route climbs a little less than the
+        // bare ground under its thousand points, but most of it.
+        expect(s.ascentM, lessThanOrEqualTo(groundUp), reason: '${spec.kind}');
+        expect(s.ascentM, greaterThan(0.7 * groundUp), reason: '${spec.kind}');
         // A round trip that reaches both ends of its range climbs it all.
         expect(s.ascentM, greaterThanOrEqualTo(spec.maxAlt - spec.minAlt - 1e-6), reason: '${spec.kind}');
       }
     });
 
-    test('fromPolyline evens out the ground the same way and keeps its ends', () {
+    test('fromPolyline reads the ground the same way and keeps its ends', () {
       final RouteGeometry spec = RouteGeometry.of(_spurClimb);
       final List<Offset> way = spec.points.sublist(0, spec.points.length ~/ 2 + 1);
       final RouteGeometry free = RouteGeometry.fromPolyline(
@@ -514,6 +602,80 @@ void main() {
       expect(turns[3].t, closeTo(0.75, 0.01));
     });
 
+    test('the same square the other way round turns left three times', () {
+      final List<TurnStep> turns = RouteGeometry.of(RouteSpec(
+        terrain: _hills,
+        points: _straightLoop.points.reversed.toList(),
+        kind: RouteKind.loop,
+        distanceKm: 8,
+        minAlt: 100,
+        maxAlt: 300,
+        smooth: false,
+      )).turns;
+      expect(turns.map((TurnStep s) => s.kind).toList(), <TurnKind>[
+        TurnKind.depart,
+        TurnKind.left,
+        TurnKind.left,
+        TurnKind.left,
+        TurnKind.arrive,
+      ]);
+    });
+
+    test('a straight out-and-back faces about exactly halfway', () {
+      final RouteGeometry g = RouteGeometry.of(const RouteSpec(
+        terrain: _hills,
+        points: <Offset>[Offset(0.5, 0.9), Offset(0.5, 0.1)],
+        kind: RouteKind.outAndBack,
+        distanceKm: 10,
+        minAlt: 0,
+        maxAlt: 100,
+        smooth: false,
+      ));
+      expect(_angleBetween(g.bearingAt(0.49), 0), lessThan(1e-6));
+      expect(_angleBetween(g.bearingAt(0.51), math.pi), lessThan(1e-6));
+      final List<TurnStep> turns = g.turns;
+      expect(turns.map((TurnStep s) => s.kind).toList(), <TurnKind>[
+        TurnKind.depart,
+        TurnKind.uTurn,
+        TurnKind.arrive,
+      ]);
+      expect(turns[1].t, closeTo(0.5, 1e-9));
+    });
+
+    test('a smooth zigzag turns where it bends, right and left in turn', () {
+      final List<TurnStep> turns = RouteGeometry.of(const RouteSpec(
+        terrain: _hills,
+        points: <Offset>[Offset(0.1, 0.5), Offset(0.3, 0.3), Offset(0.5, 0.5), Offset(0.7, 0.3), Offset(0.9, 0.5)],
+        kind: RouteKind.pointToPoint,
+        distanceKm: 10,
+        minAlt: 0,
+        maxAlt: 100,
+      )).turns;
+      expect(turns.length, 5);
+      expect(turns[1].kind, anyOf(TurnKind.right, TurnKind.sharpRight));
+      expect(turns[2].kind, anyOf(TurnKind.left, TurnKind.sharpLeft));
+      expect(turns[3].kind, anyOf(TurnKind.right, TurnKind.sharpRight));
+      expect(turns[1].t, closeTo(0.25, 0.03));
+      expect(turns[2].t, closeTo(0.5, 0.03));
+      expect(turns[3].t, closeTo(0.75, 0.03));
+    });
+
+    test('a gentle arc needs no turn', () {
+      final List<Offset> arc = <Offset>[
+        for (int i = 0; i <= 12; i++)
+          Offset(0.5 - 0.4 * math.cos(math.pi * i / 12), 0.8 - 0.4 * math.sin(math.pi * i / 12)),
+      ];
+      final List<TurnStep> turns = RouteGeometry.of(RouteSpec(
+        terrain: _hills,
+        points: arc,
+        kind: RouteKind.pointToPoint,
+        distanceKm: 10,
+        minAlt: 0,
+        maxAlt: 100,
+      )).turns;
+      expect(turns.map((TurnStep s) => s.kind).toList(), <TurnKind>[TurnKind.depart, TurnKind.arrive]);
+    });
+
     test('a wiggly route keeps at most two dozen well separated steps', () {
       final List<Offset> zigzag = <Offset>[
         for (int i = 0; i < 40; i++) Offset(0.1 + i * 0.02, i.isEven ? 0.3 : 0.7),
@@ -548,27 +710,187 @@ void main() {
     ];
     for (int i = 0; i < odd.length; i++) {
       test('case $i neither throws nor produces NaN', () {
-        final RouteGeometry g = RouteGeometry.of(odd[i]);
-        bool finite(double v) => v.isFinite;
-        expect(g.points, isNotEmpty);
-        expect(finite(g.distanceKm) && finite(g.kmPerUnit), isTrue);
-        expect(finite(g.bounds.width) && finite(g.bounds.height), isTrue);
-        for (final double t in <double>[double.nan, -1, 0, 0.25, 0.5, 1, 2]) {
-          final Offset p = g.pointAt(t);
-          expect(finite(p.dx) && finite(p.dy), isTrue);
-          expect(finite(g.bearingAt(t)), isTrue);
-          expect(finite(g.altitudeAt(t)), isTrue);
-          final RouteStats s = g.statsUpTo(t);
-          expect(<double>[s.distanceKm, s.ascentM, s.descentM, s.minAltM, s.maxAltM].every(finite), isTrue);
-          expect(g.pointsUpTo(t), isNotEmpty);
-        }
-        expect(g.profile.length, 161);
-        expect(g.profile.every((ProfilePoint p) => finite(p.alt) && finite(p.km)), isTrue);
-        expect(g.turns.first.kind, TurnKind.depart);
-        expect(g.turns.last.kind, TurnKind.arrive);
-        expect(finite(g.altitudeOf(const Offset(0.3, 0.3))), isTrue);
+        _expectSane(RouteGeometry.of(odd[i]), 'case $i');
       });
     }
+
+    test('broken terrain specs still give sane routes', () {
+      for (final TerrainSpec terrain in <TerrainSpec>[
+        const TerrainSpec(seed: 0, roughness: double.nan, waterLevel: double.nan, forest: double.nan, snowline: double.nan),
+        const TerrainSpec(seed: -987654321, roughness: -4, forest: 7, snowline: double.infinity),
+        const TerrainSpec(seed: 0x7FFFFFFFFFFF, roughness: 9, waterLevel: double.infinity),
+        const TerrainSpec(seed: 5, landforms: <Landform>[
+          Landform(double.nan, 0.5),
+          Landform(0.5, 0.5, radius: 0),
+          Landform(0.5, 0.5, radius: double.infinity, height: 1),
+          Landform(0.5, 0.5, height: double.infinity),
+        ]),
+      ]) {
+        _expectSane(
+          RouteGeometry.of(RouteSpec(
+            terrain: terrain,
+            points: const <Offset>[Offset(0.2, 0.2), Offset(0.8, 0.7)],
+            kind: RouteKind.loop,
+            distanceKm: 3,
+            minAlt: 0,
+            maxAlt: 100,
+          )),
+          'seed ${terrain.seed}',
+        );
+      }
+    });
+  });
+
+  group('awkward specs', () {
+    test('a single control point gives a sane route of every kind', () {
+      for (final RouteKind kind in RouteKind.values) {
+        for (final bool smooth in <bool>[true, false]) {
+          _expectSane(
+            RouteGeometry.of(RouteSpec(
+              terrain: _hills,
+              points: const <Offset>[Offset(0.3, 0.6)],
+              kind: kind,
+              distanceKm: 4,
+              minAlt: 100,
+              maxAlt: 200,
+              smooth: smooth,
+            )),
+            'one point, $kind, smooth $smooth',
+          );
+        }
+      }
+    });
+
+    test('repeated control points leave no zero-length steps', () {
+      for (final RouteKind kind in RouteKind.values) {
+        for (final bool smooth in <bool>[true, false]) {
+          final RouteGeometry g = RouteGeometry.of(RouteSpec(
+            terrain: _hills,
+            points: const <Offset>[
+              Offset(0.2, 0.2),
+              Offset(0.2, 0.2),
+              Offset(0.5, 0.3),
+              Offset(0.5, 0.3),
+              Offset(0.5, 0.3),
+              Offset(0.7, 0.7),
+              Offset(0.2, 0.2),
+            ],
+            kind: kind,
+            distanceKm: 9,
+            minAlt: 100,
+            maxAlt: 400,
+            smooth: smooth,
+          ));
+          _expectSane(g, '$kind, smooth $smooth');
+          for (int i = 1; i < g.points.length; i++) {
+            expect((g.points[i] - g.points[i - 1]).distance, greaterThan(0), reason: '$kind, smooth $smooth, step $i');
+          }
+          expect(g.distanceKm, 9);
+        }
+      }
+    });
+
+    test('a loop of three points closes and climbs what it descends', () {
+      for (final bool smooth in <bool>[true, false]) {
+        final RouteGeometry g = RouteGeometry.of(RouteSpec(
+          terrain: _hills,
+          points: const <Offset>[Offset(0.2, 0.7), Offset(0.5, 0.2), Offset(0.8, 0.7)],
+          kind: RouteKind.loop,
+          distanceKm: 12,
+          minAlt: 300,
+          maxAlt: 900,
+          smooth: smooth,
+        ));
+        _expectSane(g, 'smooth $smooth');
+        expect(g.points.first, g.points.last);
+        expect(g.stats.ascentM, closeTo(g.stats.descentM, 1));
+      }
+    });
+
+    test('very short and very long routes keep their numbers', () {
+      for (final double km in <double>[0.01, 0.2, 2000]) {
+        final RouteGeometry g = RouteGeometry.of(RouteSpec(
+          terrain: _hills,
+          points: const <Offset>[Offset(0.1, 0.1), Offset(0.4, 0.3), Offset(0.6, 0.6), Offset(0.9, 0.8)],
+          kind: RouteKind.outAndBack,
+          distanceKm: km,
+          minAlt: 10,
+          maxAlt: 2500,
+        ));
+        _expectSane(g, '$km km');
+        expect(g.distanceKm, km);
+        expect(g.stats.minAltM, closeTo(10, 1e-6));
+        expect(g.stats.maxAltM, closeTo(2500, 1e-6));
+        expect(g.stats.ascentM, closeTo(g.stats.descentM, 1));
+      }
+    });
+
+    test('equal altitude bounds give a flat route, reversed ones are put right', () {
+      RouteSpec across(double minAlt, double maxAlt) => RouteSpec(
+            terrain: _hills,
+            points: const <Offset>[Offset(0.1, 0.5), Offset(0.9, 0.5)],
+            kind: RouteKind.pointToPoint,
+            distanceKm: 5,
+            minAlt: minAlt,
+            maxAlt: maxAlt,
+          );
+      final RouteGeometry level = RouteGeometry.of(across(640, 640));
+      _expectSane(level, 'level');
+      expect(level.profile.every((ProfilePoint p) => p.alt == 640), isTrue);
+      expect(level.stats.ascentM, 0);
+      expect(level.stats.descentM, 0);
+      final RouteGeometry flipped = RouteGeometry.of(across(900, 100));
+      _expectSane(flipped, 'flipped');
+      expect(flipped.stats.minAltM, closeTo(100, 1e-6));
+      expect(flipped.stats.maxAltM, closeTo(900, 1e-6));
+    });
+
+    test('a route across a flooded map lies on the water where it crosses it', () {
+      const TerrainSpec flooded = TerrainSpec(seed: 12, waterLevel: 0.6);
+      final Terrain terrain = Terrain(flooded);
+      final RouteGeometry g = RouteGeometry.of(const RouteSpec(
+        terrain: flooded,
+        // From a headland over the water to an island and out to sea.
+        points: <Offset>[Offset(0.15, 0.95), Offset(0.35, 0.85), Offset(0.55, 0.9), Offset(0.9, 0.5)],
+        kind: RouteKind.pointToPoint,
+        distanceKm: 8,
+        minAlt: 5,
+        maxAlt: 300,
+      ));
+      _expectSane(g, 'flooded');
+      int wet = 0;
+      for (final Offset p in g.points) {
+        if (!terrain.isWater(p.dx, p.dy)) continue;
+        wet++;
+        expect(g.altitudeOf(p), closeTo(5, 1e-9));
+      }
+      expect(wet, greaterThan(0));
+      expect(g.stats.minAltM, closeTo(5, 1e-6));
+      expect(g.stats.maxAltM, closeTo(300, 1e-6));
+    });
+
+    test('equal specs in separate instances give identical routes', () {
+      RouteSpec make() => RouteSpec(
+            terrain: TerrainSpec(
+              seed: 606,
+              roughness: 0.7,
+              waterLevel: 0.2,
+              landforms: <Landform>[const Landform(0.4, 0.4, height: -0.3)],
+            ),
+            points: <Offset>[const Offset(0.1, 0.8), const Offset(0.35, 0.55), const Offset(0.6, 0.6), const Offset(0.85, 0.2)],
+            kind: RouteKind.outAndBack,
+            distanceKm: 14,
+            minAlt: 200,
+            maxAlt: 1300,
+          );
+      final RouteGeometry a = RouteGeometry.of(make());
+      final RouteGeometry b = RouteGeometry.of(make());
+      expect(identical(a, b), isFalse);
+      expect(a.points, b.points);
+      expect(a.profile.map((ProfilePoint p) => p.alt).toList(), b.profile.map((ProfilePoint p) => p.alt).toList());
+      expect(a.stats.ascentM, b.stats.ascentM);
+      expect(a.turns.map((TurnStep s) => (s.kind, s.t)).toList(), b.turns.map((TurnStep s) => (s.kind, s.t)).toList());
+    });
   });
 
   group('fromPolyline', () {

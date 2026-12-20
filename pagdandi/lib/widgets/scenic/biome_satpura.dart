@@ -120,13 +120,21 @@ extension _Satpura on _SceneBuilder {
     // Two far lines of old, worn-down hills.
     final farTop = yf(0.24);
     final farBase = yf(0.54);
-    final far = domeCrest(600, <(double, double, double)>[
+    // Each hill carries a lower shoulder on one side, so that none is a
+    // plain half circle; seeds move them about.
+    const farDomes = <(double, double, double)>[
       (0.12, 0.3, 0.74),
+      (0.31, 0.14, 0.5),
       (0.5, 0.2, 0.5),
       (0.86, 0.34, 0.9),
+      (0.64, 0.13, 0.58),
       (-0.3, 0.3, 0.8),
       (1.35, 0.3, 0.7),
-    ], farTop, farBase, floor: 0.3, rough: 0.05);
+    ];
+    final far = domeCrest(600, <(double, double, double)>[
+      for (var i = 0; i < farDomes.length; i++)
+        (farDomes[i].$1 + pick(601, -0.05, 0.05, i), farDomes[i].$2 * pick(602, 0.85, 1.15, i), farDomes[i].$3 * pick(603, 0.85, 1, i)),
+    ], farTop, farBase, floor: 0.3, rough: 0.09);
 
     // The massif: a long sandstone plateau, one end higher than the other,
     // ringed by sheer cliffs over wooded slopes. A lower step of the same
@@ -201,23 +209,38 @@ extension _Satpura on _SceneBuilder {
       // Gullies run down the wooded slopes from the foot of the cliffs.
       final gullies = Path();
       final spots = <double>[
-        for (var i = 0; i < 6; i++) hx - half + 2 * half * (i + 0.2 + 0.6 * rnd(656, i)) / 6,
+        for (var i = 0; i < 4; i++) hx - half + 2 * half * (i + 0.2 + 0.6 * rnd(656, i)) / 4,
         stepC + pick(656, -0.5, 0.5, 9) * stepHalf,
       ];
       for (var i = 0; i < spots.length; i++) {
         final x = toPx(spots[i]);
         final top = crest(cliffFoot, x) - 0.5;
-        final len = (midBase - top) * pick(657, 0.5, 0.85, i);
-        final wide = pick(658, 3, 5.5, i) * s;
+        final len = (midBase - top) * pick(657, 0.3, 0.5, i);
+        final wide = pick(658, 7, 11, i) * s;
         final drift = pick(659, -0.15, 0.15, i) * len;
-        // Narrow under the cliff, opening into a valley as it falls.
-        _poly(gullies, <double>[
-          x - wide * 0.15, top, x + wide * 0.15, top, //
-          x + drift * 0.5 + wide * 0.45, top + len * 0.5, x + drift + wide, top + len, x + drift - wide, top + len, x + drift * 0.5 - wide * 0.45, top + len * 0.5,
-        ]);
+        // A groove that opens into a valley as it falls: it starts under
+        // the trees at the cliff foot and fades out downhill, so it never
+        // hangs from the cliff like an icicle.
+        final groove = Path()
+          ..moveTo(x, top)
+          ..quadraticBezierTo(x + drift * 0.4 + wide * 0.5, top + len * 0.55, x + drift + wide * 1.2, top + len)
+          ..quadraticBezierTo(x + drift, top + len * 0.9, x + drift - wide * 1.2, top + len)
+          ..quadraticBezierTo(x + drift * 0.4 - wide * 0.5, top + len * 0.55, x, top)
+          ..close();
+        gullies.addPath(groove, Offset.zero);
       }
       final gully = _mix(midColor, pal.ink, 0.3);
-      midSheet.add(gullies, fade(highest(cliffFoot, 0, w), midBase, _alpha(gully, 0.28), _alpha(gully, 0)));
+      final grooveTop = highest(cliffFoot, 0, w);
+      midSheet.add(
+        gullies,
+        Paint()
+          ..shader = ui.Gradient.linear(
+            Offset(0, grooveTop),
+            Offset(0, midBase),
+            <Color>[_alpha(gully, 0), _alpha(gully, 0.13), _alpha(gully, 0)],
+            const <double>[0, 0.3, 0.75],
+          ),
+      );
       // Trees climb the talus to the foot of the cliffs.
       midSheet.add(
         canopy(

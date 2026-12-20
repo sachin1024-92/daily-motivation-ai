@@ -70,8 +70,24 @@ extension _Lakeside on _SceneBuilder {
     final far = blueRange(1400, farTop, water, peakAt: 0.3 + pick(1401, -0.08, 0.08), peakW: 0.2, freq: 2.2);
     final px = 0.66 + pick(1410, -0.05, 0.05);
     final peakTop = yf(0.08);
+    // The peak leans: a long ridge climbs to it from one side, a steep face
+    // drops on the other, a shoulder breaks the long side and a rocky knob
+    // crowns it, so that it never reads as a plain cone.
+    final lean = rnd(1412) < 0.5 ? -1.0 : 1.0;
     final peak = sample(
-      alpine(1410, alpinePeaks(1410, <(double, double)>[(px, 1.0), (px - 0.42, 0.5), (px + 0.4, 0.46)], width: 0.2), jag: 0.03, floor: 0.0, rough: 10),
+      alpine(
+        1410,
+        <_Peak>[
+          _Peak(px, 1.0, lean < 0 ? 0.27 : 0.16, lean < 0 ? 0.16 : 0.27, pick(1414, 1.6, 2.0)),
+          _Peak(px - lean * pick(1415, 0.1, 0.14), pick(1416, 0.66, 0.76), 0.1, 0.1, 1.3),
+          _Peak(px + lean * 0.03, 0.94, 0.035, 0.035, 0.8),
+          _Peak(px - lean * 0.42, 0.5, 0.2, 0.2, 1.4),
+          _Peak(px + lean * 0.4, 0.46, 0.18, 0.18, 1.4),
+        ],
+        jag: 0.06,
+        floor: 0.0,
+        rough: 16,
+      ),
       peakTop,
       water,
     );
@@ -180,12 +196,27 @@ extension _Lakeside on _SceneBuilder {
         ..add(hull, flat(ink))
         ..add(band, flat(pal.accent(const Color(0xFFB5452A), 0.55, lit: 0.6)));
     }
-    // A thin line of light where the far shore meets the water.
+    // Light catches the water's edge along the far shore in broken strokes
+    // that fade in and out, never as one ruled line.
     final shoreLine = sheet(0.32);
-    shoreLine.add(
-      Path()..addRect(Rect.fromLTRB(-pad, water - 0.5, w + pad, water + math.max(0.8, 0.9 * s))),
-      flat(_alpha(_mix(pal.skyAt(1), pal.disc, 0.3), 0.7)),
-    );
+    final edge = _mix(pal.skyAt(1), pal.disc, 0.3);
+    final thick = math.max(0.8, 0.9 * s);
+    var sx = -pad + pick(1455, 0, 0.08) * w;
+    for (var i = 0; sx < w + pad && i < 24; i++) {
+      final len = w * pick(1456, 0.05, 0.22, i);
+      final strong = pick(1457, 0.35, 0.75, i);
+      shoreLine.add(
+        Path()..addRect(Rect.fromLTRB(sx, water - 0.5, sx + len, water - 0.5 + thick)),
+        Paint()
+          ..shader = ui.Gradient.linear(
+            Offset(sx, 0),
+            Offset(sx + len, 0),
+            <Color>[_alpha(edge, 0), _alpha(edge, strong), _alpha(edge, strong), _alpha(edge, 0)],
+            const <double>[0, 0.25, 0.75, 1],
+          ),
+      );
+      sx += len + w * pick(1458, 0.01, 0.08, i);
+    }
     if (has(ScenicFeature.mist)) {
       mist(0.35, water - landH * 0.12, water + landH * 0.02, strength: 0.85, stream: 1);
       mist(0.6, water + landH * 0.1, water + landH * 0.22, strength: 0.5, stream: 2);

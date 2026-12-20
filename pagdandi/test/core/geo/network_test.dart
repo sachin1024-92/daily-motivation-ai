@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pagdandi/core/geo/network.dart';
 import 'package:pagdandi/core/geo/route_geometry.dart';
@@ -60,6 +62,40 @@ const TrailNetworkSpec _hill = TrailNetworkSpec(
 List<String> _ids(PlannedPath path) => path.nodes.map((TrailNode n) => n.id).toList();
 
 double _sum(Iterable<double> values) => values.fold(0, (double a, double b) => a + b);
+
+/// The cost of the cheapest simple path from [from] to [to] for [sport],
+/// found by trying every one, or null if there is none.
+double? _cheapest(TrailNetwork net, String from, String to, Sport sport) {
+  double? best;
+  final Set<String> visited = <String>{from};
+  void go(String at, double cost) {
+    if (best != null && cost >= best!) return;
+    if (at == to) {
+      best = cost;
+      return;
+    }
+    for (final TrailEdge e in net.spec.edges) {
+      if (e.a == e.b || !e.sports.contains(sport)) continue;
+      final bool forward = e.a == at;
+      if (!forward && e.b != at) continue;
+      final String next = forward ? e.b : e.a;
+      if (!visited.add(next)) continue;
+      go(next, cost + net.costOf(e, sport, reverse: !forward));
+      visited.remove(next);
+    }
+  }
+
+  go(from, 0);
+  return best;
+}
+
+double _costOf(TrailNetwork net, PlannedPath path, Sport sport) {
+  double cost = 0;
+  for (int i = 0; i < path.edges.length; i++) {
+    cost += net.costOf(path.edges[i], sport, reverse: !path.forward[i]);
+  }
+  return cost;
+}
 
 void main() {
   final TrailNetwork flat = TrailNetwork(_flat);
@@ -231,6 +267,75 @@ void main() {
       expect(path.geometry.kmPerUnit, _flat.kmPerUnit);
       expect(path.geometry.altitudeOf(const Offset(0.4, 0.4)), 500);
       expect(path.geometry.turns.first.kind, TurnKind.depart);
+    });
+
+    test('plans are as cheap as an exhaustive search finds, on random networks', () {
+      final math.Random random = math.Random(20261212);
+      Offset somewhere() => Offset(0.1 + 0.8 * random.nextDouble(), 0.1 + 0.8 * random.nextDouble());
+      for (int round = 0; round < 60; round++) {
+        final int n = 4 + random.nextInt(5);
+        final List<TrailEdge> edges = <TrailEdge>[];
+        for (int e = n + random.nextInt(2 * n); e > 0; e--) {
+          final int a = random.nextInt(n);
+          final int b = (a + 1 + random.nextInt(n - 1)) % n;
+          edges.add(TrailEdge(
+            a: 'n$a',
+            b: 'n$b',
+            via: random.nextBool() ? <Offset>[somewhere()] : const <Offset>[],
+            surface: Surface.values[random.nextInt(Surface.values.length)],
+            wayType: WayType.values[random.nextInt(WayType.values.length)],
+            sports: <Sport>{
+              for (final Sport s in Sport.values)
+                if (random.nextDouble() < 0.7) s,
+            },
+          ));
+        }
+        final TrailNetwork net = TrailNetwork(TrailNetworkSpec(
+          name: 'Random $round',
+          terrain: TerrainSpec(seed: 7000 + round, roughness: random.nextDouble()),
+          nodes: <TrailNode>[
+            for (int i = 0; i < n; i++) TrailNode(id: 'n$i', name: 'N$i', pos: somewhere()),
+          ],
+          edges: edges,
+          kmPerUnit: 5 + 20 * random.nextDouble(),
+          minAlt: 100,
+          maxAlt: 100 + 2000 * random.nextDouble(),
+        ));
+        for (final Sport sport in Sport.values) {
+          for (int q = 0; q < 4; q++) {
+            final String from = 'n${random.nextInt(n)}';
+            final String to = 'n${random.nextInt(n)}';
+            if (from == to) continue;
+            final String why = 'round $round, $sport, $from to $to';
+            final double? best = _cheapest(net, from, to, sport);
+            final PlannedPath? path = net.plan(<String>[from, to], sport);
+            if (best == null) {
+              expect(path, isNull, reason: why);
+              continue;
+            }
+            expect(path, isNotNull, reason: why);
+            expect(_costOf(net, path!, sport), closeTo(best, 1e-9), reason: why);
+            expect(path.edges.every((TrailEdge e) => e.sports.contains(sport)), isTrue, reason: why);
+            // Each edge runs from the node before it to the node after it.
+            for (int i = 0; i < path.edges.length; i++) {
+              final TrailEdge e = path.edges[i];
+              expect(path.nodes[i].id, path.forward[i] ? e.a : e.b, reason: why);
+              expect(path.nodes[i + 1].id, path.forward[i] ? e.b : e.a, reason: why);
+            }
+            expect(path.geometry.distanceKm, closeTo(_sum(path.edges.map(net.lengthKmOf)), 1e-9), reason: why);
+            // A round trip adds the cheapest way back.
+            final PlannedPath? trip = net.plan(<String>[from, to], sport, roundTrip: true);
+            final double? back = _cheapest(net, to, from, sport);
+            if (back == null) {
+              expect(trip, isNull, reason: why);
+            } else {
+              expect(_costOf(net, trip!, sport), closeTo(best + back, 1e-9), reason: why);
+              expect(trip.nodes.first.id, from, reason: why);
+              expect(trip.nodes.last.id, from, reason: why);
+            }
+          }
+        }
+      }
     });
 
     test('the same request gives the same answer', () {
