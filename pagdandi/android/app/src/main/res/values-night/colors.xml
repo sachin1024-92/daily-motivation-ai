@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The night paper colour of the app (PgColors.dark.bg). -->
+    <color name="launch_background">#151410</color>
+</resources>
